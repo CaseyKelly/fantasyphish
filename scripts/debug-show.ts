@@ -37,38 +37,12 @@ async function main() {
   console.log("Show date (local):", show.showDate.toString())
   console.log()
 
-  // OLD WAY (buggy - uses local timezone)
-  const { format } = await import("date-fns")
-  const showDateStrOld = format(show.showDate, "yyyy-MM-dd")
-  console.log("❌ OLD FORMAT (uses local timezone):", showDateStrOld)
+  const { getLockTime, hasStarted, isShowLocked } =
+    await import("../src/lib/show-lock")
 
-  // NEW WAY (correct - uses UTC)
-  const year = show.showDate.getUTCFullYear()
-  const month = String(show.showDate.getUTCMonth() + 1).padStart(2, "0")
-  const day = String(show.showDate.getUTCDate()).padStart(2, "0")
-  const showDateStrNew = `${year}-${month}-${day}`
-  console.log("✅ NEW FORMAT (uses UTC):", showDateStrNew)
-  console.log()
-
-  // Import the hasShowStarted function
-  const { hasShowStarted } = await import("../src/lib/phishnet")
-
-  console.log("Testing with NEW format:")
-  const isStartedNew = await hasShowStarted(
-    showDateStrNew,
-    show.timezone,
-    show.state
-  )
-  console.log("  hasShowStarted result:", isStartedNew)
-  console.log()
-
-  console.log("Testing with OLD format (what was causing the bug):")
-  const isStartedOld = await hasShowStarted(
-    showDateStrOld,
-    show.timezone,
-    show.state
-  )
-  console.log("  hasShowStarted result:", isStartedOld)
+  console.log("Lock time:", getLockTime(show).toISOString())
+  console.log("Started:", await hasStarted(show))
+  console.log("Locked:", await isShowLocked(show))
 
   await prisma.$disconnect()
 }

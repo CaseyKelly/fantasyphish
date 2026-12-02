@@ -250,7 +250,7 @@ describe("results page", () => {
       {
         isScored: true,
         totalPoints: 6,
-        show: { lockTime: null },
+        show: { lockTime: past },
         picks: [{ wasPlayed: true }, { wasPlayed: false }],
       },
       {

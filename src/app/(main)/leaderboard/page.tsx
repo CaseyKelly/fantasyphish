@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth"
 import { Metadata } from "next"
 import LeaderboardClient from "./LeaderboardClient"
 import { withRetry } from "@/lib/db-retry"
+import { lockTimeAheadWhere, lockTimePassedWhere } from "@/lib/show-lock"
 import {
   getLeaderboard,
   getCurrentOrLastShow,
@@ -33,25 +34,12 @@ interface LeaderboardPageProps {
 async function getNextShow() {
   const now = new Date()
 
-  // First try to find shows with lockTime set (timezone-aware)
   const nextShow = await withRetry(
     () =>
       prisma.show.findFirst({
         where: {
           isComplete: false,
-          OR: [
-            {
-              lockTime: {
-                gte: now,
-              },
-            },
-            {
-              lockTime: null,
-              showDate: {
-                gte: now,
-              },
-            },
-          ],
+          ...lockTimeAheadWhere(now),
         },
         orderBy: { showDate: "asc" },
         include: {
@@ -105,9 +93,7 @@ async function getCurrentTour() {
           shows: {
             some: {
               isComplete: false,
-              lockTime: {
-                lte: now,
-              },
+              ...lockTimePassedWhere(now),
             },
           },
         },

@@ -1,11 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 import {
-  getUpcomingShows,
   getRecentShows,
   getSetlist,
   getAllSongs,
   getShowsByYear,
-  hasShowStarted,
 } from "./phishnet"
 
 const fetchMock = vi.fn()
@@ -61,16 +59,16 @@ afterEach(() => {
 describe("fetchPhishNet (via public helpers)", () => {
   it("appends the API key and uses a 5 minute revalidate by default", async () => {
     fetchMock.mockResolvedValue(apiData([]))
-    await getUpcomingShows()
+    await getRecentShows()
     expect(fetchMock).toHaveBeenCalledWith(
-      "https://api.phish.net/v5/shows/upcoming?apikey=test-key",
+      "https://api.phish.net/v5/shows/recent?apikey=test-key",
       { cache: undefined, next: { revalidate: 300 } }
     )
   })
 
   it("returns [] when the API key is missing", async () => {
     vi.stubEnv("PHISHNET_API_KEY", "")
-    expect(await getUpcomingShows()).toEqual([])
+    expect(await getRecentShows()).toEqual([])
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
@@ -88,13 +86,6 @@ describe("fetchPhishNet (via public helpers)", () => {
 })
 
 describe("list endpoints", () => {
-  it("getUpcomingShows returns data, or [] for a null payload", async () => {
-    fetchMock.mockResolvedValueOnce(apiData([{ showid: 1 }]))
-    expect(await getUpcomingShows()).toEqual([{ showid: 1 }])
-    fetchMock.mockResolvedValueOnce(apiData(null))
-    expect(await getUpcomingShows()).toEqual([])
-  })
-
   it("getRecentShows slices to the limit", async () => {
     fetchMock.mockResolvedValue(
       apiData([{ showid: 1 }, { showid: 2 }, { showid: 3 }])
@@ -122,11 +113,6 @@ describe("list endpoints", () => {
     expect(fetchMock.mock.calls[0][0]).toContain("/shows/year/2024")
     fetchMock.mockResolvedValueOnce(apiData(null))
     expect(await getShowsByYear(2024)).toEqual([])
-  })
-
-  it("getUpcomingShows returns [] when fetch throws", async () => {
-    fetchMock.mockRejectedValue(new Error("down"))
-    expect(await getUpcomingShows()).toEqual([])
   })
 })
 
@@ -166,31 +152,5 @@ describe("getSetlist", () => {
   it("returns null when the request fails", async () => {
     fetchMock.mockRejectedValue(new Error("down"))
     expect(await getSetlist("2025-07-04")).toBeNull()
-  })
-})
-
-describe("hasShowStarted", () => {
-  afterEach(() => {
-    vi.useRealTimers()
-  })
-
-  it("returns true from time-based locking without hitting the API", async () => {
-    vi.useFakeTimers()
-    vi.setSystemTime(new Date("2025-07-06T12:00:00Z"))
-    expect(await hasShowStarted("2025-07-04", "America/New_York")).toBe(true)
-    expect(fetchMock).not.toHaveBeenCalled()
-  })
-
-  it("falls back to the setlist when the show hasn't locked yet", async () => {
-    vi.useFakeTimers()
-    vi.setSystemTime(new Date("2025-07-01T12:00:00Z"))
-    fetchMock.mockResolvedValue(apiData([song]))
-    expect(await hasShowStarted("2025-07-04", null, "NY")).toBe(true)
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-  })
-
-  it("returns false with no timezone info and no setlist", async () => {
-    fetchMock.mockResolvedValue(apiData([]))
-    expect(await hasShowStarted("2025-07-04")).toBe(false)
   })
 })

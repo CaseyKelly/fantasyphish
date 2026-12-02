@@ -5,6 +5,7 @@ import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
 import { prisma } from "@/lib/prisma"
 import { withRetry } from "@/lib/db-retry"
+import { lockTimePassedWhere } from "@/lib/show-lock"
 import CompleteShowsClient from "./CompleteShowsClient"
 
 export const metadata: Metadata = {
@@ -31,7 +32,7 @@ export default async function AdminCompleteShowsPage() {
       prisma.show.findMany({
         where: {
           isComplete: false,
-          lockTime: { lte: new Date() },
+          ...lockTimePassedWhere(),
         },
         select: {
           id: true,

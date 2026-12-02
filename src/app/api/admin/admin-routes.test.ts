@@ -8,10 +8,7 @@ vi.mock("@/lib/prisma", async () => {
 })
 vi.mock("@/lib/auth", () => ({ auth: vi.fn() }))
 vi.mock("@/lib/env", () => ({ isAdminFeaturesEnabled: vi.fn(() => true) }))
-vi.mock("@/lib/phishnet", () => ({
-  getSetlist: vi.fn(),
-  hasShowStarted: vi.fn(),
-}))
+vi.mock("@/lib/phishnet", () => ({ getSetlist: vi.fn() }))
 vi.mock("@/lib/show-scoring", () => ({
   scoreShow: vi.fn(),
   showWithSubmissionsInclude: {},
@@ -22,7 +19,7 @@ vi.mock("@/lib/reminders", () => ({ sendPickReminders: vi.fn() }))
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { isAdminFeaturesEnabled } from "@/lib/env"
-import { getSetlist, hasShowStarted } from "@/lib/phishnet"
+import { getSetlist } from "@/lib/phishnet"
 import { scoreShow } from "@/lib/show-scoring"
 import { sendPushNotification } from "@/lib/push"
 import { sendPickReminders } from "@/lib/reminders"
@@ -414,6 +411,8 @@ describe("POST /api/admin/set-show-lock-override", () => {
     showDate: new Date("2025-07-04T00:00:00Z"),
     timezone: null,
     state: "NY",
+    lockTime: new Date("2025-07-04T23:00:00Z"),
+    setlistJson: null,
   }
 
   it("lets an impersonating admin through", async () => {
@@ -459,6 +458,51 @@ describe("POST /api/admin/set-show-lock-override", () => {
     })
   })
 
+  describe("reopening a locked show", () => {
+    const lockTime = "2030-07-04T20:00:00.000Z"
+    const reopen = () => setLockOverride(post("/x", { showId: "s", lockTime }))
+
+    it("is allowed until the setlist starts", async () => {
+      db.show.findUnique.mockResolvedValue(show)
+      vi.mocked(getSetlist).mockResolvedValue(null)
+      expect((await reopen()).status).toBe(200)
+      expect(db.show.update.mock.calls[0][0].data.lockTime).toEqual(
+        new Date(lockTime)
+      )
+    })
+
+    it("is refused once the setlist has started", async () => {
+      db.show.findUnique.mockResolvedValue({
+        ...show,
+        setlistJson: { songs: [{ song: "Fee" }] },
+      })
+      const res = await reopen()
+      expect(res.status).toBe(400)
+      expect((await res.json()).error).toContain("already started")
+      expect(db.show.update).not.toHaveBeenCalled()
+    })
+
+    it("still lets a started show's upcoming lock time move earlier", async () => {
+      db.show.findUnique.mockResolvedValue({
+        ...show,
+        lockTime: new Date("2030-07-04T23:00:00Z"),
+        setlistJson: { songs: [{ song: "Fee" }] },
+      })
+      expect((await reopen()).status).toBe(200)
+    })
+
+    it("still lets a started show lock earlier", async () => {
+      db.show.findUnique.mockResolvedValue({
+        ...show,
+        setlistJson: { songs: [{ song: "Fee" }] },
+      })
+      const res = await setLockOverride(
+        post("/x", { showId: "s", lockTime: "2025-07-04T20:00:00.000Z" })
+      )
+      expect(res.status).toBe(200)
+    })
+  })
+
   it("clears an override back to 7 PM venue time", async () => {
     db.show.findUnique.mockResolvedValue(show)
     await setLockOverride(post("/x", { showId: "s", lockTime: null }))
@@ -488,13 +532,13 @@ describe("POST /api/admin/set-show-lock-override", () => {
 })
 
 describe("POST /api/admin/set-show-set-count", () => {
-  const startedMock = vi.mocked(hasShowStarted)
   const show = {
     id: "s1",
     showDate: new Date("2030-07-04T00:00:00Z"),
     timezone: "America/New_York",
     state: "NY",
     lockTime: new Date("2030-07-04T23:00:00Z"),
+    setlistJson: null,
     isComplete: false,
     setCount: 1,
   }
@@ -513,7 +557,6 @@ describe("POST /api/admin/set-show-set-count", () => {
     setSetCount(post("/api/admin/set-show-set-count", body))
 
   beforeEach(() => {
-    startedMock.mockResolvedValue(false)
     db.show.findUnique.mockResolvedValue(show)
     db.submission.findMany.mockResolvedValue([])
   })
@@ -548,14 +591,12 @@ describe("POST /api/admin/set-show-set-count", () => {
   })
 
   it("refuses once the setlist has started, like /api/picks", async () => {
-    startedMock.mockResolvedValue(true)
+    db.show.findUnique.mockResolvedValue({
+      ...show,
+      setlistJson: { songs: [{ song: "Fee" }] },
+    })
     const res = await setCount({ showId: "s1", setCount: 2 })
     expect(res.status).toBe(400)
-    expect(startedMock).toHaveBeenCalledWith(
-      "2030-07-04",
-      "America/New_York",
-      "NY"
-    )
     expect(db.show.update).not.toHaveBeenCalled()
   })
 

@@ -108,14 +108,10 @@ export function GuestRegistrationModal({
       })
 
       if (!picksResponse.ok) {
-        toast.error("Failed to save picks")
-      } else {
         const data = await picksResponse.json()
-        if (data.isUpdate) {
-          toast.success("Picks updated successfully!")
-        } else {
-          toast.success("Picks saved successfully!")
-        }
+        toast.error(data.error || "Failed to save picks")
+      } else {
+        toast.success("Picks saved successfully!")
         router.push("/picks")
         router.refresh()
       }
@@ -165,7 +161,11 @@ export function GuestRegistrationModal({
       if (!response.ok) {
         toast.error(data.error || "Failed to create account")
       } else {
-        toast.success("Account created and picks submitted!")
+        if (data.picksLocked) {
+          toast.warning(data.message)
+        } else {
+          toast.success("Account created and picks submitted!")
+        }
         router.push("/login?registered=true")
       }
     } catch (error) {

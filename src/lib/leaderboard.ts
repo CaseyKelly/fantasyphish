@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { withRetry } from "@/lib/db-retry"
+import { lockTimePassedWhere } from "@/lib/show-lock"
 import { getStreaksForUsers, STREAK_HIGHLIGHT_MIN } from "@/lib/streaks"
 
 export interface LeaderboardPick {
@@ -49,14 +50,14 @@ export function tourSubmissionWhere(
     ? {
         OR: [
           { isScored: true, show: { tourId } },
-          { isScored: false, show: { lockTime: { lte: now }, tourId } },
+          { isScored: false, show: { ...lockTimePassedWhere(now), tourId } },
         ],
         ...NOT_TEST_VENUE,
       }
     : {
         OR: [
           { isScored: true },
-          { isScored: false, show: { lockTime: { lte: now } } },
+          { isScored: false, show: lockTimePassedWhere(now) },
         ],
         ...NOT_TEST_VENUE,
       }
@@ -70,7 +71,7 @@ export function showSubmissionWhere(
     showId,
     OR: [
       { isScored: true },
-      { isScored: false, show: { lockTime: { lte: now } } },
+      { isScored: false, show: lockTimePassedWhere(now) },
     ],
     ...NOT_TEST_VENUE,
   }
@@ -202,7 +203,7 @@ export async function getCurrentOrLastShow(
       prisma.show.findFirst({
         where: {
           ...(tourId ? { tourId } : {}),
-          lockTime: { lte: now },
+          ...lockTimePassedWhere(now),
         },
         orderBy: { showDate: "desc" },
         select: {

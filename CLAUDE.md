@@ -54,7 +54,7 @@ Unit tests mock Prisma with `createPrismaMock()` from `src/test-utils/prisma-moc
 
 **Pick Submission → Locking → Progressive Scoring → Achievements**
 
-1. Users submit picks before show lock time (7 PM venue timezone)
+1. Users submit picks before show locks (7 PM venue timezone unless overridden, or when the setlist starts)
 2. Cron job (`/api/score`) runs every 10 minutes during active shows
 3. Fetches setlist from phish.net API progressively
 4. Updates scores as new songs are added
@@ -87,14 +87,16 @@ The scoring logic is split between:
 - Once a show has any submission its set count can only go up (lowering returns 409; nothing changes after lock). Raising leaves existing submissions short an opener: they keep scoring as saved, `getPickUpdateNeeded()` flags them, and the picker shows a banner asking the user to add the new set opener and drop the extra regular pick(s)
 - A set's opener slot settles once the set starts, a later set or the encore starts without that set, or the show is final; an unplayed pick then shows as a miss but still flips to 1 point if the song is played later
 
-### Timezone-Aware Locking (`src/lib/timezone.ts`)
+### Show Lock (`src/lib/show-lock.ts`)
 
-Shows lock at 7 PM in the venue's timezone:
+A show's lock time is its override, else 7 PM in the venue's timezone. A show is locked once that time passes or its setlist has started, whichever is first (terms are defined in `CONTEXT.md`). Every lock check and lock-time write goes through this module:
 
-- `calculateLockTime()` - Calculates 7 PM venue time from show date
-- `calculateIsShowLocked()` - Checks if show has locked
-- `getTimezoneForLocation()` - Maps state/province to IANA timezone
-- Fallback: Check if setlist has started (via API)
+- `isShowLocked()` - Whether picks are closed (picks, guest registration, set count, picker pages)
+- `hasLockTimePassed()` / `lockTimePassedWhere()` / `lockTimeAheadWhere()` - Clock only (scoring, leaderboards, streaks, reminders, results), so an early start doesn't affect these until the lock time
+- `hasStarted()` - Saved setlist first, then phish.net from the show date on; fails open if phish.net is down. A locked show can be reopened with an override only until it has started
+- `computeLockTime()` / `getLockTime()` - The lock time to store / the lock time to read (7 PM if none is stored)
+- `useShowLock()` (`src/hooks/useShowLock.ts`) - Browser side: the server's `isLocked`, flipping when the lock time passes
+- `getTimezoneForLocation()` (`src/lib/timezone.ts`) - Maps state/province to IANA timezone
 
 ### phish.net API Integration (`src/lib/phishnet.ts`)
 
@@ -152,7 +154,7 @@ Key relationships:
 
 Important fields:
 
-- `Show.lockTime` - When picks locked (7 PM venue timezone)
+- `Show.lockTime` - When picks lock (override, else 7 PM venue timezone)
 - `Show.setCount` - Number of sets (1-3); one opener pick per set
 - `Show.isComplete` - Show complete (after grace period)
 - `Show.encoreStartedAt` - When encore first detected (for grace period)
@@ -213,7 +215,7 @@ Each cron route's handler goes through `runMonitoredCron()` (`src/lib/cron-monit
 src/app/
 ├── (auth)/              # Unauthenticated pages (login, register, verify)
 ├── (main)/              # Authenticated pages (pick, results, leaderboard)
-│   ├── pick/[showId]/   # Song picker (locks at 7 PM venue time)
+│   ├── pick/[showId]/   # Song picker (see Show Lock)
 │   ├── results/         # Show results with live refresh
 │   ├── leaderboard/     # Tour leaderboards
 │   └── profile/         # User profile with achievements

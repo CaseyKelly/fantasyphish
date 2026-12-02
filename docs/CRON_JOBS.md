@@ -63,7 +63,7 @@ Authorization: Bearer <CRON_SECRET>
 ### What It Does
 
 1. Finds all shows that are:
-   - Locked (lockTime <= now)
+   - Past their lock time (lockTime <= now)
    - Not complete (isComplete = false)
    - Have submissions
 
@@ -448,7 +448,7 @@ Common errors:
 
 ## Timezone Reference
 
-Shows lock at **7 PM in the venue's timezone**. Examples:
+Shows lock at **7 PM in the venue's timezone** unless an admin sets an override. Examples:
 
 | Show Location   | Timezone                      | Lock Time (UTC) |
 | --------------- | ----------------------------- | --------------- |
@@ -492,12 +492,10 @@ Shows lock at **7 PM in the venue's timezone**. Examples:
 
 ### Shows Not Locking at 7 PM
 
-1. Verify show has `timezone` field set
-2. Check if sync-tours cron has run
-3. Manually update timezone:
-   ```sql
-   UPDATE "Show" SET timezone = 'America/New_York' WHERE state = 'NY';
-   ```
+1. Check whether the show has a manual override on `/admin/shows` (it replaces 7 PM)
+2. Check the show's stored `lockTime` and `timezone`
+3. Check if sync-tours cron has run (it recalculates `lockTime` for incomplete phish.net tour shows)
+4. Otherwise set the lock time on `/admin/shows`; changing `timezone` alone doesn't move a stored `lockTime`
 
 ### No Logs Appearing
 

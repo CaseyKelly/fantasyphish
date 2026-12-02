@@ -11,6 +11,7 @@ import { SongPicker } from "@/components/SongPicker"
 import { getMaxPoints } from "@/lib/pick-rules"
 import { GuestRegistrationModal } from "@/components/GuestRegistrationModal"
 import { LiveBadge } from "@/components/LiveBadge"
+import { useShowLock } from "@/hooks/useShowLock"
 import {
   getTimezoneAbbr,
   parseUTCDate,
@@ -43,7 +44,8 @@ interface Show {
   country: string
   showDate: string
   isComplete: boolean
-  lockTime: string | null
+  lockTime: string
+  isLocked: boolean
   timezone: string | null
   setCount: number
   tour: Tour | null
@@ -53,7 +55,7 @@ export function HomeClient() {
   const [nextShow, setNextShow] = useState<Show | null>(null)
   const [songs, setSongs] = useState<Song[]>([])
   const [loading, setLoading] = useState(true)
-  const [isLocked, setIsLocked] = useState(false)
+  const isLocked = useShowLock(nextShow)
   const [guestPicks, setGuestPicks] = useState<Array<{
     songId: string
     songName: string
@@ -74,12 +76,6 @@ export function HomeClient() {
 
         if (showData.nextShow) {
           setNextShow(showData.nextShow)
-
-          // Check if show is locked
-          if (showData.nextShow.lockTime) {
-            const lockTime = new Date(showData.nextShow.lockTime)
-            setIsLocked(new Date() >= lockTime)
-          }
         } else {
           setNextShow(null)
         }
@@ -305,7 +301,7 @@ export function HomeClient() {
                       {nextShow.state && `, ${nextShow.state}`} •{" "}
                       {parseUTCDate(nextShow.showDate, "MMMM d, yyyy")}
                     </p>
-                    {!isLocked && nextShow.lockTime && (
+                    {!isLocked && (
                       <p className="text-sm text-gray-500">
                         Picks lock at{" "}
                         {formatLockTime(

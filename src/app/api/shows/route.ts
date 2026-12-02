@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
-import { getUpcomingShows } from "@/lib/phishnet"
+import { getLockTime, isShowLocked } from "@/lib/show-lock"
 import { auth } from "@/lib/auth"
 import { excludeTestShows } from "@/lib/test-filters"
 import { withRetry } from "@/lib/db-retry"
@@ -60,44 +60,14 @@ export async function GET(request: NextRequest) {
           country: nextShow.country,
           showDate: nextShow.showDate,
           isComplete: nextShow.isComplete,
-          lockTime: nextShow.lockTime,
+          lockTime: getLockTime(nextShow),
+          isLocked: await isShowLocked(nextShow),
           timezone: nextShow.timezone,
           setCount: nextShow.setCount,
           tour: nextShow.tour,
           userSubmission,
         },
       })
-    }
-
-    // Fetch upcoming shows from phish.net
-    const upcomingShows = await getUpcomingShows()
-
-    // Sync with database
-    for (const show of upcomingShows) {
-      // Normalize showDate to midnight UTC to prevent duplicate shows
-      const showDate = new Date(show.showdate)
-      showDate.setUTCHours(0, 0, 0, 0)
-
-      await withRetry(
-        () =>
-          prisma.show.upsert({
-            where: { showDate },
-            create: {
-              showDate,
-              venue: show.venue,
-              city: show.city,
-              state: show.state,
-              country: show.country,
-            },
-            update: {
-              venue: show.venue,
-              city: show.city,
-              state: show.state,
-              country: show.country,
-            },
-          }),
-        { operationName: "upsert show" }
-      )
     }
 
     // Get shows from database (includes upcoming and recent)
@@ -141,7 +111,7 @@ export async function GET(request: NextRequest) {
       state: show.state,
       showDate: show.showDate,
       isComplete: show.isComplete,
-      lockTime: show.lockTime,
+      lockTime: getLockTime(show),
       submissionCount: show._count.submissions,
       tour: show.tour,
     }))

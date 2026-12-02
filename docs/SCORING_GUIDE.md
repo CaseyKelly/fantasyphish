@@ -4,9 +4,9 @@
 
 ### Timezone-Aware Locking
 
-- Shows lock at **7 PM in the venue's timezone**
-- Falls back to checking if setlist has started if timezone not set
-- Lock time is calculated when first user submits picks
+- Lock time is the admin override if set, otherwise **7 PM in the venue's timezone**
+- Picks also lock as soon as the setlist starts, if that's earlier; scoring still waits for the lock time
+- Lock time is stored when tour sync creates or updates a show, or when an admin sets or clears an override
 
 ### Progressive Scoring
 
@@ -69,17 +69,15 @@ curl -X POST http://localhost:3000/api/score \
 
 ### 4. Set Up Test Data
 
-**Create a show with timezone:**
+**Submit picks for the show** (via UI at `/pick/[showId]`) while it's still unlocked
+
+**Then lock it:**
 
 ```sql
 UPDATE "Show"
-SET timezone = 'America/New_York',
-    state = 'NY',
-    lockTime = NOW() - INTERVAL '2 hours'  -- Lock 2 hours ago
+SET "lockTime" = NOW() - INTERVAL '2 hours'  -- Lock 2 hours ago
 WHERE id = 'your-show-id';
 ```
-
-**Submit picks for the show** (via UI at `/pick/[showId]`)
 
 **Run scoring:**
 
@@ -106,7 +104,7 @@ curl -X POST http://localhost:3000/api/score \
 
 ### Shows
 
-- **GET /api/shows/[showId]** - Get show details
+- **GET /api/shows?next=true** - Get the next show
   - Includes: isLocked, lockTime, timezone
 
 ---
@@ -168,8 +166,7 @@ ORDER BY u.email, p."pickType";
 ### "Show has already started. Submissions are locked."
 
 - Check show's `lockTime`: `SELECT "lockTime" FROM "Show" WHERE id = '...'`
-- If lock time is wrong, update: `UPDATE "Show" SET "lockTime" = NULL WHERE id = '...'`
-- Lock time will recalculate on next pick submission
+- If lock time is wrong, set or clear the override on `/admin/shows` (only until the setlist starts)
 
 ### Scoring not running
 
@@ -180,16 +177,16 @@ ORDER BY u.email, p."pickType";
 
 ### Scores not updating
 
-1. Check show is locked: `lockTime <= NOW()`
+1. Check the lock time has passed: `lockTime <= NOW()`
 2. Check Phish.net API is returning setlist
 3. Check `lastScoredAt` is updating
 4. Check `lastSongCount` is incrementing
 
 ### Timezone issues
 
-1. Check show has timezone set: `SELECT timezone, state FROM "Show"`
-2. If missing, set: `UPDATE "Show" SET timezone = 'America/New_York' WHERE state = 'NY'`
-3. Or run sync script to bulk update all shows
+1. Check the show's stored values: `SELECT timezone, state, "lockTime", "lockTimeOverride" FROM "Show"`
+2. Run the tour sync cron (`/api/sync-tours`), which recalculates `timezone` and `lockTime` for incomplete phish.net tour shows
+3. Otherwise set the lock time on `/admin/shows`; changing `timezone` alone doesn't move a stored `lockTime`
 
 ---
 
@@ -225,7 +222,7 @@ ORDER BY u.email, p."pickType";
 
 ## 💡 Tips
 
-- **Local testing**: Set `lockTime` in past to bypass lock
+- **Local testing**: Set `lockTime` in the past to lock a show (after submitting picks)
 - **Admin testing**: Use upcoming admin interface to apply random setlists
 - **Vercel cron**: Runs every 5 minutes automatically in production
 - **Cost**: Phish.net API calls = # of locked shows × 12/hour (5 min intervals)

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { getSetlist, parseSetlist } from "@/lib/phishnet"
 import { withRetry } from "@/lib/db-retry"
+import { lockTimePassedWhere } from "@/lib/show-lock"
 import { shouldRunCronJobs } from "@/lib/cron-helpers"
 import { scoreShow } from "@/lib/show-scoring"
 import { CRON_MONITORS, runMonitoredCron } from "@/lib/cron-monitor"
@@ -65,13 +66,13 @@ async function scoreShows(startTime: number): Promise<NextResponse> {
     console.log("[Score:POST] Active tours found, proceeding with scoring")
 
     // Find shows that need scoring:
-    // 1. Shows with locked picks (lockTime has passed)
+    // 1. Shows whose lock time has passed
     // 2. Shows that aren't complete yet (isComplete is only set after grace period)
     const showsToScore = await withRetry(
       async () =>
         prisma.show.findMany({
           where: {
-            lockTime: { lte: new Date() }, // Only score shows that are locked
+            ...lockTimePassedWhere(),
             isComplete: false, // Only check incomplete shows (includes grace period)
           },
           include: {

@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client"
 import { PrismaPg } from "@prisma/adapter-pg"
-import { getTimezoneForLocation, getShowLockTime } from "../src/lib/timezone"
+import { getTimezoneForLocation } from "../src/lib/timezone"
+import { computeLockTime, hasLockTimePassed } from "../src/lib/show-lock"
 import { config } from "dotenv"
 
 // Load environment variables from .env.local
@@ -116,13 +117,26 @@ async function syncYear(year: number): Promise<void> {
       showDate.setUTCHours(0, 0, 0, 0)
 
       const timezone = getTimezoneForLocation(show.state)
-      const lockTime = getShowLockTime(showDate, timezone)
+      const existingShow = await prisma.show.findUnique({
+        where: { showDate },
+        select: { lockTimeOverride: true },
+      })
+      const lockTime = computeLockTime({
+        showDate,
+        timezone,
+        state: show.state,
+        lockTimeOverride: existingShow?.lockTimeOverride ?? null,
+      })
 
       // Determine if show is complete
-      // A show is complete if we're past the lock time (7 PM venue time)
+      // A show is complete if we're past the lock time
       // This ensures the show date remains available until showtime
-      const now = new Date()
-      const isComplete = now > lockTime
+      const isComplete = hasLockTimePassed({
+        showDate,
+        timezone,
+        state: show.state,
+        lockTime,
+      })
 
       await prisma.show.upsert({
         where: { showDate: showDate },

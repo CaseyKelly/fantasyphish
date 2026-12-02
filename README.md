@@ -55,7 +55,7 @@ Admins mark each show as 1, 2 (the default) or 3 sets, which sets how many opene
 ## Features
 
 - 🎯 **Live, progressive scoring.** A scheduled job re-scores every submission every 10 minutes during a show.
-- 🕖 **Locking by time zone.** Each show locks at 7 PM in the venue's own time zone, with a fallback that checks whether the setlist has already started.
+- 🕖 **Locking by time zone.** Each show locks at 7 PM in the venue's own time zone (or an admin override), or as soon as its setlist starts.
 - 🏆 **Tour leaderboards** with podiums, averages and pick streaks.
 - 🍩 **Achievements with deep cuts** (see the gallery below).
 - 🔔 **Reminders** by email and web push at noon Mountain time on show days, sent only if you haven't picked yet.

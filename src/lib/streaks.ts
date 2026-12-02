@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma"
 import { withRetry } from "@/lib/db-retry"
+import { lockTimePassedWhere } from "@/lib/show-lock"
 
 export interface StreakStats {
   current: number
@@ -54,7 +55,7 @@ export async function getLockedShowIds(
     () =>
       prisma.show.findMany({
         where: {
-          lockTime: { lte: now },
+          ...lockTimePassedWhere(now),
           NOT: { venue: { contains: TEST_VENUE_MARKER } },
         },
         select: { id: true },
