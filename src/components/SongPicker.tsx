@@ -127,10 +127,12 @@ export function SongPicker({
   const [mobileModalOpen, setMobileModalOpen] = useState<Slot | null>(null)
   const [justSaved, setJustSaved] = useState(false)
   const mobileModalRef = useRef<HTMLDivElement>(null)
+  const activeModalSlot = isLocked ? null : mobileModalOpen
 
-  // Live scoring state for the locked panel - seeded from server props,
-  // refreshed periodically once the show has started
-  const [livePicks, setLivePicks] = useState<Pick[] | undefined>(existingPicks)
+  // Live scoring state for the locked panel, refreshed periodically once
+  // picks are locked. Until the first refresh the panel shows existingPicks,
+  // which can still change if picks are saved while this page is open.
+  const [livePicks, setLivePicks] = useState<Pick[]>()
   const [liveIsComplete, setLiveIsComplete] = useState(show.isComplete ?? false)
   const [liveTotalPoints, setLiveTotalPoints] = useState<
     number | null | undefined
@@ -295,12 +297,12 @@ export function SongPicker({
 
   // Prevent background scroll when mobile modal is open
   useEffect(() => {
-    document.body.style.overflow = mobileModalOpen ? "hidden" : ""
+    document.body.style.overflow = activeModalSlot ? "hidden" : ""
 
     return () => {
       document.body.style.overflow = ""
     }
-  }, [mobileModalOpen])
+  }, [activeModalSlot])
 
   // Close the mobile modal and clear its search field together, so the
   // search box always starts empty next time the modal opens.
@@ -309,7 +311,7 @@ export function SongPicker({
     setSearchQuery("")
   }
 
-  useFocusTrap(mobileModalRef, mobileModalOpen !== null, closeMobileModal)
+  useFocusTrap(mobileModalRef, activeModalSlot !== null, closeMobileModal)
 
   // Filter songs based on search
   const filteredSongs = useMemo(() => {
@@ -577,9 +579,9 @@ export function SongPicker({
   )
 
   const renderMobileModal = () => {
-    if (!mobileModalOpen) return null
+    if (!activeModalSlot) return null
 
-    const slot = mobileModalOpen
+    const slot = activeModalSlot
     const openerSet = slotOpenerSet(slot)
     const isRegular = slot === "regular"
     let title = ""
@@ -627,7 +629,7 @@ export function SongPicker({
           </div>
 
           {/* Current Selection */}
-          {!isRegular && currentPick && !isLocked && (
+          {!isRegular && currentPick && (
             <div className="p-4 border-b-2 border-[#4a6b7d]/60">
               <button
                 onClick={() => handleRemovePick(slot)}
@@ -639,7 +641,7 @@ export function SongPicker({
             </div>
           )}
 
-          {isRegular && picks.length > 0 && !isLocked && (
+          {isRegular && picks.length > 0 && (
             <div className="p-4 border-b-2 border-[#4a6b7d]/60">
               <p className="text-sm text-gray-400 mb-2">
                 Selected ({picks.length}/{regularCount}):

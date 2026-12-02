@@ -19,6 +19,11 @@ import { NotificationSettings } from "@/components/NotificationSettings"
 import { notFound } from "next/navigation"
 import { Metadata } from "next"
 import { withRetry } from "@/lib/db-retry"
+import {
+  hasLockTimePassed,
+  lockTimeAheadWhere,
+  lockTimePassedWhere,
+} from "@/lib/show-lock"
 import { auth } from "@/lib/auth"
 import { getStreaksForUsers, TEST_VENUE_MARKER } from "@/lib/streaks"
 import { computePickBreakdown, type PickTypeStat } from "@/lib/profile-stats"
@@ -82,6 +87,8 @@ async function getUserProfile(username: string) {
               show: {
                 select: {
                   lockTime: true,
+                  timezone: true,
+                  state: true,
                   isComplete: true,
                   venue: true,
                   showDate: true,
@@ -110,10 +117,12 @@ async function getUserProfile(username: string) {
       () =>
         prisma.show.findFirst({
           where: {
-            lockTime: {
-              gt: now,
-              lte: new Date(now.getTime() + STREAK_PROMPT_WINDOW_MS),
-            },
+            AND: [
+              lockTimeAheadWhere(now),
+              lockTimePassedWhere(
+                new Date(now.getTime() + STREAK_PROMPT_WINDOW_MS)
+              ),
+            ],
             NOT: { venue: { contains: TEST_VENUE_MARKER } },
           },
           select: { id: true, venue: true },
@@ -133,9 +142,9 @@ async function getUserProfile(username: string) {
   const emailPickReminders = user.emailPickReminders
   const emailVerified = !!user.emailVerified
 
-  // Include submissions that are either scored OR locked (show has started)
+  // Include submissions that are either scored OR past their lock time
   const scoredOrLockedSubmissions = user.submissions.filter(
-    (s) => s.isScored || (s.show.lockTime && s.show.lockTime <= now)
+    (s) => s.isScored || hasLockTimePassed(s.show, now)
   )
 
   const totalPoints = scoredOrLockedSubmissions.reduce(

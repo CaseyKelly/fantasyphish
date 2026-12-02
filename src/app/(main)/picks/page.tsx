@@ -9,6 +9,7 @@ import { DonutLogo } from "@/components/DonutLogo"
 import { SongPicker } from "@/components/SongPicker"
 import { LoadingDonut } from "@/components/LoadingDonut"
 import { LiveBadge } from "@/components/LiveBadge"
+import { useShowLock } from "@/hooks/useShowLock"
 import {
   getTimezoneAbbr,
   parseUTCDate,
@@ -49,7 +50,8 @@ interface Show {
   country: string
   showDate: string
   isComplete: boolean
-  lockTime: string | null
+  lockTime: string
+  isLocked: boolean
   timezone: string | null
   setCount: number
   tour: Tour | null
@@ -73,7 +75,7 @@ export default function PicksPage() {
   const [nextShow, setNextShow] = useState<Show | null>(null)
   const [songs, setSongs] = useState<Song[]>([])
   const [loading, setLoading] = useState(true)
-  const [isLocked, setIsLocked] = useState(false)
+  const isLocked = useShowLock(nextShow)
   const [notificationsEnabled, setNotificationsEnabled] = useState<
     boolean | null
   >(null)
@@ -90,12 +92,6 @@ export default function PicksPage() {
 
       if (showData.nextShow) {
         setNextShow(showData.nextShow)
-
-        // Check if show is locked
-        if (showData.nextShow.lockTime) {
-          const lockTime = new Date(showData.nextShow.lockTime)
-          setIsLocked(new Date() >= lockTime)
-        }
       }
 
       setSongs(songsData.songs || [])
@@ -217,7 +213,7 @@ export default function PicksPage() {
           {nextShow.state && `, ${nextShow.state}`} •{" "}
           {parseUTCDate(nextShow.showDate, "MMMM d, yyyy")}
         </p>
-        {!isLocked && nextShow.lockTime && nextShow.timezone && (
+        {!isLocked && nextShow.timezone && (
           <p className="text-sm text-gray-500">
             Picks lock at{" "}
             {formatTimeOfDay(new Date(nextShow.lockTime), nextShow.timezone)}{" "}

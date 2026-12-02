@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import type { PhishNetSetlist } from "@/lib/phishnet"
 import { stripSetlistHtml } from "@/lib/phishnet"
+import { getLockTime } from "@/lib/show-lock"
 import { withRetry } from "@/lib/db-retry"
 
 export async function GET(
@@ -100,7 +101,7 @@ export async function GET(
         showDate: show.showDate,
         isComplete: show.isComplete,
         setCount: show.setCount,
-        lockTime: show.lockTime,
+        lockTime: getLockTime(show),
         lastScoredAt: show.lastScoredAt,
       },
       submission: {

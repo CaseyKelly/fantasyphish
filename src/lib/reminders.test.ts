@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest"
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 
 vi.mock("@/lib/prisma", async () => {
   const { createPrismaMock } = await import("@/test-utils/prisma-mock")
@@ -41,6 +41,13 @@ beforeEach(() => {
   pushMock.mockReset()
   streaksMock.mockReset()
   streaksMock.mockResolvedValue(new Map())
+  // Show day, before the lock time
+  vi.useFakeTimers({ toFake: ["Date"] })
+  vi.setSystemTime(new Date("2025-07-04T16:00:00Z"))
+})
+
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 describe("sendPickReminders", () => {
@@ -130,8 +137,14 @@ describe("sendPickReminders", () => {
     expect(db.pushSubscription.delete).toHaveBeenCalledWith({
       where: { id: "ps-1" },
     })
-    // lockTime falls back to showDate
-    expect(emailMock.mock.calls[0][1].lockTime).toEqual(show.showDate)
+    // With no stored lock time, the email says 7 PM venue time
+    expect(emailMock.mock.calls[0][1].lockTime).toEqual(show.lockTime)
+  })
+
+  it("skips a show with no stored lock time once 7 PM venue time has passed", async () => {
+    vi.setSystemTime(new Date("2025-07-04T23:30:00Z"))
+    db.show.findMany.mockResolvedValue([{ ...show, lockTime: null }])
+    expect((await sendPickReminders()).showsChecked).toBe(0)
   })
 
   it("skips streak lookups for test venues and scopes dry runs to one user", async () => {

@@ -14,21 +14,19 @@ interface ShowSummary {
   city: string | null
   state: string | null
   timezone: string
-  lockTime: string | null
+  lockTime: string
   lockTimeOverride: string | null
 }
 
 interface SetLockOverrideResponse {
-  show: { lockTime: string | null }
+  show: { lockTime: string }
 }
 
 export function ShowLockOverrideForm({ show }: { show: ShowSummary }) {
   const router = useRouter()
-  const currentLockTime = show.lockTime ? new Date(show.lockTime) : null
+  const currentLockTime = new Date(show.lockTime)
   const [timeInput, setTimeInput] = useState(
-    currentLockTime
-      ? formatInTimeZone(currentLockTime, show.timezone, "HH:mm")
-      : "19:00"
+    formatInTimeZone(currentLockTime, show.timezone, "HH:mm")
   )
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -62,11 +60,9 @@ export function ShowLockOverrideForm({ show }: { show: ShowSummary }) {
         throw new Error(data.error || "Failed to set lock time")
       }
 
-      if (data.show.lockTime) {
-        setTimeInput(
-          formatInTimeZone(new Date(data.show.lockTime), show.timezone, "HH:mm")
-        )
-      }
+      setTimeInput(
+        formatInTimeZone(new Date(data.show.lockTime), show.timezone, "HH:mm")
+      )
       router.refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to set lock time")
@@ -92,11 +88,9 @@ export function ShowLockOverrideForm({ show }: { show: ShowSummary }) {
         throw new Error(data.error || "Failed to clear lock time override")
       }
 
-      if (data.show.lockTime) {
-        setTimeInput(
-          formatInTimeZone(new Date(data.show.lockTime), show.timezone, "HH:mm")
-        )
-      }
+      setTimeInput(
+        formatInTimeZone(new Date(data.show.lockTime), show.timezone, "HH:mm")
+      )
       router.refresh()
     } catch (err) {
       setError(
@@ -126,18 +120,10 @@ export function ShowLockOverrideForm({ show }: { show: ShowSummary }) {
           )}
         </p>
         <p className="text-sm text-gray-400">
-          {parseUTCDate(show.showDate, "MMMM d, yyyy")} &mdash;{" "}
-          {currentLockTime ? (
-            <>
-              Locks at{" "}
-              {formatInTimeZone(currentLockTime, show.timezone, "h:mm a")}{" "}
-              {tzAbbr}
-              {hasOverride && (
-                <span className="text-[#d64545]"> (manual override)</span>
-              )}
-            </>
-          ) : (
-            "No lock time set"
+          {parseUTCDate(show.showDate, "MMMM d, yyyy")} &mdash; Locks at{" "}
+          {formatInTimeZone(currentLockTime, show.timezone, "h:mm a")} {tzAbbr}
+          {hasOverride && (
+            <span className="text-[#d64545]"> (manual override)</span>
           )}
         </p>
         {error && <p className="mt-1 text-sm text-[#d64545]">{error}</p>}

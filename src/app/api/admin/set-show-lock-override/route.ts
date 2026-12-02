@@ -3,7 +3,12 @@ import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { withRetry } from "@/lib/db-retry"
 import { isAdminFeaturesEnabled } from "@/lib/env"
-import { getShowLockTime, getTimezoneForLocation } from "@/lib/timezone"
+import {
+  computeLockTime,
+  getLockTime,
+  hasLockTimePassed,
+  hasStarted,
+} from "@/lib/show-lock"
 import { z } from "zod"
 
 const setLockOverrideSchema = z.object({
@@ -34,35 +39,29 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    if (lockTime) {
-      const overrideTime = new Date(lockTime)
-      const updated = await withRetry(
-        () =>
-          prisma.show.update({
-            where: { id: showId },
-            data: {
-              lockTime: overrideTime,
-              lockTimeOverride: overrideTime,
-            },
-          }),
-        { operationName: "set show lock time override" }
+    const lockTimeOverride = lockTime ? new Date(lockTime) : null
+    const newLockTime = computeLockTime({ ...show, lockTimeOverride })
+
+    // A show can be reopened only until its setlist starts. Moving the lock
+    // time earlier never reopens it.
+    if (
+      newLockTime > getLockTime(show) &&
+      !hasLockTimePassed({ ...show, lockTime: newLockTime }) &&
+      (await hasStarted(show))
+    ) {
+      return NextResponse.json(
+        { error: "This show has already started, so it can't be reopened" },
+        { status: 400 }
       )
-      return NextResponse.json({ success: true, show: updated })
     }
 
-    // Clear override: revert to the standard computed lock time
-    const timezone = show.timezone || getTimezoneForLocation(show.state)
-    const computedLockTime = getShowLockTime(show.showDate, timezone)
     const updated = await withRetry(
       () =>
         prisma.show.update({
           where: { id: showId },
-          data: {
-            lockTime: computedLockTime,
-            lockTimeOverride: null,
-          },
+          data: { lockTime: newLockTime, lockTimeOverride },
         }),
-      { operationName: "clear show lock time override" }
+      { operationName: "set show lock time" }
     )
     return NextResponse.json({ success: true, show: updated })
   } catch (error) {

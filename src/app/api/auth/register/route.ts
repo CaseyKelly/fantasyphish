@@ -6,6 +6,7 @@ import { sendVerificationEmail } from "@/lib/email"
 import { z } from "zod"
 import { PickType } from "@prisma/client"
 import { validatePicks } from "@/lib/pick-rules"
+import { isShowLocked } from "@/lib/show-lock"
 import {
   RATE_LIMITS,
   checkRateLimit,
@@ -56,16 +57,18 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Picks made as a guest must match the show's set count
+    // Picks made as a guest must match the show's set count. Once the show
+    // has locked the account is still created, but without the picks.
+    let picksLocked = false
     if (showId && picks) {
       const show = await prisma.show.findUnique({
         where: { id: showId },
-        select: { setCount: true },
       })
       if (!show) {
         return NextResponse.json({ error: "Show not found" }, { status: 404 })
       }
-      const pickError = validatePicks(picks, show.setCount)
+      picksLocked = await isShowLocked(show)
+      const pickError = picksLocked ? null : validatePicks(picks, show.setCount)
       if (pickError) {
         return NextResponse.json({ error: pickError }, { status: 400 })
       }
@@ -93,7 +96,7 @@ export async function POST(request: NextRequest) {
       let submission = null
 
       // If picks are provided, create submission
-      if (showId && picks) {
+      if (showId && picks && !picksLocked) {
         submission = await tx.submission.create({
           data: {
             userId: user.id,
@@ -131,9 +134,12 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
+      picksLocked,
       message: result.submission
         ? "Registration successful! Your picks have been saved. Please check your email to verify your account."
-        : "Registration successful! Please check your email to verify your account.",
+        : picksLocked
+          ? "Your account was created, but this show has already locked so your picks weren't saved. Please check your email to verify your account."
+          : "Registration successful! Please check your email to verify your account.",
     })
   } catch (error) {
     console.error("Registration error:", error)

@@ -126,21 +126,12 @@ export function getShowLockTime(showDate: Date, timezone: string): Date {
 }
 
 /**
- * Check if a show is locked (current time >= lock time)
+ * Whether a lock time has passed. Safe to use in the browser; server code
+ * should ask src/lib/show-lock.ts about a show instead.
  */
-export function isShowLocked(lockTime: Date): boolean {
-  return new Date() >= lockTime
-}
-
-/**
- * Calculate and check if a show is locked based on its date and timezone
- */
-export function calculateIsShowLocked(
-  showDate: Date,
-  timezone?: string | null,
-  state?: string | null
+export function isPastLockTime(
+  lockTime: Date | string,
+  now: Date = new Date()
 ): boolean {
-  const tz = timezone || getTimezoneForLocation(state)
-  const lockTime = getShowLockTime(showDate, tz)
-  return isShowLocked(lockTime)
+  return now >= new Date(lockTime)
 }

@@ -98,16 +98,6 @@ async function fetchPhishNet<T>(
   return json.data
 }
 
-export async function getUpcomingShows(): Promise<PhishNetShow[]> {
-  try {
-    const shows = await fetchPhishNet<PhishNetShow[]>("/shows/upcoming")
-    return shows || []
-  } catch (error) {
-    console.error("Error fetching upcoming shows:", error)
-    return []
-  }
-}
-
 export async function getRecentShows(
   limit: number = 10
 ): Promise<PhishNetShow[]> {
@@ -183,29 +173,6 @@ export async function getShowsByYear(year: number): Promise<PhishNetShow[]> {
     console.error(`Error fetching shows for year ${year}:`, error)
     return []
   }
-}
-
-// Helper to check if a show has started (has at least one song in setlist)
-// Now with timezone-aware locking
-export async function hasShowStarted(
-  showDate: string,
-  timezone?: string | null,
-  state?: string | null
-): Promise<boolean> {
-  // If we have timezone info, use time-based locking (7 PM in venue timezone)
-  if (timezone || state) {
-    const { calculateIsShowLocked } = await import("./timezone")
-    const date = new Date(showDate + "T00:00:00")
-    const isLocked = calculateIsShowLocked(date, timezone, state)
-
-    if (isLocked) {
-      return true
-    }
-  }
-
-  // Fallback: check if setlist has started
-  const setlist = await getSetlist(showDate)
-  return setlist !== null && setlist.songs && setlist.songs.length > 0
 }
 
 // Helper to check if a show is complete (has encore)
