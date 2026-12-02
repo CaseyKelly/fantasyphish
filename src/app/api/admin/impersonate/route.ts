@@ -68,7 +68,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "User not found" }, { status: 404 })
   }
 
-  // Return the impersonation data for the client to update the session
+  // Informational only: the session switch is authorized in the jwt callback
   return NextResponse.json({
     success: true,
     impersonation: {

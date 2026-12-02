@@ -19,6 +19,13 @@ export async function GET(
     const { searchParams } = new URL(request.url)
     const submissionId = searchParams.get("submissionId")
 
+    // Only admins can look up a submission by id
+    const isAdmin =
+      session.impersonating?.originalIsAdmin ?? session.user.isAdmin
+    if (submissionId && !isAdmin) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+    }
+
     // Get show with submission(s)
     const show = await withRetry(
       () =>

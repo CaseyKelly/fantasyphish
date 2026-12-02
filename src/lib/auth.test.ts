@@ -175,31 +175,116 @@ describe("jwt callback", () => {
     })
   })
 
-  it("switches identity when impersonation starts", async () => {
-    const token = await jwt({
-      token: { id: "admin", username: "root", isAdmin: true },
-      trigger: "update",
-      session: {
-        impersonating: {
-          originalUserId: "admin",
-          originalUsername: "root",
-          originalIsAdmin: true,
-          targetUserId: "u2",
-          targetUsername: "bob",
-          targetEmail: "b@x.com",
-          targetIsAdmin: false,
-        },
-      },
+  describe("impersonation updates", () => {
+    const users: Record<string, Record<string, unknown>> = {
+      admin: { id: "admin", username: "root", isAdmin: true },
+      admin2: { id: "admin2", username: "root2", isAdmin: true },
+      u1: { id: "u1", username: "alice", isAdmin: false },
+      u2: { id: "u2", username: "bob", isAdmin: false },
+    }
+    const adminToken = { id: "admin", username: "root", isAdmin: true }
+    const userToken = { id: "u1", username: "alice", isAdmin: false }
+    const originalAdmin = {
+      originalUserId: "admin",
+      originalUsername: "root",
+      originalIsAdmin: true,
+    }
+
+    function impersonate(
+      token: Record<string, unknown>,
+      impersonating: unknown
+    ): Promise<Record<string, unknown>> {
+      return jwt({
+        token: { ...token },
+        trigger: "update",
+        session: { impersonating },
+      })
+    }
+
+    beforeEach(() => {
+      db.user.findUnique.mockImplementation(
+        async ({ where }: { where: { id: string } }) => users[where.id] ?? null
+      )
     })
-    expect(token).toEqual({
-      id: "u2",
-      username: "bob",
-      isAdmin: false,
-      impersonating: {
-        originalUserId: "admin",
-        originalUsername: "root",
-        originalIsAdmin: true,
-      },
+
+    it("switches an admin to the target loaded from the database", async () => {
+      expect(await impersonate(adminToken, { targetUserId: "u2" })).toEqual({
+        id: "u2",
+        username: "bob",
+        isAdmin: false,
+        impersonating: originalAdmin,
+      })
+    })
+
+    it("keeps the original admin when switching while impersonating", async () => {
+      const token = { ...userToken, impersonating: originalAdmin }
+      expect(await impersonate(token, { targetUserId: "u2" })).toEqual({
+        id: "u2",
+        username: "bob",
+        isAdmin: false,
+        impersonating: originalAdmin,
+      })
+    })
+
+    it("does not let a non-admin become admin or another user", async () => {
+      for (const targetUserId of ["u1", "u2", "admin"]) {
+        expect(
+          await impersonate(userToken, {
+            originalUserId: "admin",
+            originalUsername: "root",
+            originalIsAdmin: true,
+            targetUserId,
+            targetUsername: "root",
+            targetEmail: "r@x.com",
+            targetIsAdmin: true,
+          })
+        ).toEqual(userToken)
+      }
+    })
+
+    it("ignores client-supplied identity fields from an admin", async () => {
+      expect(
+        await impersonate(adminToken, {
+          originalUserId: "admin2",
+          originalUsername: "forged",
+          originalIsAdmin: false,
+          targetUserId: "u2",
+          targetUsername: "forged",
+          targetIsAdmin: true,
+        })
+      ).toEqual({
+        id: "u2",
+        username: "bob",
+        isAdmin: false,
+        impersonating: originalAdmin,
+      })
+    })
+
+    it("rejects an admin whose rights were revoked since sign-in", async () => {
+      const stale = { ...userToken, isAdmin: true }
+      expect(await impersonate(stale, { targetUserId: "u2" })).toEqual(stale)
+    })
+
+    it("rejects missing, malformed, unknown, and self targets", async () => {
+      for (const payload of [
+        true,
+        {},
+        { targetUserId: { not: "x" } },
+        { targetUserId: "ghost" },
+        { targetUserId: "admin" },
+      ]) {
+        expect(await impersonate(adminToken, payload)).toEqual(adminToken)
+      }
+    })
+
+    it("leaves the token alone when the lookup fails", async () => {
+      db.user.findUnique.mockRejectedValue(new Error("db down"))
+      const error = vi.spyOn(console, "error").mockImplementation(() => {})
+      expect(await impersonate(adminToken, { targetUserId: "u2" })).toEqual(
+        adminToken
+      )
+      expect(error).toHaveBeenCalled()
+      error.mockRestore()
     })
   })
 

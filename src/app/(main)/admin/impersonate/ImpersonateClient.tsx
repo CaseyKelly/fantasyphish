@@ -63,20 +63,11 @@ export default function ImpersonateClient() {
         throw new Error("Failed to impersonate user")
       }
 
-      const data = await response.json()
-
-      // Update the session with impersonation data
-      await update({
-        impersonating: {
-          originalUserId: data.impersonation.originalUserId,
-          originalUsername: data.impersonation.originalUsername,
-          originalIsAdmin: data.impersonation.originalIsAdmin,
-          targetUserId: data.impersonation.targetUser.id,
-          targetUsername: data.impersonation.targetUser.username,
-          targetEmail: data.impersonation.targetUser.email,
-          targetIsAdmin: data.impersonation.targetUser.isAdmin,
-        },
-      })
+      // The server leaves the session unchanged if it refuses the switch
+      const updated = await update({ impersonating: { targetUserId: userId } })
+      if (updated?.user?.id !== userId) {
+        throw new Error("Server refused to impersonate user")
+      }
 
       setImpersonateRedirect(true)
     } catch (error) {
