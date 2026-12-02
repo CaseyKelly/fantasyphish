@@ -332,7 +332,21 @@ describe("impersonate", () => {
           ],
         })
       )
-      .mockResolvedValueOnce(json({ success: true }))
+      .mockResolvedValueOnce(
+        json({
+          impersonation: {
+            originalUserId: "a1",
+            originalUsername: "root",
+            originalIsAdmin: true,
+            targetUser: {
+              id: "u3",
+              username: "carol",
+              email: "c@x.com",
+              isAdmin: false,
+            },
+          },
+        })
+      )
     render(<ImpersonateClient />)
     const carol = await screen.findByText("carol")
     await act(async () => {
