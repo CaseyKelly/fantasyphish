@@ -105,6 +105,7 @@ describe("GET /api/results/[showId]", () => {
   })
 
   it("strips HTML from the stored setlist and supports admin submissionId lookups", async () => {
+    authMock.mockResolvedValue(sessionFor({ isAdmin: true }))
     db.show.findUnique.mockResolvedValue({
       ...baseShow,
       setlistJson: {
@@ -124,6 +125,27 @@ describe("GET /api/results/[showId]", () => {
     expect(
       db.show.findUnique.mock.calls[0][0].include.submissions.where
     ).toEqual({ id: "sub-9" })
+  })
+
+  it("does not let non-admins look up a submission by id", async () => {
+    db.show.findUnique.mockResolvedValue(baseShow)
+    expect((await get("/api/results/show-1?submissionId=sub-1")).status).toBe(
+      403
+    )
+    expect(db.show.findUnique).not.toHaveBeenCalled()
+  })
+
+  it("lets an impersonating admin look up a submission by id", async () => {
+    authMock.mockResolvedValue(
+      sessionFor(
+        { isAdmin: false },
+        { impersonating: { originalIsAdmin: true } }
+      )
+    )
+    db.show.findUnique.mockResolvedValue(baseShow)
+    expect((await get("/api/results/show-1?submissionId=sub-1")).status).toBe(
+      200
+    )
   })
 
   it("returns 500 on errors", async () => {

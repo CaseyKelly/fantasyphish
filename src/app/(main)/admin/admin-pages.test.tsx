@@ -285,6 +285,7 @@ describe("impersonate", () => {
   })
 
   it("lists users and impersonates one, then reloads to /picks", async () => {
+    update.mockResolvedValueOnce({ user: { id: "u3" } })
     fetchMock
       .mockResolvedValueOnce(
         json({
@@ -316,12 +317,29 @@ describe("impersonate", () => {
       fireEvent.click(screen.getByText("carol"))
     })
     expect(update).toHaveBeenCalledWith({
-      impersonating: expect.objectContaining({
-        targetUserId: "u3",
-        originalUserId: "a1",
-      }),
+      impersonating: { targetUserId: "u3" },
     })
     expect(window.location.href).toBe("/picks")
+  })
+
+  it("shows an error and stays put when the server refuses the switch", async () => {
+    update.mockResolvedValueOnce({ user: { id: "a1" } })
+    fetchMock
+      .mockResolvedValueOnce(
+        json({
+          users: [
+            { id: "u3", username: "carol", email: "c@x.com", isAdmin: false },
+          ],
+        })
+      )
+      .mockResolvedValueOnce(json({ success: true }))
+    render(<ImpersonateClient />)
+    const carol = await screen.findByText("carol")
+    await act(async () => {
+      fireEvent.click(carol)
+    })
+    expect(toast.error).toHaveBeenCalled()
+    expect(window.location.href).toBe("")
   })
 
   it("handles empty, failed, and thrown user loads", async () => {

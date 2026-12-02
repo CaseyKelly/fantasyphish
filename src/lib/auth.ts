@@ -1,4 +1,4 @@
-import NextAuth, { CredentialsSignin } from "next-auth"
+import NextAuth, { CredentialsSignin, type Session } from "next-auth"
 import Credentials from "next-auth/providers/credentials"
 import { compare } from "bcryptjs"
 import { prisma } from "./prisma"
@@ -22,6 +22,42 @@ const authSecret = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET
 
 if (!authSecret) {
   console.error("AUTH_SECRET is not set in environment variables")
+}
+
+/**
+ * Returns the user to impersonate, or null if the request isn't allowed.
+ * Never throws: NextAuth clears the session cookie when the jwt callback
+ * does, which would sign the admin out.
+ */
+async function findImpersonationTarget(
+  originalUserId: string,
+  targetUserId: unknown
+): Promise<{ id: string; username: string; isAdmin: boolean } | null> {
+  if (
+    typeof targetUserId !== "string" ||
+    !targetUserId ||
+    targetUserId === originalUserId
+  ) {
+    return null
+  }
+
+  try {
+    const original = await prisma.user.findUnique({
+      where: { id: originalUserId },
+      select: { isAdmin: true },
+    })
+    if (!original?.isAdmin) {
+      return null
+    }
+
+    return await prisma.user.findUnique({
+      where: { id: targetUserId },
+      select: { id: true, username: true, isAdmin: true },
+    })
+  } catch (error) {
+    console.error("[Auth] Failed to look up impersonation target:", error)
+    return null
+  }
 }
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
@@ -107,30 +143,29 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
       // Handle impersonation updates from session update
       if (trigger === "update" && session) {
+        // This payload comes straight from the client, so it may only name a
+        // target. Everything else is derived from the token and the database.
         const updateSession = session as {
-          impersonating?: {
-            originalUserId: string
-            originalUsername: string
-            originalIsAdmin: boolean
-            targetUserId: string
-            targetUsername: string
-            targetEmail: string
-            targetIsAdmin: boolean
-          }
+          impersonating?: { targetUserId?: unknown }
           stopImpersonating?: boolean
         }
 
         if (updateSession.impersonating) {
-          // Store original user info
-          token.impersonating = {
-            originalUserId: updateSession.impersonating.originalUserId,
-            originalUsername: updateSession.impersonating.originalUsername,
-            originalIsAdmin: updateSession.impersonating.originalIsAdmin,
+          const original = (token.impersonating ?? {
+            originalUserId: token.id,
+            originalUsername: token.username,
+            originalIsAdmin: token.isAdmin,
+          }) as NonNullable<Session["impersonating"]>
+          const target = await findImpersonationTarget(
+            original.originalUserId,
+            updateSession.impersonating.targetUserId
+          )
+          if (target) {
+            token.impersonating = original
+            token.id = target.id
+            token.username = target.username
+            token.isAdmin = target.isAdmin
           }
-          // Switch to target user
-          token.id = updateSession.impersonating.targetUserId
-          token.username = updateSession.impersonating.targetUsername
-          token.isAdmin = updateSession.impersonating.targetIsAdmin
         } else if (updateSession.stopImpersonating) {
           // Restore original user
           const impersonation = token.impersonating as
