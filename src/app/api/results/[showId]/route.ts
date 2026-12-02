@@ -19,8 +19,7 @@ export async function GET(
     const { searchParams } = new URL(request.url)
     const submissionId = searchParams.get("submissionId")
 
-    // Only admins (including while impersonating) can look up a submission by
-    // id; everyone else gets their own.
+    // Only admins can look up a submission by id
     const isAdmin =
       session.impersonating?.originalIsAdmin ?? session.user.isAdmin
     if (submissionId && !isAdmin) {

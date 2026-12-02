@@ -33,11 +33,7 @@ async function findImpersonationTarget(
   originalUserId: string,
   targetUserId: unknown
 ): Promise<{ id: string; username: string; isAdmin: boolean } | null> {
-  if (
-    typeof targetUserId !== "string" ||
-    !targetUserId ||
-    targetUserId === originalUserId
-  ) {
+  if (typeof targetUserId !== "string" || targetUserId === originalUserId) {
     return null
   }
 
@@ -143,8 +139,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
       // Handle impersonation updates from session update
       if (trigger === "update" && session) {
-        // This payload comes straight from the client, so it may only name a
-        // target. Everything else is derived from the token and the database.
+        // Client-supplied, so it may only name a target
         const updateSession = session as {
           impersonating?: { targetUserId?: unknown }
           stopImpersonating?: boolean

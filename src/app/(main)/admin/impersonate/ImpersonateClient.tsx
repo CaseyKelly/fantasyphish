@@ -63,8 +63,7 @@ export default function ImpersonateClient() {
         throw new Error("Failed to impersonate user")
       }
 
-      // Ask the server to switch the session; it re-checks admin rights and
-      // leaves the session unchanged if it refuses.
+      // The server leaves the session unchanged if it refuses the switch
       const updated = await update({ impersonating: { targetUserId: userId } })
       if (updated?.user?.id !== userId) {
         throw new Error("Server refused to impersonate user")
