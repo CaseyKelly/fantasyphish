@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
-import { withRetry } from "@/lib/db-retry"
-import { emptyShowSyncCounts, syncShow, toShowDate } from "@/lib/tour-sync"
+import { syncPhishNetTours } from "@/lib/tour-sync"
 import { shouldRunCronJobs } from "@/lib/cron-helpers"
 import { CRON_MONITORS, runMonitoredCron } from "@/lib/cron-monitor"
 
@@ -66,139 +65,8 @@ async function syncYear(year: number): Promise<{
   const allShows = await fetchShowsByYear(year)
   console.log(`[Sync Tours] Fetched ${allShows.length} total shows`)
 
-  // Filter for Phish shows only (artistid: 1)
-  const shows = allShows.filter((show) => show.artistid === 1)
-  console.log(`[Sync Tours] Filtered to ${shows.length} Phish shows`)
-
-  // Group shows by tour
-  const tourMap = new Map<number, { name: string; shows: PhishNetShow[] }>()
-
-  for (const show of shows) {
-    if (!tourMap.has(show.tourid)) {
-      tourMap.set(show.tourid, {
-        name: show.tour_name,
-        shows: [],
-      })
-    }
-    tourMap.get(show.tourid)!.shows.push(show)
-  }
-
-  console.log(`[Sync Tours] Found ${tourMap.size} tours`)
-
-  let toursCreated = 0
-  let toursUpdated = 0
-  const showCounts = emptyShowSyncCounts()
-
-  // Batch fetch all existing tours and shows for this year
-  const tourIds = Array.from(tourMap.keys()).map((id) => `phishnet-${id}`)
-  const existingTours = await withRetry(
-    async () =>
-      prisma.tour.findMany({
-        where: { id: { in: tourIds } },
-      }),
-    { operationName: "fetch existing tours" }
-  )
-  const existingToursMap = new Map(existingTours.map((t) => [t.id, t]))
-
-  const allShowDates = shows.map((show) => toShowDate(show.showdate))
-  const existingShows = await withRetry(
-    async () =>
-      prisma.show.findMany({
-        where: { showDate: { in: allShowDates } },
-      }),
-    { operationName: "fetch existing shows" }
-  )
-  const existingShowsMap = new Map(
-    existingShows.map((s) => [s.showDate.getTime(), s])
-  )
-
-  // Create/update tours and shows
-  for (const [tourId, tourData] of tourMap) {
-    // Sort shows by date
-    tourData.shows.sort(
-      (a, b) => new Date(a.showdate).getTime() - new Date(b.showdate).getTime()
-    )
-
-    const firstShow = tourData.shows[0]
-    const lastShow = tourData.shows[tourData.shows.length - 1]
-
-    const tourIdStr = `phishnet-${tourId}`
-    const existingTour = existingToursMap.get(tourIdStr)
-
-    const fetchedStartDate = new Date(firstShow.showdate)
-    const fetchedEndDate = new Date(lastShow.showdate)
-
-    // Create the tour up front so its shows can reference it. Its dates are
-    // finalized below, once its shows are synced.
-    if (!existingTour) {
-      await withRetry(
-        async () =>
-          prisma.tour.create({
-            data: {
-              id: tourIdStr,
-              name: tourData.name,
-              startDate: fetchedStartDate,
-              endDate: fetchedEndDate,
-            },
-          }),
-        { operationName: `create tour ${tourData.name}` }
-      )
-      toursCreated++
-      console.log(`[Sync Tours]   ✓ Created tour: ${tourData.name}`)
-    }
-
-    // Create/update shows
-    for (const show of tourData.shows) {
-      const existingShow = existingShowsMap.get(
-        toShowDate(show.showdate).getTime()
-      )
-      showCounts[await syncShow(prisma, show, tourIdStr, existingShow)]++
-    }
-
-    // Take the tour's dates from all of its shows in the DB, not just this
-    // year's fetch: a tour spanning New Year's (e.g. a NYE run) is synced
-    // once per year, and each pass would otherwise overwrite the dates with
-    // only that year's shows.
-    const tourShowDates = await withRetry(
-      async () =>
-        prisma.show.aggregate({
-          where: { tourId: tourIdStr },
-          _min: { showDate: true },
-          _max: { showDate: true },
-        }),
-      { operationName: `aggregate show dates for tour ${tourData.name}` }
-    )
-    const tourStartDate = tourShowDates._min.showDate ?? fetchedStartDate
-    const tourEndDate = tourShowDates._max.showDate ?? fetchedEndDate
-
-    const currentStartDate = existingTour?.startDate ?? fetchedStartDate
-    const currentEndDate = existingTour ? existingTour.endDate : fetchedEndDate
-    const tourNeedsUpdate =
-      (existingTour !== undefined && existingTour.name !== tourData.name) ||
-      currentStartDate.getTime() !== tourStartDate.getTime() ||
-      currentEndDate?.getTime() !== tourEndDate.getTime()
-
-    if (tourNeedsUpdate) {
-      await withRetry(
-        async () =>
-          prisma.tour.update({
-            where: { id: tourIdStr },
-            data: {
-              name: tourData.name,
-              startDate: tourStartDate,
-              endDate: tourEndDate,
-            },
-          }),
-        { operationName: `update tour ${tourData.name}` }
-      )
-      if (existingTour) {
-        toursUpdated++
-        console.log(`[Sync Tours]   ✓ Updated tour: ${tourData.name}`)
-      }
-    } else if (existingTour) {
-      console.log(`[Sync Tours]   → Skipped tour (unchanged): ${tourData.name}`)
-    }
-  }
+  const { tours, shows, toursCreated, toursUpdated, showCounts } =
+    await syncPhishNetTours(prisma, allShows)
 
   const {
     created: showsCreated,
@@ -213,8 +81,8 @@ async function syncYear(year: number): Promise<{
   )
 
   return {
-    tours: tourMap.size,
-    shows: shows.length,
+    tours,
+    shows,
     toursCreated,
     toursUpdated,
     showsCreated,

@@ -1,6 +1,6 @@
 import { PrismaClient } from "@prisma/client"
 import { PrismaPg } from "@prisma/adapter-pg"
-import { emptyShowSyncCounts, syncShow, toShowDate } from "../src/lib/tour-sync"
+import { syncPhishNetTours } from "../src/lib/tour-sync"
 import { config } from "dotenv"
 
 // Load environment variables from .env.local
@@ -62,66 +62,13 @@ async function syncYear(year: number): Promise<void> {
   const allShows = await fetchShowsByYear(year)
   console.log(`Fetched ${allShows.length} shows`)
 
-  // Filter for Phish shows only (artistid: 1)
-  const shows = allShows.filter((show) => show.artistid === 1)
-  console.log(`Filtered to ${shows.length} Phish shows`)
+  // Same rules as the sync-tours cron
+  const { tours, shows, toursCreated, toursUpdated, showCounts } =
+    await syncPhishNetTours(prisma, allShows)
 
-  // Group shows by tour
-  const tourMap = new Map<number, { name: string; shows: PhishNetShow[] }>()
-
-  for (const show of shows) {
-    if (!tourMap.has(show.tourid)) {
-      tourMap.set(show.tourid, {
-        name: show.tour_name,
-        shows: [],
-      })
-    }
-    tourMap.get(show.tourid)!.shows.push(show)
-  }
-
-  console.log(`Found ${tourMap.size} tours`)
-
-  // Create/update tours and shows
-  for (const [tourId, tourData] of tourMap) {
-    // Sort shows by date
-    tourData.shows.sort(
-      (a, b) => new Date(a.showdate).getTime() - new Date(b.showdate).getTime()
-    )
-
-    const firstShow = tourData.shows[0]
-    const lastShow = tourData.shows[tourData.shows.length - 1]
-
-    // Create or update tour
-    const tour = await prisma.tour.upsert({
-      where: { id: `phishnet-${tourId}` },
-      create: {
-        id: `phishnet-${tourId}`,
-        name: tourData.name,
-        startDate: new Date(firstShow.showdate),
-        endDate: new Date(lastShow.showdate),
-      },
-      update: {
-        name: tourData.name,
-        startDate: new Date(firstShow.showdate),
-        endDate: new Date(lastShow.showdate),
-      },
-    })
-
-    console.log(`Tour: ${tour.name}`)
-
-    // Create/update shows with the same rules as the sync-tours cron
-    const counts = emptyShowSyncCounts()
-    for (const show of tourData.shows) {
-      const existingShow = await prisma.show.findUnique({
-        where: { showDate: toShowDate(show.showdate) },
-      })
-      counts[await syncShow(prisma, show, tour.id, existingShow)]++
-    }
-
-    console.log(
-      `  - ${tourData.shows.length} shows: ${counts.created} created, ${counts.updated} updated, ${counts.unchanged} unchanged, ${counts.skippedComplete} skipped (complete), ${counts.skippedCustomTour} skipped (custom tour)`
-    )
-  }
+  console.log(
+    `${shows} shows across ${tours} tours: ${toursCreated} tours created, ${toursUpdated} tours updated; shows ${showCounts.created} created, ${showCounts.updated} updated, ${showCounts.unchanged} unchanged, ${showCounts.skippedComplete} skipped (complete), ${showCounts.skippedCustomTour} skipped (custom tour)`
+  )
 }
 
 async function main() {
