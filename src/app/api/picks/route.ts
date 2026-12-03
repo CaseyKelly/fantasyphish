@@ -87,7 +87,7 @@ export async function POST(request: NextRequest) {
 
     if (await isShowLocked(show)) {
       return NextResponse.json(
-        { error: "This show has already started. Submissions are locked." },
+        { error: "Picks for this show are locked." },
         { status: 400 }
       )
     }

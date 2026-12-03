@@ -152,7 +152,7 @@ describe("POST /api/picks", () => {
     db.show.findUnique.mockResolvedValue({ ...show, ...locked })
     const res = await post({ showId: "show-1", picks: validPicks() })
     expect(res.status).toBe(400)
-    expect((await res.json()).error).toContain("already started")
+    expect((await res.json()).error).toContain("locked")
     expect(db.submission.create).not.toHaveBeenCalled()
   })
 

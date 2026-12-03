@@ -1,11 +1,11 @@
 import type { Prisma } from "@prisma/client"
 import { formatInTimeZone } from "date-fns-tz"
-import { getSetlist, type PhishNetSetlist } from "./phishnet"
+import { getSetlist, type PhishNetSetlist } from "@/lib/phishnet"
 import {
   getShowLockTime,
   getTimezoneForLocation,
   isPastLockTime,
-} from "./timezone"
+} from "@/lib/timezone"
 
 interface ShowSchedule {
   showDate: Date
