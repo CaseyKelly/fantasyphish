@@ -5,7 +5,11 @@ import {
   resetPrismaMock,
   type PrismaMock,
 } from "@/test-utils/prisma-mock"
-import { syncShow, type ExistingSyncShow } from "@/lib/tour-sync"
+import {
+  syncShow,
+  syncPhishNetTours,
+  type ExistingSyncShow,
+} from "@/lib/tour-sync"
 
 const db = createPrismaMock()
 const client = db as unknown as PrismaClient
@@ -137,5 +141,93 @@ describe("syncShow", () => {
 
     expect(result).toBe("unchanged")
     expect(db.show.update).not.toHaveBeenCalled()
+  })
+})
+
+describe("syncPhishNetTours", () => {
+  beforeEach(() => resetPrismaMock(db))
+
+  const tourShow = (showdate: string, artistid = 1) => ({
+    ...show,
+    showdate,
+    tourid: 9,
+    tour_name: "NYE Run",
+    artistid,
+  })
+  const d = (date: string) => new Date(`${date}T00:00:00.000Z`)
+
+  it("creates a new tour and its Phish shows, ignoring other artists", async () => {
+    db.tour.findMany.mockResolvedValue([])
+    db.show.findMany.mockResolvedValue([])
+    db.show.aggregate.mockResolvedValue({
+      _min: { showDate: d("2025-12-30") },
+      _max: { showDate: d("2025-12-31") },
+    })
+
+    const result = await syncPhishNetTours(client, [
+      tourShow("2025-12-31"),
+      tourShow("2025-12-30"),
+      tourShow("2025-12-29", 2),
+    ])
+
+    expect(result).toMatchObject({
+      tours: 1,
+      shows: 2,
+      toursCreated: 1,
+      toursUpdated: 0,
+    })
+    expect(result.showCounts.created).toBe(2)
+    expect(db.tour.create.mock.calls[0][0].data).toMatchObject({
+      id: "phishnet-9",
+      startDate: d("2025-12-30"),
+      endDate: d("2025-12-31"),
+    })
+    expect(db.tour.update).not.toHaveBeenCalled()
+  })
+
+  it("keeps a tour's dates from other years when syncing one year", async () => {
+    // A NYE run: Dec 2025 synced earlier, now syncing its Jan 2026 show
+    db.tour.findMany.mockResolvedValue([
+      {
+        id: "phishnet-9",
+        name: "NYE Run",
+        startDate: d("2025-12-30"),
+        endDate: d("2025-12-31"),
+      },
+    ])
+    db.show.findMany.mockResolvedValue([])
+    db.show.aggregate.mockResolvedValue({
+      _min: { showDate: d("2025-12-30") },
+      _max: { showDate: d("2026-01-01") },
+    })
+
+    const result = await syncPhishNetTours(client, [tourShow("2026-01-01")])
+
+    expect(result.toursUpdated).toBe(1)
+    expect(db.tour.update.mock.calls[0][0].data).toMatchObject({
+      startDate: d("2025-12-30"),
+      endDate: d("2026-01-01"),
+    })
+  })
+
+  it("leaves an unchanged tour alone", async () => {
+    db.tour.findMany.mockResolvedValue([
+      {
+        id: "phishnet-9",
+        name: "NYE Run",
+        startDate: d("2025-12-30"),
+        endDate: d("2025-12-31"),
+      },
+    ])
+    db.show.findMany.mockResolvedValue([])
+    db.show.aggregate.mockResolvedValue({
+      _min: { showDate: d("2025-12-30") },
+      _max: { showDate: d("2025-12-31") },
+    })
+
+    const result = await syncPhishNetTours(client, [tourShow("2025-12-31")])
+
+    expect(result.toursUpdated).toBe(0)
+    expect(db.tour.update).not.toHaveBeenCalled()
   })
 })
