@@ -1,7 +1,6 @@
 import { PrismaClient } from "@prisma/client"
 import { PrismaPg } from "@prisma/adapter-pg"
-import { getTimezoneForLocation } from "../src/lib/timezone"
-import { computeLockTime, hasLockTimePassed } from "../src/lib/show-lock"
+import { syncShow, toShowDate, type ShowSyncResult } from "../src/lib/tour-sync"
 import { config } from "dotenv"
 
 // Load environment variables from .env.local
@@ -110,61 +109,24 @@ async function syncYear(year: number): Promise<void> {
 
     console.log(`Tour: ${tour.name}`)
 
-    // Create/update shows
+    // Create/update shows with the same rules as the sync-tours cron
+    const counts: Record<ShowSyncResult, number> = {
+      created: 0,
+      updated: 0,
+      unchanged: 0,
+      skippedComplete: 0,
+      skippedCustomTour: 0,
+    }
     for (const show of tourData.shows) {
-      // Normalize showDate to midnight UTC to prevent duplicate shows
-      const showDate = new Date(show.showdate)
-      showDate.setUTCHours(0, 0, 0, 0)
-
-      const timezone = getTimezoneForLocation(show.state)
       const existingShow = await prisma.show.findUnique({
-        where: { showDate },
-        select: { lockTimeOverride: true },
+        where: { showDate: toShowDate(show.showdate) },
       })
-      const lockTime = computeLockTime({
-        showDate,
-        timezone,
-        state: show.state,
-        lockTimeOverride: existingShow?.lockTimeOverride ?? null,
-      })
-
-      // Determine if show is complete
-      // A show is complete if we're past the lock time
-      // This ensures the show date remains available until showtime
-      const isComplete = hasLockTimePassed({
-        showDate,
-        timezone,
-        state: show.state,
-        lockTime,
-      })
-
-      await prisma.show.upsert({
-        where: { showDate: showDate },
-        create: {
-          showDate: showDate,
-          venue: show.venue,
-          city: show.city,
-          state: show.state,
-          country: show.country,
-          tourId: tour.id,
-          timezone: timezone,
-          lockTime: lockTime,
-          isComplete: isComplete,
-        },
-        update: {
-          venue: show.venue,
-          city: show.city,
-          state: show.state,
-          country: show.country,
-          tourId: tour.id,
-          timezone: timezone,
-          lockTime: lockTime,
-          isComplete: isComplete,
-        },
-      })
+      counts[await syncShow(prisma, show, tour.id, existingShow)]++
     }
 
-    console.log(`  - ${tourData.shows.length} shows synced`)
+    console.log(
+      `  - ${tourData.shows.length} shows: ${counts.created} created, ${counts.updated} updated, ${counts.unchanged} unchanged, ${counts.skippedComplete} skipped (complete), ${counts.skippedCustomTour} skipped (custom tour)`
+    )
   }
 }
 
