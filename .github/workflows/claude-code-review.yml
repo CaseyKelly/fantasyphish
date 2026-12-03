@@ -13,9 +13,13 @@ name: Claude Code Review
 # secrets - the federation rule in the Claude Console decides which repos and
 # workflows may use them. See .github/GITHUB_ACTIONS_SETUP.md.
 
+# Runs once per PR, not on every push: when it's opened as non-draft or
+# marked ready for review. To re-review after more pushes, add the
+# `claude-review` label; the job removes it afterwards so it can be added
+# again next time.
 on:
   pull_request:
-    types: [opened, synchronize, ready_for_review]
+    types: [opened, ready_for_review, labeled]
     branches: [main]
 
 concurrency:
@@ -37,7 +41,9 @@ jobs:
     # skip rather than fail. Bot-authored PRs (Renovate) are skipped too:
     # claude-code-action refuses non-human actors and fails the job, and
     # dependency bumps aren't worth a spec/standards review anyway.
+    # Of the `labeled` events, only the `claude-review` label triggers a review.
     if: >-
+      (github.event.action != 'labeled' || github.event.label.name == 'claude-review') &&
       github.event.pull_request.draft == false &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.type != 'Bot'
@@ -96,7 +102,7 @@ jobs:
             When the skill's report is ready, post it as one PR comment:
             write it to `claude-review.md` with the Write tool, then run
             `gh pr comment ${{ github.event.pull_request.number }} --body-file claude-review.md --edit-last --create-if-none`
-            so each push updates the same comment instead of adding a new
+            so a re-review updates the same comment instead of adding a new
             one. Start the comment with the heading `## Claude code review`
             and the short SHA of HEAD. Only post that comment; don't reply
             with the review as a chat message.
@@ -117,3 +123,14 @@ jobs:
             echo "::error::Claude exited without running (0 turns) - no review was posted"
             exit 1
           fi
+
+      # Clear the re-review label (even if the review failed) so adding it
+      # again triggers a fresh review.
+      - name: Remove claude-review label
+        if: always() && github.event.action == 'labeled'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh api -X DELETE
+          "repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/labels/claude-review"
+          || true

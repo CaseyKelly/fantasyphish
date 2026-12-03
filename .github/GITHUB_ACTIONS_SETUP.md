@@ -143,7 +143,10 @@ runs its `code-review` skill, which reviews the diff on two axes, Standards and
 Spec. Standards checks the repo's documented rules (`CLAUDE.md`, `AGENTS.md`,
 `CONTEXT.md` and the pitfalls list in `.github/skills/code-review/SKILL.md`).
 Spec compares the change with the PR description and linked issues. The result
-is posted as one PR comment, which is updated on each push. A follow-up step
+is posted as one PR comment. It runs once per PR (opened as non-draft, or
+marked ready for review), not on every push. To re-review after more pushes,
+add the `claude-review` label. The job removes the label when it finishes, and
+a re-review updates the same comment. A follow-up step
 fails the job if Claude exits without running, so a silent no-op can't show as
 green. Authenticates via workload identity federation (see above).
 
