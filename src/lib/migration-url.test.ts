@@ -35,6 +35,27 @@ describe("resolveMigrationTarget", () => {
     })
   })
 
+  it("skips off Vercel when SKIP_MIGRATIONS is set (CI PR builds)", () => {
+    expect(
+      resolveMigrationTarget({
+        DIRECT_URL: PROD_DIRECT,
+        SKIP_MIGRATIONS: "true",
+      })
+    ).toEqual({ url: PROD_DIRECT, skipReason: "SKIP_MIGRATIONS is set" })
+  })
+
+  it("ignores SKIP_MIGRATIONS on Vercel so deploys always migrate", () => {
+    expect(
+      resolveMigrationTarget({
+        VERCEL: "1",
+        VERCEL_ENV: "production",
+        DIRECT_URL: PROD_DIRECT,
+        DATABASE_URL: PROD_POOLED,
+        SKIP_MIGRATIONS: "true",
+      })
+    ).toEqual({ url: PROD_DIRECT })
+  })
+
   it("migrates the preview branch's own database on preview deploys", () => {
     const target = resolveMigrationTarget({
       VERCEL: "1",
