@@ -110,7 +110,7 @@ export async function syncShow(
     existingShow.country !== data.country ||
     existingShow.tourId !== data.tourId ||
     existingShow.timezone !== data.timezone ||
-    existingShow.lockTime?.getTime() !== lockTime.getTime()
+    existingShow.lockTime.getTime() !== lockTime.getTime()
 
   if (!needsUpdate) return "unchanged"
 

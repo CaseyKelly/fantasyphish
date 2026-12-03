@@ -1,7 +1,6 @@
 import { describe, it, expect, vi } from "vitest"
 import {
   computeLockTime,
-  getLockTime,
   hasLockTimePassed,
   hasStarted,
   isShowLocked,
@@ -56,10 +55,6 @@ describe("computeLockTime", () => {
 })
 
 describe("lock time", () => {
-  it("is computed as 7 PM when none is stored", () => {
-    expect(getLockTime(show({ lockTime: null }))).toEqual(SEVEN_PM)
-  })
-
   it("has passed at the lock time, not before", () => {
     expect(hasLockTimePassed(show(), SEVEN_PM)).toBe(true)
     expect(hasLockTimePassed(show(), new Date(SEVEN_PM.getTime() - 1))).toBe(
@@ -146,13 +141,7 @@ describe("query fragments", () => {
       lockTime: { lte: SHOW_DAY },
     })
     expect(lockTimeAheadWhere(SHOW_DAY)).toEqual({
-      OR: [
-        { lockTime: { gt: SHOW_DAY } },
-        {
-          lockTime: null,
-          showDate: { gte: new Date("2025-07-04T00:00:00Z") },
-        },
-      ],
+      lockTime: { gt: SHOW_DAY },
     })
   })
 })

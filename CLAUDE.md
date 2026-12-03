@@ -94,7 +94,7 @@ A show's lock time is its override, else 7 PM in the venue's timezone. A show is
 - `isShowLocked()` - Whether picks are closed (picks, guest registration, set count, picker pages)
 - `hasLockTimePassed()` / `lockTimePassedWhere()` / `lockTimeAheadWhere()` - Clock only (scoring, leaderboards, streaks, reminders, results), so an early start doesn't affect these until the lock time
 - `hasStarted()` - Saved setlist first, then phish.net from the show date on; fails open if phish.net is down. A locked show can be reopened with an override only until it has started
-- `computeLockTime()` / `getLockTime()` - The lock time to store / the lock time to read (7 PM if none is stored)
+- `computeLockTime()` - The lock time to store (override, else 7 PM venue time); every write of `Show.lockTime` goes through it, and the column is required
 - `useShowLock()` (`src/hooks/useShowLock.ts`) - Browser side: the server's `isLocked`, flipping when the lock time passes
 - `getTimezoneForLocation()` (`src/lib/timezone.ts`) - Maps state/province to IANA timezone
 

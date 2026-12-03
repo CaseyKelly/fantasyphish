@@ -110,7 +110,7 @@ describe("sendPickReminders", () => {
   })
 
   it("records failures and deletes expired push subscriptions", async () => {
-    db.show.findMany.mockResolvedValue([{ ...show, lockTime: null }])
+    db.show.findMany.mockResolvedValue([show])
     db.user.findMany.mockResolvedValue([
       {
         id: "u1",
@@ -137,14 +137,7 @@ describe("sendPickReminders", () => {
     expect(db.pushSubscription.delete).toHaveBeenCalledWith({
       where: { id: "ps-1" },
     })
-    // With no stored lock time, the email says 7 PM venue time
     expect(emailMock.mock.calls[0][1].lockTime).toEqual(show.lockTime)
-  })
-
-  it("skips a show with no stored lock time once 7 PM venue time has passed", async () => {
-    vi.setSystemTime(new Date("2025-07-04T23:30:00Z"))
-    db.show.findMany.mockResolvedValue([{ ...show, lockTime: null }])
-    expect((await sendPickReminders()).showsChecked).toBe(0)
   })
 
   it("skips streak lookups for test venues and scopes dry runs to one user", async () => {

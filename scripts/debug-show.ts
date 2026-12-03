@@ -37,10 +37,9 @@ async function main() {
   console.log("Show date (local):", show.showDate.toString())
   console.log()
 
-  const { getLockTime, hasStarted, isShowLocked } =
-    await import("../src/lib/show-lock")
+  const { hasStarted, isShowLocked } = await import("../src/lib/show-lock")
 
-  console.log("Lock time:", getLockTime(show).toISOString())
+  console.log("Lock time:", show.lockTime.toISOString())
   console.log("Started:", await hasStarted(show))
   console.log("Locked:", await isShowLocked(show))
 

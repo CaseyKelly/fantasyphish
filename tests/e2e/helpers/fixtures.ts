@@ -3,10 +3,24 @@ import { PrismaClient } from "@prisma/client"
 import { PrismaPg } from "@prisma/adapter-pg"
 import crypto from "crypto"
 import { hash } from "bcryptjs"
+import { computeLockTime } from "@/lib/show-lock"
 
 // Helper function to hash passwords (same as in registration route)
 async function hashPassword(password: string): Promise<string> {
   return hash(password, 12)
+}
+
+// Every show stores a lock time; fixtures get the default (7 PM at the venue).
+export function defaultLockTime(
+  showDate: Date,
+  state: string | null = null
+): Date {
+  return computeLockTime({
+    showDate,
+    timezone: null,
+    state,
+    lockTimeOverride: null,
+  })
 }
 
 // Date.now() alone isn't enough to keep usernames unique once spec files run

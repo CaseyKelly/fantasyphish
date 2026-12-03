@@ -1,7 +1,7 @@
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { notFound, redirect } from "next/navigation"
-import { getLockTime, isShowLocked } from "@/lib/show-lock"
+import { isShowLocked } from "@/lib/show-lock"
 import { PickClient } from "./PickClient"
 import { Metadata } from "next"
 import { withRetry } from "@/lib/db-retry"
@@ -159,7 +159,7 @@ export default async function PickPage({ params }: PickPageProps) {
         existingPicks={existingPicks}
         totalPoints={existingSubmission?.totalPoints}
         isLocked={isLocked}
-        lockTime={getLockTime(show).toISOString()}
+        lockTime={show.lockTime.toISOString()}
         userId={session.user.id}
       />
       {!notificationsEnabled && (
