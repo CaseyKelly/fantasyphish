@@ -1,9 +1,16 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from "vitest"
 import { useRef } from "react"
-import { render, renderHook, screen, fireEvent } from "@testing-library/react"
+import {
+  render,
+  renderHook,
+  screen,
+  fireEvent,
+  act,
+} from "@testing-library/react"
 import { useFocusTrap } from "./useFocusTrap"
 import { useRefetchOnReturn } from "./useRefetchOnReturn"
+import { useShowLock } from "./useShowLock"
 
 function setVisibility(state: DocumentVisibilityState) {
   Object.defineProperty(document, "visibilityState", {
@@ -115,5 +122,48 @@ describe("useFocusTrap", () => {
     fireEvent.keyDown(document, { key: "Tab" })
     fireEvent.keyDown(document, { key: "Escape" })
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe("useShowLock", () => {
+  const DAY = 24 * 60 * 60 * 1000
+
+  it("trusts the server, even before the lock time", () => {
+    const lockTime = new Date(Date.now() + DAY).toISOString()
+    expect(
+      renderHook(() => useShowLock({ isLocked: true, lockTime })).result.current
+    ).toBe(true)
+    expect(renderHook(() => useShowLock(null)).result.current).toBe(false)
+  })
+
+  it("flips when the lock time passes, however far ahead it is", () => {
+    vi.useFakeTimers()
+    const lockTime = new Date(Date.now() + 40 * DAY).toISOString()
+    const { result } = renderHook(() =>
+      useShowLock({ isLocked: false, lockTime })
+    )
+    act(() => {
+      vi.advanceTimersByTime(40 * DAY - 1)
+    })
+    expect(result.current).toBe(false)
+    act(() => {
+      vi.advanceTimersByTime(1)
+    })
+    expect(result.current).toBe(true)
+  })
+
+  it("reopens when the lock time moves later", () => {
+    vi.useFakeTimers()
+    const at = (ms: number) => new Date(Date.now() + ms).toISOString()
+    const { result, rerender } = renderHook(
+      (lockTime: string) => useShowLock({ isLocked: false, lockTime }),
+      { initialProps: at(1000) }
+    )
+    act(() => {
+      vi.advanceTimersByTime(1000)
+    })
+    expect(result.current).toBe(true)
+    rerender(at(DAY))
+    expect(result.current).toBe(false)
   })
 })

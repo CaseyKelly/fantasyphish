@@ -12,12 +12,12 @@ generic review misses because they're specific to this codebase.
 
 ## Pick locking must not be bypassable
 
-Picks lock at 7 PM in the venue's timezone (`src/lib/timezone.ts`). Flag any
-change that:
+Picks lock at the show's lock time (its override, else 7 PM in the venue's
+timezone) or when its setlist starts (`src/lib/show-lock.ts`). Flag any change
+that:
 
 - Lets `POST /api/picks` (`src/app/api/picks/route.ts`) create or modify a
-  submission without going through the "show has started" check
-  (`hasShowStarted(...)`) first.
+  submission without checking `isShowLocked(...)` first.
 - Computes a lock time from the server's local time or the browser's
   timezone instead of the show's `timezone` (falling back to
   `getTimezoneForLocation(show.state)`).

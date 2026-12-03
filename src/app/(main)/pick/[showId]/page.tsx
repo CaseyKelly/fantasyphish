@@ -1,8 +1,8 @@
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { notFound, redirect } from "next/navigation"
-import { hasShowStarted } from "@/lib/phishnet"
-import { SongPicker } from "@/components/SongPicker"
+import { getLockTime, isShowLocked } from "@/lib/show-lock"
+import { PickClient } from "./PickClient"
 import { Metadata } from "next"
 import { withRetry } from "@/lib/db-retry"
 import Link from "next/link"
@@ -75,12 +75,7 @@ async function getShowData(showId: string, userId: string) {
 
   if (!show) return null
 
-  // Check if show has started (now timezone-aware)
-  // Extract the date in UTC to avoid timezone conversion
-  const showDateStr = show.showDate.toISOString().split("T")[0]
-  const isLocked = await hasShowStarted(showDateStr, show.timezone, show.state)
-
-  return { show, isLocked }
+  return { show, isLocked: await isShowLocked(show) }
 }
 
 async function hasNotificationsEnabled(userId: string) {
@@ -150,7 +145,7 @@ export default async function PickPage({ params }: PickPageProps) {
 
   return (
     <div className="max-w-4xl mx-auto">
-      <SongPicker
+      <PickClient
         show={{
           id: show.id,
           venue: show.venue,
@@ -164,6 +159,7 @@ export default async function PickPage({ params }: PickPageProps) {
         existingPicks={existingPicks}
         totalPoints={existingSubmission?.totalPoints}
         isLocked={isLocked}
+        lockTime={getLockTime(show).toISOString()}
         userId={session.user.id}
       />
       {!notificationsEnabled && (

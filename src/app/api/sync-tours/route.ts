@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { withRetry } from "@/lib/db-retry"
-import { getTimezoneForLocation, getShowLockTime } from "@/lib/timezone"
+import { getTimezoneForLocation } from "@/lib/timezone"
+import { computeLockTime } from "@/lib/show-lock"
 import { shouldRunCronJobs } from "@/lib/cron-helpers"
 import { CRON_MONITORS, runMonitoredCron } from "@/lib/cron-monitor"
 
@@ -161,7 +162,6 @@ async function syncYear(year: number): Promise<{
       showDate.setUTCHours(0, 0, 0, 0)
 
       const timezone = getTimezoneForLocation(show.state)
-      const lockTime = getShowLockTime(showDate, timezone)
 
       const existingShow = existingShowsMap.get(showDate.getTime())
 
@@ -184,11 +184,15 @@ async function syncYear(year: number): Promise<{
       // A manually overridden lock time must survive re-syncs, so the
       // "correct" lockTime for an overridden show is the override value,
       // not the freshly computed one. Comparing existingShow.lockTime
-      // against effectiveLockTime (rather than skipping the check
-      // entirely when an override is set) also self-heals the rare case
-      // where lockTime and lockTimeOverride have drifted apart.
-      const lockTimeOverride = existingShow?.lockTimeOverride ?? null
-      const effectiveLockTime = lockTimeOverride ?? lockTime
+      // against lockTime (rather than skipping the check entirely when an
+      // override is set) also self-heals the rare case where lockTime and
+      // lockTimeOverride have drifted apart.
+      const lockTime = computeLockTime({
+        showDate,
+        timezone,
+        state: show.state,
+        lockTimeOverride: existingShow?.lockTimeOverride ?? null,
+      })
 
       const showNeedsUpdate =
         !existingShow ||
@@ -198,7 +202,7 @@ async function syncYear(year: number): Promise<{
         existingShow.country !== show.country ||
         existingShow.tourId !== tourIdStr ||
         existingShow.timezone !== timezone ||
-        existingShow.lockTime?.getTime() !== effectiveLockTime.getTime()
+        existingShow.lockTime?.getTime() !== lockTime.getTime()
 
       if (!existingShow) {
         await withRetry(
@@ -230,7 +234,7 @@ async function syncYear(year: number): Promise<{
                 country: show.country,
                 tourId: tourIdStr,
                 timezone: timezone,
-                lockTime: effectiveLockTime,
+                lockTime: lockTime,
               },
             }),
           { operationName: `update show ${show.venue}` }

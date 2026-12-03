@@ -444,7 +444,7 @@ describe("show lock overrides", () => {
       },
     ])
     render(await AdminShowsPage())
-    expect(screen.getByText(/No lock time set/)).toBeInTheDocument()
+    expect(screen.getByText(/Locks at 7:00 PM MT/)).toBeInTheDocument()
     expect(screen.getByText(/1 submission needs updating/)).toBeInTheDocument()
     expect(screen.getByLabelText("Lock time (MT)")).toHaveValue("19:00")
     expect(screen.getByText("(manual override)")).toBeInTheDocument()
@@ -488,22 +488,6 @@ describe("show lock overrides", () => {
       lockTime: null,
     })
     expect(refresh).toHaveBeenCalled()
-  })
-
-  it("keeps the input when the response has no lock time", async () => {
-    fetchMock.mockResolvedValue(json({ show: { lockTime: null } }))
-    render(
-      <ShowLockOverrideForm
-        show={{ ...show, lockTimeOverride: show.lockTime }}
-      />
-    )
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Save" }))
-    })
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Clear" }))
-    })
-    expect(screen.getByLabelText("Lock time (ET)")).toHaveValue("19:00")
   })
 
   it.each([

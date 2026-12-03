@@ -5,6 +5,7 @@ import { isAdminFeaturesEnabled } from "@/lib/env"
 import { Metadata } from "next"
 import ResultsClient from "./ResultsClient"
 import { withRetry } from "@/lib/db-retry"
+import { hasLockTimePassed } from "@/lib/show-lock"
 
 export const metadata: Metadata = {
   title: "Results",
@@ -41,10 +42,10 @@ async function getResults(userId: string) {
     { operationName: "find user results" }
   )
 
-  // Include submissions that are either scored OR locked (show has started)
+  // Include submissions that are either scored OR past their lock time
   const now = new Date()
   const scoredSubmissions = submissions.filter(
-    (s) => s.isScored || (s.show.lockTime && s.show.lockTime <= now)
+    (s) => s.isScored || hasLockTimePassed(s.show, now)
   )
   const totalPoints = scoredSubmissions.reduce(
     (sum, s) => sum + (s.totalPoints || 0),

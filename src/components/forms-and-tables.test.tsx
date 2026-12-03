@@ -3,7 +3,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 import { render, screen, fireEvent, act } from "@testing-library/react"
 
 vi.mock("next/navigation", () => ({ useRouter: vi.fn() }))
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock("sonner", () => ({
+  toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() },
+}))
 vi.mock("@/lib/auth-client", () => ({ signInWithRetry: vi.fn() }))
 vi.mock("./DonutCatchGame", () => ({
   DonutCatchGame: () => <div>donut game</div>,
@@ -105,6 +107,18 @@ describe("GuestRegistrationModal", () => {
     expect(push).toHaveBeenCalledWith("/login?registered=true")
   })
 
+  it("says so when the show locked before the picks were saved", async () => {
+    fetchMock.mockResolvedValue(
+      json({ success: true, picksLocked: true, message: "Already locked" })
+    )
+    renderModal()
+    fillRegister()
+    await submitRegister()
+    expect(toast.warning).toHaveBeenLastCalledWith("Already locked")
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(push).toHaveBeenCalledWith("/login?registered=true")
+  })
+
   it("shows registration errors", async () => {
     fetchMock
       .mockResolvedValueOnce(json({ error: "Email taken" }, false))
@@ -186,9 +200,7 @@ describe("GuestRegistrationModal", () => {
     it("signs in and saves picks", async () => {
       fetchMock
         .mockResolvedValueOnce(json({ exists: true, verified: true }))
-        .mockResolvedValueOnce(json({ isUpdate: false }))
-        .mockResolvedValueOnce(json({ exists: true, verified: true }))
-        .mockResolvedValueOnce(json({ isUpdate: true }))
+        .mockResolvedValueOnce(json({ success: true }))
       vi.mocked(signInWithRetry).mockResolvedValue({ ok: true } as never)
       renderModal()
       switchToSignIn()
@@ -197,10 +209,19 @@ describe("GuestRegistrationModal", () => {
         "Picks saved successfully!"
       )
       expect(push).toHaveBeenCalledWith("/picks")
+    })
+
+    it("shows the server's reason when picks are rejected", async () => {
+      fetchMock
+        .mockResolvedValueOnce(json({ exists: true, verified: true }))
+        .mockResolvedValueOnce(
+          json({ error: "Submissions are locked." }, false)
+        )
+      vi.mocked(signInWithRetry).mockResolvedValue(undefined as never)
+      renderModal()
+      switchToSignIn()
       await submit()
-      expect(toast.success).toHaveBeenLastCalledWith(
-        "Picks updated successfully!"
-      )
+      expect(toast.error).toHaveBeenLastCalledWith("Submissions are locked.")
     })
 
     it("reports pick save failures and unexpected errors", async () => {

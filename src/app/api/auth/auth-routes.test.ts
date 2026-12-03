@@ -8,6 +8,7 @@ vi.mock("@/lib/email", () => ({
   sendVerificationEmail: vi.fn(),
   sendPasswordResetEmail: vi.fn(),
 }))
+vi.mock("@/lib/phishnet", () => ({ getSetlist: vi.fn() }))
 vi.mock("bcryptjs", () => ({ hash: vi.fn(async () => "hashed") }))
 vi.mock("@/lib/auth", () => ({ handlers: { GET: vi.fn(), POST: vi.fn() } }))
 
@@ -157,6 +158,14 @@ describe("POST /api/auth/forgot-password", () => {
 })
 
 describe("POST /api/auth/register", () => {
+  const upcomingShow = {
+    showDate: new Date("2030-07-04T00:00:00Z"),
+    timezone: "America/New_York",
+    state: "NY",
+    lockTime: new Date("2030-07-04T23:00:00Z"),
+    setlistJson: null,
+    setCount: 1,
+  }
   const body = { email: "New@B.com", username: "newbie", password: "password1" }
 
   function picks() {
@@ -195,6 +204,7 @@ describe("POST /api/auth/register", () => {
 
     expect(json).toEqual({
       success: true,
+      picksLocked: false,
       message:
         "Registration successful! Please check your email to verify your account.",
     })
@@ -216,7 +226,7 @@ describe("POST /api/auth/register", () => {
     db.user.create.mockResolvedValue({ id: "u1", email: "new@b.com" })
     db.submission.create.mockResolvedValue({ id: "sub-1" })
     // picks() is a one-set submission: one opener, one encore, 11 regular
-    db.show.findUnique.mockResolvedValue({ setCount: 1 })
+    db.show.findUnique.mockResolvedValue(upcomingShow)
     verifyEmailMock.mockResolvedValue({ success: false, error: "quota" })
 
     const json = await (
@@ -229,10 +239,29 @@ describe("POST /api/auth/register", () => {
     ).toHaveLength(13)
   })
 
+  it("creates the account without the picks once the show has locked", async () => {
+    db.user.findUnique.mockResolvedValue(null)
+    db.user.findMany.mockResolvedValue([])
+    db.user.create.mockResolvedValue({ id: "u1", email: "new@b.com" })
+    db.show.findUnique.mockResolvedValue({
+      ...upcomingShow,
+      lockTime: new Date(Date.now() - 60_000),
+    })
+
+    const res = await register(post({ ...body, showId: "s1", picks: picks() }))
+    const json = await res.json()
+
+    expect(res.status).toBe(200)
+    expect(json.picksLocked).toBe(true)
+    expect(json.message).toContain("already locked")
+    expect(db.user.create).toHaveBeenCalled()
+    expect(db.submission.create).not.toHaveBeenCalled()
+  })
+
   it("rejects guest picks that don't match the show's set count", async () => {
     db.user.findUnique.mockResolvedValue(null)
     db.user.findMany.mockResolvedValue([])
-    db.show.findUnique.mockResolvedValue({ setCount: 2 })
+    db.show.findUnique.mockResolvedValue({ ...upcomingShow, setCount: 2 })
 
     const res = await register(post({ ...body, showId: "s1", picks: picks() }))
 

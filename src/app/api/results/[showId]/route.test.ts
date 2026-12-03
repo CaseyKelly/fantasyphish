@@ -84,6 +84,8 @@ describe("GET /api/results/[showId]", () => {
     db.show.findUnique.mockResolvedValue(baseShow)
     const json = await (await get()).json()
     expect(json.setlist).toBeNull()
+    // 7 PM venue time when none is stored
+    expect(json.show.lockTime).toBe("2025-07-04T23:00:00.000Z")
     expect(json.submission).toEqual({
       id: "sub-1",
       totalPoints: 5,

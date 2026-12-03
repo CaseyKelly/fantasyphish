@@ -413,7 +413,7 @@ test.describe("Song Picker Flow", () => {
       verified: true,
     })
 
-    // Create a past show (already started)
+    // Create a past show (locked)
     const pastDate = new Date()
     pastDate.setDate(pastDate.getDate() - 1) // yesterday
 
@@ -454,7 +454,7 @@ test.describe("Song Picker Flow", () => {
     })
     expect(response.status()).toBe(400)
     const data = await response.json()
-    expect(data.error).toContain("already started")
+    expect(data.error).toContain("locked")
 
     // Cleanup
     await prisma.show.delete({ where: { id: show.id } })

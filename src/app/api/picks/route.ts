@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
-import { hasShowStarted } from "@/lib/phishnet"
+import { isShowLocked } from "@/lib/show-lock"
 import { z } from "zod"
 import { PickType } from "@prisma/client"
 import { withRetry } from "@/lib/db-retry"
@@ -85,36 +85,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: pickError }, { status: 400 })
     }
 
-    // Check if show has started (now timezone-aware)
-    // Extract the date in UTC to avoid timezone conversion
-    const showDateStr = show.showDate.toISOString().split("T")[0]
-    const showStarted = await hasShowStarted(
-      showDateStr,
-      show.timezone,
-      show.state
-    )
-
-    if (showStarted) {
+    if (await isShowLocked(show)) {
       return NextResponse.json(
-        { error: "This show has already started. Submissions are locked." },
+        { error: "Picks for this show are locked." },
         { status: 400 }
-      )
-    }
-
-    // Calculate and store lock time if not set
-    if (!show.lockTime && (show.timezone || show.state)) {
-      const { getTimezoneForLocation, getShowLockTime } =
-        await import("@/lib/timezone")
-      const tz = show.timezone || getTimezoneForLocation(show.state)
-      const lockTime = getShowLockTime(show.showDate, tz)
-
-      await withRetry(
-        () =>
-          prisma.show.update({
-            where: { id: show.id },
-            data: { lockTime, timezone: tz },
-          }),
-        { operationName: "update show lock time" }
       )
     }
 

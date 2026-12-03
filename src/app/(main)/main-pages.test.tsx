@@ -34,7 +34,7 @@ vi.mock("@/lib/prisma", async () => {
 })
 vi.mock("@/lib/phishnet", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/phishnet")>()),
-  hasShowStarted: vi.fn(),
+  getSetlist: vi.fn(),
 }))
 vi.mock("@/lib/streaks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/streaks")>()),
@@ -56,7 +56,6 @@ vi.mock("@/components/NotificationSettings", () => ({
 
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
-import { hasShowStarted } from "@/lib/phishnet"
 import { getStreaksForUsers } from "@/lib/streaks"
 import { resetPrismaMock, type PrismaMock } from "@/test-utils/prisma-mock"
 import { routeParams } from "@/test-utils/request"
@@ -144,7 +143,8 @@ describe("/picks", () => {
       city: "New York",
       state: "NY",
       showDate: "2030-12-30T00:00:00.000Z",
-      lockTime: null,
+      lockTime: "2030-12-31T00:00:00.000Z",
+      isLocked: false,
       setCount: 2,
       tour: { name: "NYE Run" },
       userSubmission: null,
@@ -174,6 +174,8 @@ describe("/pick/[showId]", () => {
     state: "NY",
     showDate: new Date("2025-07-04T00:00:00Z"),
     timezone: "America/New_York",
+    lockTime: null,
+    setlistJson: null,
     isComplete: false,
     submissions: [] as unknown[],
   }
@@ -232,7 +234,6 @@ describe("/pick/[showId]", () => {
       emailPickReminders: true,
       _count: { pushSubscriptions: 0 },
     })
-    vi.mocked(hasShowStarted).mockResolvedValue(true)
 
     render(await PickPage(routeParams({ showId: "s1" })))
 
@@ -249,11 +250,6 @@ describe("/pick/[showId]", () => {
       },
     ])
     expect(props.show.showDate).toBe("2025-07-04T00:00:00.000Z")
-    expect(hasShowStarted).toHaveBeenCalledWith(
-      "2025-07-04",
-      "America/New_York",
-      "NY"
-    )
     expect(screen.queryByText("your profile")).toBeNull()
   })
 
@@ -262,7 +258,6 @@ describe("/pick/[showId]", () => {
     db.show.findUnique.mockResolvedValue({ ...show, city: null, state: null })
     db.song.findMany.mockResolvedValue([])
     db.user.findUnique.mockResolvedValue(null)
-    vi.mocked(hasShowStarted).mockResolvedValue(false)
     render(await PickPage(routeParams({ showId: "s1" })))
     expect(screen.getByText("your profile")).toHaveAttribute(
       "href",
@@ -280,7 +275,6 @@ describe("/pick/[showId]", () => {
       emailPickReminders: false,
       _count: { pushSubscriptions: 1 },
     })
-    vi.mocked(hasShowStarted).mockResolvedValue(false)
     render(await PickPage(routeParams({ showId: "s1" })))
     expect(screen.queryByText("your profile")).toBeNull()
   })

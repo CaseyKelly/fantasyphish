@@ -85,6 +85,7 @@ const show = (overrides: Record<string, unknown> = {}) => ({
   showDate: "2030-07-04T00:00:00.000Z",
   isComplete: false,
   lockTime: "2030-07-04T23:00:00.000Z",
+  isLocked: false,
   timezone: "America/New_York",
   tour: { id: "t", name: "Summer Tour", startDate: "", endDate: null },
   ...overrides,
@@ -190,7 +191,7 @@ describe("HomeClient", () => {
   })
 
   it("shows a live badge once locked and hides the lock time", async () => {
-    respond(show({ lockTime: "2020-01-01T00:00:00.000Z" }))
+    respond(show({ isLocked: true }))
     await renderHome()
     expect(screen.getByText("Show In Progress")).toBeInTheDocument()
     expect(screen.getByText("LIVE")).toBeInTheDocument()
@@ -199,7 +200,7 @@ describe("HomeClient", () => {
   })
 
   it("opens and closes the guest registration modal", async () => {
-    respond(show({ lockTime: null }))
+    respond(show())
     await renderHome()
     fireEvent.click(screen.getByText("guest submit"))
     expect(screen.getByRole("dialog")).toBeInTheDocument()

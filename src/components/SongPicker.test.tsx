@@ -377,6 +377,18 @@ describe("SongPicker locked panel", () => {
     expect(screen.queryByRole("button", { name: /Update Picks/ })).toBeNull()
   })
 
+  it("shows picks saved while the page was open", () => {
+    const props = { show, songs }
+    const { rerender } = render(
+      <SongPicker {...props} isLocked={false} existingPicks={fullPicks()} />
+    )
+    const updated = [pick(13, "OPENER"), ...fullPicks().slice(1)]
+    rerender(<SongPicker {...props} isLocked existingPicks={updated} />)
+    const panel = screen.getByText("Your Picks Are Locked In").closest("div")!
+    expect(within(panel).getByText(name(13))).toBeInTheDocument()
+    expect(within(panel).queryByText(name(0))).toBeNull()
+  })
+
   it("shows live scoring results", () => {
     render(
       <SongPicker
@@ -543,6 +555,18 @@ describe("SongPicker (mobile)", () => {
     expect(
       screen.getByText(/1 point each \(0\/10 selected\)/)
     ).toBeInTheDocument()
+  })
+
+  it("closes an open song modal when the show locks", () => {
+    const props = { show, songs }
+    const { rerender } = render(<SongPicker {...props} isLocked={false} />)
+    fireEvent.click(screen.getByText("Opener Pick").closest("button")!)
+    expect(screen.getByRole("dialog")).toBeInTheDocument()
+
+    rerender(<SongPicker {...props} isLocked />)
+    expect(screen.queryByRole("dialog")).toBeNull()
+    expect(document.body.style.overflow).toBe("")
+    expect(screen.getByText("Picks Are Closed")).toBeInTheDocument()
   })
 
   it("replaces the picker with the locked panel", () => {

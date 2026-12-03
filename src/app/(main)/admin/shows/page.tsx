@@ -5,6 +5,7 @@ import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
 import { prisma } from "@/lib/prisma"
 import { getTimezoneForLocation } from "@/lib/timezone"
+import { getLockTime, isShowLocked } from "@/lib/show-lock"
 import { ShowLockOverrideForm } from "./ShowLockOverrideForm"
 import { ShowSetCountForm } from "./ShowSetCountForm"
 import { getPickUpdateNeeded } from "@/lib/pick-rules"
@@ -29,7 +30,6 @@ export default async function AdminShowsPage() {
     notFound()
   }
 
-  const now = new Date()
   const shows = await prisma.show.findMany({
     where: { isComplete: false },
     orderBy: { showDate: "asc" },
@@ -43,11 +43,13 @@ export default async function AdminShowsPage() {
       lockTime: true,
       lockTimeOverride: true,
       setCount: true,
+      setlistJson: true,
       submissions: {
         select: { picks: { select: { pickType: true, openerSet: true } } },
       },
     },
   })
+  const locked = await Promise.all(shows.map((show) => isShowLocked(show)))
 
   return (
     <div className="space-y-8">
@@ -83,7 +85,7 @@ export default async function AdminShowsPage() {
           {shows.length === 0 && (
             <p className="text-gray-400">No upcoming shows.</p>
           )}
-          {shows.map((show) => (
+          {shows.map((show, index) => (
             <div
               key={show.id}
               className="space-y-3 border-b-2 border-[#4a6b7d]/30 pb-4 last:border-b-0 last:pb-0"
@@ -96,7 +98,7 @@ export default async function AdminShowsPage() {
                   city: show.city,
                   state: show.state,
                   timezone: show.timezone || getTimezoneForLocation(show.state),
-                  lockTime: show.lockTime ? show.lockTime.toISOString() : null,
+                  lockTime: getLockTime(show).toISOString(),
                   lockTimeOverride: show.lockTimeOverride
                     ? show.lockTimeOverride.toISOString()
                     : null,
@@ -113,7 +115,7 @@ export default async function AdminShowsPage() {
                       null
                   ).length
                 }
-                isLocked={!!show.lockTime && show.lockTime <= now}
+                isLocked={locked[index]}
               />
             </div>
           ))}
