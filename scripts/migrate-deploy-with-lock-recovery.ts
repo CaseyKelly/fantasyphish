@@ -81,7 +81,7 @@ async function main() {
   if (target.skipReason) {
     console.warn(
       `[migrate-deploy] Skipping migrations: ${target.skipReason}. ` +
-        "This deployment's database will be missing any pending migrations."
+        "The target database will be missing any pending migrations."
     )
     process.exit(0)
   }
