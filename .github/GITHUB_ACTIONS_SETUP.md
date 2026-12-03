@@ -138,9 +138,17 @@ comment (no baseline on `main` yet) - every PR after that will.
 
 Runs on pull requests to `main` (skips drafts and bot-authored PRs such as
 Renovate's - claude-code-action rejects non-human actors, and dependency bumps
-are a non-goal of the skill). Runs this repo's `/code-review`
-skill and posts findings as inline PR review comments. Authenticates via workload
-identity federation (see above).
+aren't worth a review). Installs Matt Pocock's `mattpocock-skills` plugin and
+runs its `code-review` skill, which reviews the diff on two axes, Standards and
+Spec. Standards checks the repo's documented rules (`CLAUDE.md`, `AGENTS.md`,
+`CONTEXT.md` and the pitfalls list in `.github/skills/code-review/SKILL.md`).
+Spec compares the change with the PR description and linked issues. The result
+is posted as one PR comment. It runs once per PR (opened as non-draft, or
+marked ready for review), not on every push. To re-review after more pushes,
+add the `claude-review` label. The job removes the label when it finishes, and
+a re-review updates the same comment. A follow-up step
+fails the job if Claude exits without running, so a silent no-op can't show as
+green. Authenticates via workload identity federation (see above).
 
 ### Database Cleanup (`cleanup-db-branches.yml`)
 
