@@ -1,7 +1,11 @@
 name: Claude Code Review
 
-# Runs this repo's own /code-review skill against every PR and posts findings
-# as inline PR comments, via https://github.com/anthropics/claude-code-action.
+# Reviews every PR with Matt Pocock's `code-review` skill
+# (https://github.com/mattpocock/skills) and posts the result as one PR
+# comment, via https://github.com/anthropics/claude-code-action. The skill
+# reviews the diff on two separate axes: Standards (this repo's documented
+# rules plus a code-smell baseline) and Spec (does it do what the PR/issue
+# asked for).
 #
 # Authenticates to the Claude API with workload identity federation: the
 # action exchanges this workflow's GitHub OIDC token for a short-lived
@@ -21,6 +25,8 @@ concurrency:
 permissions:
   contents: read
   pull-requests: write
+  # Lets the Spec axis read issues the PR links to.
+  issues: read
   # Required for workload identity federation (and for claude-code-action to
   # mint its GitHub token) - the OIDC token is what gets exchanged.
   id-token: write
@@ -29,30 +35,85 @@ jobs:
   review:
     # Fork PRs don't get an OIDC token, so federation can't authenticate them -
     # skip rather than fail. Bot-authored PRs (Renovate) are skipped too:
-    # claude-code-action refuses non-human actors and fails the job, and the
-    # /code-review skill treats dependency bumps as a non-goal anyway.
+    # claude-code-action refuses non-human actors and fails the job, and
+    # dependency bumps aren't worth a spec/standards review anyway.
     if: >-
       github.event.pull_request.draft == false &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.type != 'Bot'
-    timeout-minutes: 15
+    timeout-minutes: 20
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
         with:
-          fetch-depth: 1
+          # Full history so the skill can diff against the merge-base with
+          # the PR's base branch.
+          fetch-depth: 0
 
-      - name: Run /code-review
+      - name: Review with mattpocock-skills:code-review
+        id: review
         uses: anthropics/claude-code-action@v1
         with:
           anthropic_federation_rule_id: fdrl_01TmCaWaq9mVwfpiZPfw4yGT
           anthropic_organization_id: 0bcba049-4ac3-4743-8b46-9a5f1577d730
           anthropic_service_account_id: svac_01AbVedmnFRZEjUrRLhfGtgi
           anthropic_workspace_id: wrkspc_01Ey3dq8jZjJ6ztsTw3rLwJT
-          # medium: fewer, high-confidence findings - tuned for unattended
-          # per-PR runs so this doesn't flood every PR with low-confidence
-          # noise. --comment posts findings as inline PR review comments
-          # instead of just replying in chat.
-          prompt: "/code-review medium --comment"
+          plugin_marketplaces: https://github.com/mattpocock/skills.git
+          plugins: mattpocock-skills@mattpocock
+          # A bare "/code-review" prompt doesn't work here: in headless mode
+          # an unresolved slash command exits with zero turns and the job
+          # still goes green. So the prompt asks for the skill in plain
+          # words (Claude loads it with the Skill tool), and the "Verify"
+          # step below fails the job if Claude never actually ran.
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+            BASE BRANCH: origin/${{ github.event.pull_request.base.ref }}
+
+            Load the `mattpocock-skills:code-review` skill with the Skill tool
+            and follow it to review this pull request. The PR branch is
+            checked out in the working directory. You are running unattended
+            in CI, so never stop to ask a question; use these answers to the
+            questions the skill would otherwise ask:
+
+            - Fixed point: `origin/${{ github.event.pull_request.base.ref }}`
+              (diff with `git diff origin/${{ github.event.pull_request.base.ref }}...HEAD`).
+            - Issue tracker: GitHub issues on this repo. There is no
+              `docs/agents/issue-tracker.md`; don't mention it. Read issues
+              with `gh issue view <n>`.
+            - Spec: the PR title and description (`gh pr view ${{ github.event.pull_request.number }}`)
+              plus any issues they or the commit messages reference. If none
+              of those state what the change is meant to do, skip the Spec
+              axis and say "no spec available".
+            - Standards sources: `CLAUDE.md`, `AGENTS.md`, `CONTEXT.md` and
+              `.github/skills/code-review/SKILL.md` (this repo's list of
+              project-specific pitfalls, such as pick-lock bypasses and
+              scoring rules - treat breaches of it as documented-standard
+              violations). Skip anything ESLint, Prettier or `tsc` enforce.
+
+            When the skill's report is ready, post it as one PR comment:
+            write it to `claude-review.md` with the Write tool, then run
+            `gh pr comment ${{ github.event.pull_request.number }} --body-file claude-review.md --edit-last --create-if-none`
+            so each push updates the same comment instead of adding a new
+            one. Start the comment with the heading `## Claude code review`
+            and the short SHA of HEAD. Only post that comment; don't reply
+            with the review as a chat message.
+          claude_args: |
+            --allowedTools "Skill,Agent,Task,Read,Grep,Glob,Write,Bash(git diff:*),Bash(git log:*),Bash(git rev-parse:*),Bash(git show:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh issue view:*)"
+
+      # claude-code-action reports success even when Claude exits without
+      # doing anything (that's how this workflow went silently dead for
+      # months), so fail loudly if the run used no turns.
+      - name: Verify Claude actually reviewed
+        if: always() && steps.review.outputs.execution_file != ''
+        env:
+          EXECUTION_FILE: ${{ steps.review.outputs.execution_file }}
+        run: |
+          turns=$(jq '[.. | objects | select(.type? == "result")] | last | .num_turns // 0' "$EXECUTION_FILE")
+          echo "Claude used $turns turn(s)"
+          if [ "$turns" -eq 0 ]; then
+            echo "::error::Claude exited without running (0 turns) - no review was posted"
+            exit 1
+          fi
