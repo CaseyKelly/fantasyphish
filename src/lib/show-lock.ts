@@ -89,6 +89,7 @@ export function lockTimePassedWhere(
   return { lockTime: { lte: now } }
 }
 
+/** Shows whose lock time is still ahead. */
 export function lockTimeAheadWhere(
   now: Date = new Date()
 ): Prisma.ShowWhereInput {

@@ -34,7 +34,7 @@ interface Show {
   showDate: string
   isComplete: boolean
   setCount: number
-  lockTime: string | null
+  lockTime: string
   lastScoredAt: string | null
 }
 

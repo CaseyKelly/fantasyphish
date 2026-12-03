@@ -41,7 +41,7 @@ function results(overrides: Record<string, unknown> = {}) {
       state: "NY",
       showDate: "2025-07-04T00:00:00.000Z",
       isComplete: true,
-      lockTime: null,
+      lockTime: "2025-07-04T23:00:00.000Z",
       lastScoredAt: null,
       setCount: 2,
     },
