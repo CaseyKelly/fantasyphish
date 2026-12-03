@@ -1,6 +1,6 @@
 import { PrismaClient } from "@prisma/client"
 import { PrismaPg } from "@prisma/adapter-pg"
-import { syncShow, toShowDate, type ShowSyncResult } from "../src/lib/tour-sync"
+import { emptyShowSyncCounts, syncShow, toShowDate } from "../src/lib/tour-sync"
 import { config } from "dotenv"
 
 // Load environment variables from .env.local
@@ -110,13 +110,7 @@ async function syncYear(year: number): Promise<void> {
     console.log(`Tour: ${tour.name}`)
 
     // Create/update shows with the same rules as the sync-tours cron
-    const counts: Record<ShowSyncResult, number> = {
-      created: 0,
-      updated: 0,
-      unchanged: 0,
-      skippedComplete: 0,
-      skippedCustomTour: 0,
-    }
+    const counts = emptyShowSyncCounts()
     for (const show of tourData.shows) {
       const existingShow = await prisma.show.findUnique({
         where: { showDate: toShowDate(show.showdate) },

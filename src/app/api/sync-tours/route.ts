@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { withRetry } from "@/lib/db-retry"
-import { syncShow, toShowDate } from "@/lib/tour-sync"
+import { emptyShowSyncCounts, syncShow, toShowDate } from "@/lib/tour-sync"
 import { shouldRunCronJobs } from "@/lib/cron-helpers"
 import { CRON_MONITORS, runMonitoredCron } from "@/lib/cron-monitor"
 
@@ -87,10 +87,7 @@ async function syncYear(year: number): Promise<{
 
   let toursCreated = 0
   let toursUpdated = 0
-  let showsCreated = 0
-  let showsUpdated = 0
-  let showsSkipped = 0
-  let showsSkippedComplete = 0
+  const showCounts = emptyShowSyncCounts()
 
   // Batch fetch all existing tours and shows for this year
   const tourIds = Array.from(tourMap.keys()).map((id) => `phishnet-${id}`)
@@ -155,11 +152,7 @@ async function syncYear(year: number): Promise<{
       const existingShow = existingShowsMap.get(
         toShowDate(show.showdate).getTime()
       )
-      const result = await syncShow(prisma, show, tourIdStr, existingShow)
-      if (result === "created") showsCreated++
-      else if (result === "updated") showsUpdated++
-      else if (result === "skippedComplete") showsSkippedComplete++
-      else showsSkipped++
+      showCounts[await syncShow(prisma, show, tourIdStr, existingShow)]++
     }
 
     // Take the tour's dates from all of its shows in the DB, not just this
@@ -206,6 +199,14 @@ async function syncYear(year: number): Promise<{
       console.log(`[Sync Tours]   → Skipped tour (unchanged): ${tourData.name}`)
     }
   }
+
+  const {
+    created: showsCreated,
+    updated: showsUpdated,
+    skippedComplete: showsSkippedComplete,
+  } = showCounts
+  // The response keeps one "skipped" count for unchanged and custom-tour shows
+  const showsSkipped = showCounts.unchanged + showCounts.skippedCustomTour
 
   console.log(
     `[Sync Tours] Year ${year} summary: ${toursCreated} tours created, ${toursUpdated} tours updated, ${showsCreated} shows created, ${showsUpdated} shows updated, ${showsSkipped} shows skipped (unchanged), ${showsSkippedComplete} shows skipped (already scored)`

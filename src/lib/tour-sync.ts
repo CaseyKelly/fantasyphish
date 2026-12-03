@@ -29,6 +29,19 @@ export type ExistingSyncShow = Pick<
 export type ShowSyncResult =
   "created" | "updated" | "unchanged" | "skippedComplete" | "skippedCustomTour"
 
+/** How many shows a sync produced of each result. */
+export type ShowSyncCounts = Record<ShowSyncResult, number>
+
+export function emptyShowSyncCounts(): ShowSyncCounts {
+  return {
+    created: 0,
+    updated: 0,
+    unchanged: 0,
+    skippedComplete: 0,
+    skippedCustomTour: 0,
+  }
+}
+
 /** Normalizes a phish.net show date to midnight UTC, the key shows are stored under. */
 export function toShowDate(showdate: string): Date {
   const showDate = new Date(showdate)
