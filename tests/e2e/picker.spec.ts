@@ -1,4 +1,9 @@
-import { test, expect, uniqueUsername } from "./helpers/fixtures"
+import {
+  test,
+  expect,
+  uniqueUsername,
+  defaultLockTime,
+} from "./helpers/fixtures"
 import AxeBuilder from "@axe-core/playwright"
 
 test.describe.configure({ mode: "serial" })
@@ -35,6 +40,7 @@ test.describe("Song Picker Flow", () => {
         city: "Test City",
         state: "NY",
         showDate: futureDate,
+        lockTime: defaultLockTime(futureDate, "NY"),
         isComplete: false,
       },
     })
@@ -86,6 +92,7 @@ test.describe("Song Picker Flow", () => {
         city: "Test City",
         state: "NY",
         showDate: futureDate,
+        lockTime: defaultLockTime(futureDate, "NY"),
 
         isComplete: false,
       },
@@ -183,6 +190,7 @@ test.describe("Song Picker Flow", () => {
         city: "Test City",
         state: "NY",
         showDate: futureDate,
+        lockTime: defaultLockTime(futureDate, "NY"),
 
         isComplete: false,
       },
@@ -282,6 +290,7 @@ test.describe("Song Picker Flow", () => {
         city: "Test City",
         state: "NY",
         showDate: futureDate,
+        lockTime: defaultLockTime(futureDate, "NY"),
 
         isComplete: false,
       },
@@ -359,6 +368,7 @@ test.describe("Song Picker Flow", () => {
         city: "Test City",
         state: "NY",
         showDate: futureDate,
+        lockTime: defaultLockTime(futureDate, "NY"),
 
         isComplete: false,
       },
@@ -424,6 +434,7 @@ test.describe("Song Picker Flow", () => {
         city: "Test City",
         state: "NY",
         showDate: pastDate,
+        lockTime: defaultLockTime(pastDate, "NY"),
 
         isComplete: false,
       },
@@ -475,6 +486,7 @@ test.describe("Song Picker Flow", () => {
         city: "Test City",
         state: "NY",
         showDate: futureDate,
+        lockTime: defaultLockTime(futureDate, "NY"),
 
         isComplete: false,
       },
@@ -535,6 +547,7 @@ test.describe("Song Picker Flow", () => {
         city: "Test City",
         state: "NY",
         showDate: futureDate,
+        lockTime: defaultLockTime(futureDate, "NY"),
 
         isComplete: false,
       },
@@ -610,6 +623,7 @@ test.describe("Song Picker Flow", () => {
         city: "Test City",
         state: "NY",
         showDate: futureDate,
+        lockTime: defaultLockTime(futureDate, "NY"),
         isComplete: false,
       },
     })
@@ -665,6 +679,7 @@ test.describe("Song Picker Flow", () => {
         city: "Test City",
         state: "NY",
         showDate: futureDate,
+        lockTime: defaultLockTime(futureDate, "NY"),
         isComplete: false,
       },
     })
@@ -750,6 +765,7 @@ test.describe("Song Picker Flow", () => {
         city: "Test City",
         state: "NY",
         showDate: futureDate,
+        lockTime: defaultLockTime(futureDate, "NY"),
         isComplete: false,
       },
     })
@@ -823,6 +839,7 @@ test.describe("Song Picker Flow", () => {
         city: "Test City",
         state: "NY",
         showDate: futureDate,
+        lockTime: defaultLockTime(futureDate, "NY"),
         isComplete: false,
       },
     })
@@ -926,6 +943,7 @@ test.describe("Song Picker Flow", () => {
         city: "Test City",
         state: "NY",
         showDate: futureDate,
+        lockTime: defaultLockTime(futureDate, "NY"),
         setCount: 3,
         isComplete: false,
       },
@@ -1039,6 +1057,7 @@ test.describe("Song Picker Flow", () => {
         city: "Test City",
         state: "NY",
         showDate: futureDate,
+        lockTime: defaultLockTime(futureDate, "NY"),
         setCount: 2,
         isComplete: false,
       },

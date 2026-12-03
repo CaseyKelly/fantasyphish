@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest"
 import {
+  TIMEZONE_MAP,
   getTimezoneForLocation,
   getShowLockTime,
   isPastLockTime,
@@ -17,6 +18,15 @@ describe("getTimezoneForLocation", () => {
 
   it("falls back to America/New_York for an unmapped code", () => {
     expect(getTimezoneForLocation("ZZ")).toBe("America/New_York")
+  })
+
+  it("maps every location to a timezone the runtime recognizes", () => {
+    for (const timezone of Object.values(TIMEZONE_MAP)) {
+      expect(
+        () => new Intl.DateTimeFormat("en-US", { timeZone: timezone })
+      ).not.toThrow()
+    }
+    expect(getTimezoneForLocation("HI")).toBe("Pacific/Honolulu")
   })
 
   it("falls back to America/New_York for missing input", () => {

@@ -174,7 +174,7 @@ describe("/pick/[showId]", () => {
     state: "NY",
     showDate: new Date("2025-07-04T00:00:00Z"),
     timezone: "America/New_York",
-    lockTime: null,
+    lockTime: new Date("2025-07-04T23:00:00Z"),
     setlistJson: null,
     isComplete: false,
     submissions: [] as unknown[],

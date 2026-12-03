@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test"
 import { PrismaClient } from "@prisma/client"
 import { PrismaPg } from "@prisma/adapter-pg"
+import { defaultLockTime } from "./helpers/fixtures"
 
 // These tests use hardcoded literal showDates (2030-06 through 2030-10) and
 // clean up by deleting that date/range before and after each test, rather
@@ -36,6 +37,7 @@ test.describe("Show sync and query logic", () => {
     await testPrisma.show.create({
       data: {
         showDate: testDate,
+        lockTime: defaultLockTime(testDate, "NY"),
         venue: "Test Venue Duplicate Check",
         city: "Test City",
         state: "NY",
@@ -48,6 +50,7 @@ test.describe("Show sync and query logic", () => {
       testPrisma.show.create({
         data: {
           showDate: testDate,
+          lockTime: defaultLockTime(testDate, "NY"),
           venue: "Different Venue",
           city: "Different City",
           state: "NY",
@@ -91,6 +94,7 @@ test.describe("Show sync and query logic", () => {
     await testPrisma.show.create({
       data: {
         showDate: date1,
+        lockTime: defaultLockTime(date1, "NY"),
         venue: "Test Venue Timestamp Check",
         city: "Test City",
         state: "NY",
@@ -103,6 +107,7 @@ test.describe("Show sync and query logic", () => {
     await testPrisma.show.create({
       data: {
         showDate: date2,
+        lockTime: defaultLockTime(date2, "NY"),
         venue: "Test Venue Timestamp Check 2",
         city: "Test City",
         state: "NY",
@@ -113,6 +118,7 @@ test.describe("Show sync and query logic", () => {
     await testPrisma.show.create({
       data: {
         showDate: date3,
+        lockTime: defaultLockTime(date3, "NY"),
         venue: "Test Venue Timestamp Check 3",
         city: "Test City",
         state: "NY",
@@ -175,6 +181,7 @@ test.describe("Show sync and query logic", () => {
     await testPrisma.show.create({
       data: {
         showDate: yesterday,
+        lockTime: defaultLockTime(yesterday, "NY"),
         venue: "Test Next Show - Past",
         city: "Test City",
         state: "NY",
@@ -186,6 +193,7 @@ test.describe("Show sync and query logic", () => {
     const todayShow = await testPrisma.show.create({
       data: {
         showDate: today,
+        lockTime: defaultLockTime(today, "NY"),
         venue: "Test Next Show - Today",
         city: "Test City",
         state: "NY",
@@ -197,6 +205,7 @@ test.describe("Show sync and query logic", () => {
     const tomorrowShow = await testPrisma.show.create({
       data: {
         showDate: tomorrow,
+        lockTime: defaultLockTime(tomorrow, "NY"),
         venue: "Test Next Show - Tomorrow",
         city: "Test City",
         state: "NY",
@@ -207,6 +216,7 @@ test.describe("Show sync and query logic", () => {
     await testPrisma.show.create({
       data: {
         showDate: nextWeek,
+        lockTime: defaultLockTime(nextWeek, "NY"),
         venue: "Test Next Show - Next Week",
         city: "Test City",
         state: "NY",
@@ -285,6 +295,7 @@ test.describe("Show sync and query logic", () => {
       where: { showDate: normalizedDate },
       create: {
         showDate: normalizedDate,
+        lockTime: defaultLockTime(normalizedDate, "NY"),
         venue: "Test Normalization Venue",
         city: "Test City",
         state: "NY",
@@ -303,6 +314,7 @@ test.describe("Show sync and query logic", () => {
       where: { showDate: normalizedDate2 },
       create: {
         showDate: normalizedDate2,
+        lockTime: defaultLockTime(normalizedDate2, "NY"),
         venue: "Test Normalization Venue Updated",
         city: "Test City",
         state: "NY",
@@ -359,6 +371,7 @@ test.describe("Show sync and query logic", () => {
     await testPrisma.show.create({
       data: {
         showDate: normalizedDate,
+        lockTime: defaultLockTime(normalizedDate, "NY"),
         venue: "Test Sync Venue",
         city: "Test City",
         state: "NY",

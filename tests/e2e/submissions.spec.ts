@@ -1,5 +1,10 @@
 import { hash } from "bcryptjs"
-import { test, expect, uniqueUsername } from "./helpers/fixtures"
+import {
+  test,
+  expect,
+  uniqueUsername,
+  defaultLockTime,
+} from "./helpers/fixtures"
 import { PRIVATE_VIEWER_EMAIL } from "@/lib/private-access"
 import { excludeTestShows } from "@/lib/test-filters"
 
@@ -167,6 +172,7 @@ test.describe("Submission timestamp formatting", () => {
         city: "Anytown",
         state: "NY",
         showDate: testDate,
+        lockTime: defaultLockTime(testDate, "NY"),
         isComplete: false,
       },
     })

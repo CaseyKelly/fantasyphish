@@ -41,7 +41,7 @@ describe("GET /api/shows?next=true", () => {
       country: "USA",
       showDate: new Date("2025-07-04T00:00:00Z"),
       isComplete: false,
-      lockTime: null,
+      lockTime: new Date("2025-07-04T23:00:00Z"),
       setlistJson: null,
       timezone: "America/New_York",
       tour: { id: "t1" },
@@ -51,7 +51,6 @@ describe("GET /api/shows?next=true", () => {
     expect(json.nextShow).toMatchObject({
       id: "s1",
       tour: { id: "t1" },
-      // 7 PM venue time when none is stored
       lockTime: "2025-07-04T23:00:00.000Z",
       isLocked: true,
       userSubmission: { id: "sub-1" },
@@ -88,7 +87,7 @@ describe("GET /api/shows", () => {
         showDate: new Date("2025-07-04T00:00:00Z"),
         timezone: "America/New_York",
         isComplete: false,
-        lockTime: null,
+        lockTime: new Date("2025-07-04T23:00:00Z"),
         tour: null,
         _count: { submissions: 3 },
       },
