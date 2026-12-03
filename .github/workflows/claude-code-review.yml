@@ -111,14 +111,29 @@ jobs:
 
       # claude-code-action reports success even when Claude exits without
       # doing anything (that's how this workflow went silently dead for
-      # months), so fail loudly if the run used no turns.
+      # months), so fail loudly if the run used no turns. When the run
+      # errored, print just Claude's error message - the action hides its
+      # output (show_full_output would dump the whole transcript into these
+      # public logs), which otherwise leaves a failure with no cause.
       - name: Verify Claude actually reviewed
         if: always() && steps.review.outputs.execution_file != ''
         env:
           EXECUTION_FILE: ${{ steps.review.outputs.execution_file }}
         run: |
-          turns=$(jq '[.. | objects | select(.type? == "result")] | last | .num_turns // 0' "$EXECUTION_FILE")
-          echo "Claude used $turns turn(s)"
+          result='[.. | objects | select(.type? == "result")] | last'
+          turns=$(jq "$result | .num_turns // 0" "$EXECUTION_FILE")
+          is_error=$(jq "$result | .is_error // false" "$EXECUTION_FILE")
+          echo "Claude used $turns turn(s), is_error=$is_error"
+          if [ "$is_error" = "true" ]; then
+            # The result text, else the last assistant message's text.
+            message=$(jq -r "
+              ($result | .result // empty | tostring),
+              ([.. | objects | select(.type? == \"assistant\")] | last
+                | [.message.content[]? | select(.type == \"text\") | .text] | join(\"\\n\"))
+              | select(. != \"\")" "$EXECUTION_FILE" | head -c 2000)
+            echo "::error::Claude run failed: ${message:-no error message in the execution file}"
+            exit 1
+          fi
           if [ "$turns" -eq 0 ]; then
             echo "::error::Claude exited without running (0 turns) - no review was posted"
             exit 1
