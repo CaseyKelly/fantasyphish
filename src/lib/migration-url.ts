@@ -12,10 +12,9 @@
  * migrate needs a non-pooled connection (see CLAUDE.md).
  *
  * Off Vercel (local dev, GitHub Actions), `DIRECT_URL` is set per
- * environment and stays preferred. `SKIP_MIGRATIONS=true` skips migrating
- * entirely there: CI's PR builds set it so an unmerged PR's migrations never
- * land on the shared Neon `test` branch every e2e run branches from. It is
- * ignored on Vercel so a deploy can never skip its own migrations.
+ * environment and stays preferred. `MIGRATIONS_DISABLED=true` skips migrating
+ * entirely there and is ignored on Vercel; CI's PR builds set it (see the
+ * "CI PR builds never migrate" note in CLAUDE.md).
  */
 
 export interface MigrationTarget {
@@ -52,8 +51,8 @@ function hostOf(url: string | undefined): string | null {
 export function resolveMigrationTarget(env: Env): MigrationTarget {
   if (!env.VERCEL) {
     const url = env.DIRECT_URL || env.DATABASE_URL
-    if (env.SKIP_MIGRATIONS === "true") {
-      return { url, skipReason: "SKIP_MIGRATIONS is set" }
+    if (env.MIGRATIONS_DISABLED === "true") {
+      return { url, skipReason: "MIGRATIONS_DISABLED is set" }
     }
     return { url }
   }

@@ -60,9 +60,10 @@ jobs:
           DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
 
       - name: Build
-        # Same retry as e2e-tests.yml's lint-typecheck-build job: `npm run build`
-        # runs `prisma migrate deploy` against the shared TEST_DATABASE_URL, which
-        # can race that job's own migrate deploy for Prisma's advisory lock (P1002).
+        # Same as e2e-tests.yml's lint-typecheck-build job: builds against the
+        # shared TEST_DATABASE_URL, migrating it only on pushes to main (see "CI
+        # PR builds never migrate" in CLAUDE.md). Those main-push migrations can
+        # race that job's for Prisma's advisory lock (P1002), hence the retry.
         run: |
           for attempt in 1 2 3; do
             if npm run build; then
@@ -73,6 +74,7 @@ jobs:
           done
           exit 1
         env:
+          MIGRATIONS_DISABLED: ${{ github.event_name == 'pull_request' && 'true' || '' }}
           DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
           DIRECT_URL: ${{ secrets.TEST_DIRECT_URL }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
