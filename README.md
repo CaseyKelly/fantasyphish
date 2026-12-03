@@ -199,6 +199,8 @@ UPDATE "User" SET "isAdmin" = true WHERE email = 'you@example.com';
 
 The app is deployed on Vercel. Pushing to `main` deploys production, and every pull request gets its own preview deploy and database branch. The `build` script runs `prisma migrate deploy` automatically, so schema changes ship with the code and no manual database steps are needed.
 
+Each pull request also gets one automated Claude code review, posted as a PR comment when the PR is opened as non-draft or marked ready for review. To get a fresh review after more pushes, add the `claude-review` label. Details are in `.github/GITHUB_ACTIONS_SETUP.md`.
+
 Scheduled jobs (`vercel.json`). Each one returns early unless at least one tour has status `ACTIVE`; tours that are only upcoming (`FUTURE`) don't turn them on. The one exception is the achievements job: before that check, it backfills the notification, poll and streak achievements, so those still get awarded between tours.
 
 | Job                       | Schedule (UTC)                                                           |
