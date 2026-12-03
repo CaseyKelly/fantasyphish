@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { withRetry } from "@/lib/db-retry"
-import { getTimezoneForLocation } from "@/lib/timezone"
-import { computeLockTime } from "@/lib/show-lock"
+import { emptyShowSyncCounts, syncShow, toShowDate } from "@/lib/tour-sync"
 import { shouldRunCronJobs } from "@/lib/cron-helpers"
 import { CRON_MONITORS, runMonitoredCron } from "@/lib/cron-monitor"
 
@@ -88,10 +87,7 @@ async function syncYear(year: number): Promise<{
 
   let toursCreated = 0
   let toursUpdated = 0
-  let showsCreated = 0
-  let showsUpdated = 0
-  let showsSkipped = 0
-  let showsSkippedComplete = 0
+  const showCounts = emptyShowSyncCounts()
 
   // Batch fetch all existing tours and shows for this year
   const tourIds = Array.from(tourMap.keys()).map((id) => `phishnet-${id}`)
@@ -104,11 +100,7 @@ async function syncYear(year: number): Promise<{
   )
   const existingToursMap = new Map(existingTours.map((t) => [t.id, t]))
 
-  const allShowDates = shows.map((show) => {
-    const date = new Date(show.showdate)
-    date.setUTCHours(0, 0, 0, 0)
-    return date
-  })
+  const allShowDates = shows.map((show) => toShowDate(show.showdate))
   const existingShows = await withRetry(
     async () =>
       prisma.show.findMany({
@@ -157,92 +149,10 @@ async function syncYear(year: number): Promise<{
 
     // Create/update shows
     for (const show of tourData.shows) {
-      // Normalize showDate to midnight UTC to prevent duplicate shows
-      const showDate = new Date(show.showdate)
-      showDate.setUTCHours(0, 0, 0, 0)
-
-      const timezone = getTimezoneForLocation(show.state)
-
-      const existingShow = existingShowsMap.get(showDate.getTime())
-
-      // Don't update shows that have already been scored (setlist already fetched)
-      if (existingShow?.isComplete) {
-        showsSkippedComplete++
-        continue
-      }
-
-      // Don't update shows assigned to custom tours (tours not from phish.net)
-      // Custom tours have IDs that don't start with "phishnet-"
-      if (
-        existingShow?.tourId &&
-        !existingShow.tourId.startsWith("phishnet-")
-      ) {
-        showsSkipped++
-        continue
-      }
-
-      // A manually overridden lock time must survive re-syncs, so the
-      // "correct" lockTime for an overridden show is the override value,
-      // not the freshly computed one. Comparing existingShow.lockTime
-      // against lockTime (rather than skipping the check entirely when an
-      // override is set) also self-heals the rare case where lockTime and
-      // lockTimeOverride have drifted apart.
-      const lockTime = computeLockTime({
-        showDate,
-        timezone,
-        state: show.state,
-        lockTimeOverride: existingShow?.lockTimeOverride ?? null,
-      })
-
-      const showNeedsUpdate =
-        !existingShow ||
-        existingShow.venue !== show.venue ||
-        existingShow.city !== show.city ||
-        existingShow.state !== show.state ||
-        existingShow.country !== show.country ||
-        existingShow.tourId !== tourIdStr ||
-        existingShow.timezone !== timezone ||
-        existingShow.lockTime?.getTime() !== lockTime.getTime()
-
-      if (!existingShow) {
-        await withRetry(
-          async () =>
-            prisma.show.create({
-              data: {
-                showDate: showDate,
-                venue: show.venue,
-                city: show.city,
-                state: show.state,
-                country: show.country,
-                tourId: tourIdStr,
-                timezone: timezone,
-                lockTime: lockTime,
-              },
-            }),
-          { operationName: `create show ${show.venue}` }
-        )
-        showsCreated++
-      } else if (showNeedsUpdate) {
-        await withRetry(
-          async () =>
-            prisma.show.update({
-              where: { showDate: showDate },
-              data: {
-                venue: show.venue,
-                city: show.city,
-                state: show.state,
-                country: show.country,
-                tourId: tourIdStr,
-                timezone: timezone,
-                lockTime: lockTime,
-              },
-            }),
-          { operationName: `update show ${show.venue}` }
-        )
-        showsUpdated++
-      } else {
-        showsSkipped++
-      }
+      const existingShow = existingShowsMap.get(
+        toShowDate(show.showdate).getTime()
+      )
+      showCounts[await syncShow(prisma, show, tourIdStr, existingShow)]++
     }
 
     // Take the tour's dates from all of its shows in the DB, not just this
@@ -289,6 +199,14 @@ async function syncYear(year: number): Promise<{
       console.log(`[Sync Tours]   → Skipped tour (unchanged): ${tourData.name}`)
     }
   }
+
+  const {
+    created: showsCreated,
+    updated: showsUpdated,
+    skippedComplete: showsSkippedComplete,
+  } = showCounts
+  // The response keeps one "skipped" count for unchanged and custom-tour shows
+  const showsSkipped = showCounts.unchanged + showCounts.skippedCustomTour
 
   console.log(
     `[Sync Tours] Year ${year} summary: ${toursCreated} tours created, ${toursUpdated} tours updated, ${showsCreated} shows created, ${showsUpdated} shows updated, ${showsSkipped} shows skipped (unchanged), ${showsSkippedComplete} shows skipped (already scored)`

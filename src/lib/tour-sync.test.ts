@@ -1,0 +1,141 @@
+import { beforeEach, describe, expect, it } from "vitest"
+import type { PrismaClient } from "@prisma/client"
+import {
+  createPrismaMock,
+  resetPrismaMock,
+  type PrismaMock,
+} from "@/test-utils/prisma-mock"
+import { syncShow, type ExistingSyncShow } from "@/lib/tour-sync"
+
+const db = createPrismaMock()
+const client = db as unknown as PrismaClient
+
+const show = {
+  showdate: "2025-07-04",
+  venue: "Venue",
+  city: "City",
+  state: "NY",
+  country: "USA",
+}
+// 7 PM in New York on 2025-07-04
+const DEFAULT_LOCK = "2025-07-04T23:00:00.000Z"
+
+function existing(overrides: Partial<ExistingSyncShow> = {}): ExistingSyncShow {
+  return {
+    venue: "Venue",
+    city: "City",
+    state: "NY",
+    country: "USA",
+    tourId: "phishnet-1",
+    timezone: "America/New_York",
+    lockTime: new Date(DEFAULT_LOCK),
+    lockTimeOverride: null,
+    isComplete: false,
+    ...overrides,
+  }
+}
+
+function writtenData(
+  mock: PrismaMock["show"][string]
+): Record<string, unknown> {
+  return (mock.mock.calls[0][0] as { data: Record<string, unknown> }).data
+}
+
+describe("syncShow", () => {
+  beforeEach(() => resetPrismaMock(db))
+
+  it("creates a new show with the 7 PM lock time and no isComplete or setCount", async () => {
+    const result = await syncShow(client, show, "phishnet-1", null)
+
+    expect(result).toBe("created")
+    const data = writtenData(db.show.create)
+    expect((data.showDate as Date).toISOString()).toBe(
+      "2025-07-04T00:00:00.000Z"
+    )
+    expect((data.lockTime as Date).toISOString()).toBe(DEFAULT_LOCK)
+    expect(data).not.toHaveProperty("isComplete")
+    expect(data).not.toHaveProperty("setCount")
+  })
+
+  it("skips a complete show without writing anything", async () => {
+    const result = await syncShow(
+      client,
+      { ...show, venue: "New Venue" },
+      "phishnet-1",
+      existing({ isComplete: true, venue: "Old Venue" })
+    )
+
+    expect(result).toBe("skippedComplete")
+    expect(db.show.create).not.toHaveBeenCalled()
+    expect(db.show.update).not.toHaveBeenCalled()
+    expect(db.show.upsert).not.toHaveBeenCalled()
+  })
+
+  it("skips a show on a custom tour", async () => {
+    const result = await syncShow(
+      client,
+      { ...show, venue: "New Venue" },
+      "phishnet-1",
+      existing({ tourId: "custom-tour" })
+    )
+
+    expect(result).toBe("skippedCustomTour")
+    expect(db.show.update).not.toHaveBeenCalled()
+  })
+
+  it("updates a changed show without writing isComplete or setCount", async () => {
+    const result = await syncShow(
+      client,
+      { ...show, venue: "New Venue" },
+      "phishnet-1",
+      existing({ venue: "Old Venue" })
+    )
+
+    expect(result).toBe("updated")
+    const data = writtenData(db.show.update)
+    expect(data.venue).toBe("New Venue")
+    expect(data).not.toHaveProperty("isComplete")
+    expect(data).not.toHaveProperty("setCount")
+  })
+
+  it("keeps a lock time override instead of recomputing 7 PM", async () => {
+    const override = new Date("2025-07-04T20:00:00.000Z")
+    const result = await syncShow(
+      client,
+      { ...show, venue: "New Venue" },
+      "phishnet-1",
+      existing({
+        venue: "Old Venue",
+        lockTime: override,
+        lockTimeOverride: override,
+      })
+    )
+
+    expect(result).toBe("updated")
+    expect((writtenData(db.show.update).lockTime as Date).toISOString()).toBe(
+      override.toISOString()
+    )
+  })
+
+  it("repairs a stored lock time that drifted from its override", async () => {
+    const override = new Date("2025-07-04T20:00:00.000Z")
+    const result = await syncShow(
+      client,
+      show,
+      "phishnet-1",
+      existing({ lockTimeOverride: override })
+    )
+
+    expect(result).toBe("updated")
+    expect((writtenData(db.show.update).lockTime as Date).toISOString()).toBe(
+      override.toISOString()
+    )
+  })
+
+  it("leaves an unchanged show alone", async () => {
+    const result = await syncShow(client, show, "phishnet-1", existing())
+
+    expect(result).toBe("unchanged")
+    expect(db.show.update).not.toHaveBeenCalled()
+  })
+})
