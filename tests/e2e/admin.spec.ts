@@ -1,4 +1,9 @@
-import { test, expect, uniqueUsername } from "./helpers/fixtures"
+import {
+  test,
+  expect,
+  uniqueUsername,
+  defaultLockTime,
+} from "./helpers/fixtures"
 
 test.describe.configure({ mode: "serial" })
 
@@ -49,6 +54,7 @@ test.describe("Admin Authorization", () => {
         city: "Test City",
         state: "NY",
         showDate: testDate,
+        lockTime: defaultLockTime(testDate, "NY"),
         isComplete: false,
       },
     })
@@ -127,6 +133,7 @@ test.describe("Admin Authorization", () => {
         city: "Test City",
         state: "NY",
         showDate: testDate,
+        lockTime: defaultLockTime(testDate, "NY"),
         isComplete: false,
       },
     })
@@ -204,6 +211,7 @@ test.describe("Admin Authorization", () => {
         city: "Test City",
         state: "NY",
         showDate: testDate,
+        lockTime: defaultLockTime(testDate, "NY"),
         isComplete: false,
       },
     })
@@ -292,6 +300,7 @@ test.describe("Admin Authorization", () => {
         city: "Test City",
         state: "NY",
         showDate: testDate,
+        lockTime: defaultLockTime(testDate, "NY"),
         isComplete: true,
         setlistJson: { songs: ["Test Song"] },
         lastScoredAt: new Date(),
@@ -352,6 +361,7 @@ test.describe("Admin Authorization", () => {
         city: "Test City",
         state: "NY",
         showDate: testDate,
+        lockTime: defaultLockTime(testDate, "NY"),
         isComplete: true,
       },
     })

@@ -465,7 +465,7 @@ Shows lock at **7 PM in the venue's timezone** unless an admin sets an override.
 ### Scoring Not Running
 
 1. Check CRON_SECRET is set in Vercel
-2. Verify shows have `lockTime` set (not null)
+2. Verify the show's `lockTime` has passed (scoring only picks up shows past their lock time)
 3. Check if show has submissions
 4. Review logs for API errors
 

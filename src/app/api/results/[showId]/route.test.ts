@@ -22,7 +22,7 @@ const baseShow = {
   state: "NY",
   showDate: new Date("2025-07-04T00:00:00Z"),
   isComplete: true,
-  lockTime: null,
+  lockTime: new Date("2025-07-04T23:00:00Z"),
   lastScoredAt: null,
   setlistJson: null,
   submissions: [

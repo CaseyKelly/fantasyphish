@@ -3,12 +3,7 @@ import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { withRetry } from "@/lib/db-retry"
 import { isAdminFeaturesEnabled } from "@/lib/env"
-import {
-  computeLockTime,
-  getLockTime,
-  hasLockTimePassed,
-  hasStarted,
-} from "@/lib/show-lock"
+import { computeLockTime, hasLockTimePassed, hasStarted } from "@/lib/show-lock"
 import { z } from "zod"
 
 const setLockOverrideSchema = z.object({
@@ -45,7 +40,7 @@ export async function POST(request: NextRequest) {
     // A show can be reopened only until its setlist starts. Moving the lock
     // time earlier never reopens it.
     if (
-      newLockTime > getLockTime(show) &&
+      newLockTime > show.lockTime &&
       !hasLockTimePassed({ ...show, lockTime: newLockTime }) &&
       (await hasStarted(show))
     ) {

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
-import { getLockTime, isShowLocked } from "@/lib/show-lock"
+import { isShowLocked } from "@/lib/show-lock"
 import { auth } from "@/lib/auth"
 import { excludeTestShows } from "@/lib/test-filters"
 import { withRetry } from "@/lib/db-retry"
@@ -60,7 +60,7 @@ export async function GET(request: NextRequest) {
           country: nextShow.country,
           showDate: nextShow.showDate,
           isComplete: nextShow.isComplete,
-          lockTime: getLockTime(nextShow),
+          lockTime: nextShow.lockTime,
           isLocked: await isShowLocked(nextShow),
           timezone: nextShow.timezone,
           setCount: nextShow.setCount,
@@ -111,7 +111,7 @@ export async function GET(request: NextRequest) {
       state: show.state,
       showDate: show.showDate,
       isComplete: show.isComplete,
-      lockTime: getLockTime(show),
+      lockTime: show.lockTime,
       submissionCount: show._count.submissions,
       tour: show.tour,
     }))

@@ -13,11 +13,11 @@ interface ShowSchedule {
   state: string | null
 }
 
-interface ShowLockTime extends ShowSchedule {
-  lockTime: Date | null
+interface ShowLockTime {
+  lockTime: Date
 }
 
-export interface LockableShow extends ShowLockTime {
+export interface LockableShow extends ShowSchedule, ShowLockTime {
   setlistJson: Prisma.JsonValue
 }
 
@@ -43,11 +43,6 @@ export function computeLockTime(
   )
 }
 
-/** When a show's picks close by the clock. The stored lock time already includes any override. */
-export function getLockTime(show: ShowLockTime): Date {
-  return show.lockTime ?? getShowLockTime(show.showDate, getShowTimezone(show))
-}
-
 /**
  * Whether the lock time has passed. Leaderboards, streaks and scoring go by
  * this, so a show that starts early doesn't affect them until its lock time.
@@ -56,7 +51,7 @@ export function hasLockTimePassed(
   show: ShowLockTime,
   now: Date = new Date()
 ): boolean {
-  return isPastLockTime(getLockTime(show), now)
+  return isPastLockTime(show.lockTime, now)
 }
 
 /** Whether a show's setlist has at least one song. Counts as not started if phish.net is down. */
@@ -94,20 +89,9 @@ export function lockTimePassedWhere(
   return { lockTime: { lte: now } }
 }
 
-/**
- * Shows whose lock time is still ahead. SQL can't work out 7 PM for a show
- * with no stored lock time, so those match until their show date ends in UTC, which is the afternoon or
- * evening of the show in North America.
- */
+/** Shows whose lock time is still ahead. */
 export function lockTimeAheadWhere(
   now: Date = new Date()
 ): Prisma.ShowWhereInput {
-  const today = new Date(now)
-  today.setUTCHours(0, 0, 0, 0)
-  return {
-    OR: [
-      { lockTime: { gt: now } },
-      { lockTime: null, showDate: { gte: today } },
-    ],
-  }
+  return { lockTime: { gt: now } }
 }

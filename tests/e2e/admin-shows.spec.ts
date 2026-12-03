@@ -1,4 +1,9 @@
-import { test, expect, uniqueUsername } from "./helpers/fixtures"
+import {
+  test,
+  expect,
+  uniqueUsername,
+  defaultLockTime,
+} from "./helpers/fixtures"
 import { getShowLockTime } from "@/lib/timezone"
 
 test.describe.configure({ mode: "serial" })
@@ -168,6 +173,7 @@ test.describe("Admin show lock time overrides", () => {
         city: "Test City",
         state: "NY",
         showDate: testDate,
+        lockTime: defaultLockTime(testDate, "NY"),
         timezone: "America/New_York",
         isComplete: false,
       },

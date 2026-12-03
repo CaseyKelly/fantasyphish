@@ -5,7 +5,7 @@ import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
 import { prisma } from "@/lib/prisma"
 import { getTimezoneForLocation } from "@/lib/timezone"
-import { getLockTime, isShowLocked } from "@/lib/show-lock"
+import { isShowLocked } from "@/lib/show-lock"
 import { ShowLockOverrideForm } from "./ShowLockOverrideForm"
 import { ShowSetCountForm } from "./ShowSetCountForm"
 import { getPickUpdateNeeded } from "@/lib/pick-rules"
@@ -98,7 +98,7 @@ export default async function AdminShowsPage() {
                   city: show.city,
                   state: show.state,
                   timezone: show.timezone || getTimezoneForLocation(show.state),
-                  lockTime: getLockTime(show).toISOString(),
+                  lockTime: show.lockTime.toISOString(),
                   lockTimeOverride: show.lockTimeOverride
                     ? show.lockTimeOverride.toISOString()
                     : null,

@@ -2,11 +2,7 @@ import { prisma } from "@/lib/prisma"
 import { withRetry } from "@/lib/db-retry"
 import { sendShowReminderEmail } from "@/lib/email"
 import { sendPushNotification } from "@/lib/push"
-import {
-  getLockTime,
-  hasLockTimePassed,
-  lockTimeAheadWhere,
-} from "@/lib/show-lock"
+import { lockTimeAheadWhere } from "@/lib/show-lock"
 import {
   getStreaksForUsers,
   isTestVenue,
@@ -36,7 +32,7 @@ export async function sendPickReminders(options?: {
   const tomorrowStart = new Date(todayStart)
   tomorrowStart.setUTCDate(tomorrowStart.getUTCDate() + 1)
 
-  const candidateShows = await withRetry(
+  const todaysShows = await withRetry(
     () =>
       prisma.show.findMany({
         where: {
@@ -46,10 +42,6 @@ export async function sendPickReminders(options?: {
         },
       }),
     { operationName: "find todays shows for reminders" }
-  )
-
-  const todaysShows = candidateShows.filter(
-    (show) => !hasLockTimePassed(show, now)
   )
 
   const result: ReminderRunResult = {
@@ -107,7 +99,7 @@ export async function sendPickReminders(options?: {
           city: show.city,
           state: show.state,
           showDate: show.showDate,
-          lockTime: getLockTime(show),
+          lockTime: show.lockTime,
           timezone: show.timezone,
           streakAtRisk,
         })

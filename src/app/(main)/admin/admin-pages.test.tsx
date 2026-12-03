@@ -413,7 +413,7 @@ describe("show lock overrides", () => {
         city: null,
         state: "CO",
         timezone: null,
-        lockTime: null,
+        lockTime: new Date("2025-07-05T01:00:00Z"),
         lockTimeOverride: null,
         setCount: 2,
         submissions: [],

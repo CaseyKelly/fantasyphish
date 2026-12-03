@@ -143,10 +143,6 @@ describe("POST /api/picks", () => {
       "its lock time has passed",
       { lockTime: new Date("2025-07-04T23:00:00Z") },
     ],
-    [
-      "7 PM has passed with no stored lock time",
-      { lockTime: null, showDate: new Date("2025-07-04T00:00:00Z") },
-    ],
     ["its setlist has started", { setlistJson: { songs: [{ song: "Fee" }] } }],
   ])("rejects submissions once %s", async (_label, locked) => {
     db.show.findUnique.mockResolvedValue({ ...show, ...locked })

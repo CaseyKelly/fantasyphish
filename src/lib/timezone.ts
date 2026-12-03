@@ -1,7 +1,7 @@
 import { fromZonedTime } from "date-fns-tz"
 
 // Map US states/provinces to IANA timezones
-const TIMEZONE_MAP: Record<string, string> = {
+export const TIMEZONE_MAP: Record<string, string> = {
   // Eastern Time
   CT: "America/New_York",
   DE: "America/New_York",
@@ -62,7 +62,7 @@ const TIMEZONE_MAP: Record<string, string> = {
   AK: "America/Anchorage",
 
   // Hawaii Time
-  HI: "America/Honolulu",
+  HI: "Pacific/Honolulu",
 
   // Canadian provinces
   AB: "America/Edmonton",
