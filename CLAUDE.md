@@ -105,7 +105,7 @@ All external setlist/show data comes from phish.net v5 API:
 - `getSetlist(showDate, { noCache: true })` - Fetch setlist (use noCache during scoring)
 - `parseSetlist()` - Extract setOpeners (first song of each set), encoreSongs, allSongs for scoring
 - `normalizeSongName()` - Normalize for comparison (lowercase, trim, no punctuation)
-- `getShowsByYear(year)` - Fetch all shows for tour sync
+- `getShowsByYear(year)` - Fetch all shows for tour sync (`/shows/showyear`, never cached). Unlike the other helpers it throws on failure instead of returning empty, so a phish.net outage fails the sync rather than looking like a year with no shows
 - `getAllSongs()` - Fetch all songs for seeding/stats
 
 ### Progressive Scoring Cron (`/api/score/route.ts`)
