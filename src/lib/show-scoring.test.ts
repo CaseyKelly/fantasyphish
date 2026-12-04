@@ -139,8 +139,9 @@ describe("scoreShow", () => {
       submissionsProcessed: 1,
       submissionsUpdated: 1,
     })
+    expect(db.show.update).toHaveBeenCalledTimes(1)
     const showUpdate = db.show.update.mock.calls[0][0]
-    expect(showUpdate.data.isComplete).toBe(false)
+    expect(showUpdate.data).not.toHaveProperty("isComplete")
     expect(showUpdate.data.lastSongAt).toEqual(NOW)
     expect(db.pick.update).toHaveBeenCalledTimes(2)
     expect(db.submission.update.mock.calls[0][0].data).toMatchObject({
@@ -159,9 +160,8 @@ describe("scoreShow", () => {
     const result = await scoreShow(show, withTwoEncores)
 
     expect(result.status).toBe("live")
-    const data = db.show.update.mock.calls[0][0].data
-    expect(data.isComplete).toBe(false)
-    expect(data.lastSongAt).toEqual(NOW)
+    expect(db.show.update).toHaveBeenCalledTimes(1)
+    expect(db.show.update.mock.calls[0][0].data.lastSongAt).toEqual(NOW)
     expect(db.submission.update.mock.calls[0][0].data.isScored).toBe(false)
   })
 
@@ -183,9 +183,15 @@ describe("scoreShow", () => {
     const result = await scoreShow(show, withEncore)
 
     expect(result.status).toBe("final")
-    expect(db.show.update.mock.calls[0][0].data.isComplete).toBe(true)
     // No new songs, but the submission wasn't scored yet, so it's finalized
     expect(db.submission.update.mock.calls[0][0].data.isScored).toBe(true)
+    // The show is marked final last, once every submission is scored
+    expect(db.show.update.mock.calls.at(-1)![0].data).toEqual({
+      isComplete: true,
+    })
+    expect(db.show.update.mock.invocationCallOrder.at(-1)).toBeGreaterThan(
+      db.submission.update.mock.invocationCallOrder.at(-1)!
+    )
   })
 
   it("waits three hours after the last song when there's no encore", async () => {
@@ -211,8 +217,38 @@ describe("scoreShow", () => {
     expect(db.show.update.mock.calls[0][0].data.lastSongAt).toBeNull()
   })
 
+  it("leaves the show live when scoring a submission fails", async () => {
+    const show = makeShow({
+      setlistJson: withEncore as never,
+      lastSongAt: new Date(NOW.getTime() - ENCORE_FINAL_DELAY_MS),
+    })
+    db.submission.update.mockRejectedValue(new Error("db down"))
+
+    await expect(scoreShow(show, withEncore)).rejects.toThrow()
+    expect(
+      db.show.update.mock.calls.some((c) => "isComplete" in c[0].data)
+    ).toBe(false)
+  })
+
+  it("rescores everyone when a song is corrected without adding one", async () => {
+    const show = makeShow({
+      setlistJson: set1Only as never,
+      lastSongAt: new Date(NOW.getTime() - 60_000),
+    })
+    show.submissions[0].lastSongCount = 2
+    const corrected = setlist([song("Tweezer", "1", 1), song("Harpua", "1", 2)])
+
+    const result = await scoreShow(show, corrected)
+
+    expect(result.submissionsUpdated).toBe(1)
+    expect(db.show.update.mock.calls[0][0].data.lastSongAt).toEqual(NOW)
+  })
+
   it("skips submissions with no new songs before the show is final", async () => {
-    const show = makeShow()
+    const show = makeShow({
+      setlistJson: set1Only as never,
+      lastSongAt: new Date(NOW.getTime() - 60_000),
+    })
     show.submissions[0].lastSongCount = 2
     const result = await scoreShow(show, set1Only)
     expect(result.submissionsUpdated).toBe(0)
@@ -224,10 +260,9 @@ describe("scoreShow", () => {
       finalize: true,
       logPrefix: "[Admin]",
     })
-    const data = db.show.update.mock.calls[0][0].data
     expect(result.status).toBe("final")
-    expect(data.isComplete).toBe(true)
-    expect(data.lastSongAt).toEqual(NOW)
+    expect(db.show.update.mock.calls[0][0].data.lastSongAt).toEqual(NOW)
+    expect(db.show.update.mock.calls[1][0].data).toEqual({ isComplete: true })
     expect(db.submission.update.mock.calls[0][0].data.isScored).toBe(true)
   })
 

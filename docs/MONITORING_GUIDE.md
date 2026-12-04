@@ -131,7 +131,7 @@ Assuming the show starts at **7 PM** (when picks lock):
 
 | Time           | What Happens            | Expected Logs                                                                  |
 | -------------- | ----------------------- | ------------------------------------------------------------------------------ |
-| 7:00 PM        | Picks lock, show starts | `Found 0 show(s) to check` (no setlist yet)                                    |
+| 7:00 PM        | Picks lock, show starts | `Found 1 show(s) to check`<br/>`No setlist data returned from API`             |
 | 7:05 PM        | Cron checks             | `No setlist data returned from API`                                            |
 | 7:15 PM        | First songs posted      | `✓ Fetched setlist with 3 song(s)`                                             |
 | 7:20 PM        | More songs added        | `Updated submission: 3 → 5 songs, 6 points`                                    |

@@ -95,19 +95,22 @@ export async function scoreShow(
     }
   }
 
-  const updateData = {
-    setlistJson: setlist as object,
-    isComplete: isFinal,
-    fetchedAt: now,
-    lastScoredAt: now,
-    lastSongAt: timing.lastSongAt,
-  }
+  // A corrected setlist (same or fewer songs) also rescores everyone
+  const setlistChanged =
+    timing.lastSongAt?.getTime() !== show.lastSongAt?.getTime()
 
+  // isComplete is written only after every submission is scored below, so
+  // a failure partway through leaves the show live and the next run retries
   await withRetry(
     async () =>
       prisma.show.update({
         where: { id: show.id },
-        data: updateData,
+        data: {
+          setlistJson: setlist as object,
+          fetchedAt: now,
+          lastScoredAt: now,
+          lastSongAt: timing.lastSongAt,
+        },
       }),
     { operationName: `update show ${show.id}` }
   )
@@ -123,8 +126,8 @@ export async function scoreShow(
         isFinal,
       })
 
-    // Only update if there are new songs or the show just became final
-    if (hasNewSongs || (isFinal && !submission.isScored)) {
+    // Only update if the setlist changed or the show is becoming final
+    if (hasNewSongs || setlistChanged || (isFinal && !submission.isScored)) {
       const picksWithPrevious = scoredPicks.map((scoredPick) => {
         const existingPick = submission.picks.find(
           (p) => p.id === scoredPick.id
@@ -209,6 +212,17 @@ export async function scoreShow(
   console.log(
     `${logPrefix}   ✓ Processed ${submissionsProcessed} submission(s) (${submissionsWithChanges} updated)`
   )
+
+  if (isFinal) {
+    await withRetry(
+      async () =>
+        prisma.show.update({
+          where: { id: show.id },
+          data: { isComplete: true },
+        }),
+      { operationName: `finalize show ${show.id}` }
+    )
+  }
 
   return {
     status: isFinal ? "final" : "live",

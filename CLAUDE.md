@@ -182,7 +182,6 @@ Important fields:
 - `Show.isComplete` - Show is final (see Show State)
 - `Show.lastSongAt` - When the setlist last changed; the show becomes final a while after this
 - `Show.encoreStartedAt` / `Show.lastEncoreCount` - Unused (replaced by `lastSongAt`), dropped in a follow-up migration
-- `Show.lastEncoreCount` - Track encore count to detect resets
 - `Submission.lastSongCount` - Track song count for progressive scoring
 - `Pick.openerSet` - Set an OPENER pick is for (null for encore/regular)
 - `Pick.wasPlayed` - Tri-state: null (not scored), true (played anywhere in the show), false
