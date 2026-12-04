@@ -1,16 +1,14 @@
 import type { PrismaClient, Show } from "@prisma/client"
 import { withRetry } from "@/lib/db-retry"
+import { PHISH_ARTIST_ID, type PhishNetShow } from "@/lib/phishnet"
 import { computeLockTime } from "@/lib/show-lock"
 import { getTimezoneForLocation } from "@/lib/timezone"
 
 /** The phish.net fields tour sync reads for one show. */
-export interface SyncShowData {
-  showdate: string
-  venue: string
-  city: string
-  state: string
-  country: string
-}
+export type SyncShowData = Pick<
+  PhishNetShow,
+  "showdate" | "venue" | "city" | "state" | "country"
+>
 
 /** The stored fields tour sync compares against. */
 export type ExistingSyncShow = Pick<
@@ -121,14 +119,8 @@ export async function syncShow(
 }
 
 /** A show from phish.net's shows-by-year endpoint, with the tour fields sync groups by. */
-export interface PhishNetTourShow extends SyncShowData {
-  tourid: number
-  tour_name: string
-  artistid: number
-}
-
-/** Phish's artist id on phish.net; the endpoint also returns side projects. */
-const PHISH_ARTIST_ID = 1
+export type PhishNetTourShow = SyncShowData &
+  Pick<PhishNetShow, "tourid" | "tour_name" | "artistid">
 
 export interface TourSyncResult {
   /** Phish tours in the fetch */

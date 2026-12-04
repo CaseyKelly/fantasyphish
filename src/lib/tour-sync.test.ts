@@ -185,6 +185,28 @@ describe("syncPhishNetTours", () => {
     expect(db.tour.update).not.toHaveBeenCalled()
   })
 
+  it("widens a new tour's dates to shows it already has in the DB", async () => {
+    // The tour row is new, but the DB already has a show under its id
+    // outside this fetch's dates (e.g. the tour row was deleted and re-synced)
+    db.tour.findMany.mockResolvedValue([])
+    db.show.findMany.mockResolvedValue([])
+    db.show.aggregate.mockResolvedValue({
+      _min: { showDate: d("2025-12-28") },
+      _max: { showDate: d("2025-12-31") },
+    })
+
+    const result = await syncPhishNetTours(client, [
+      tourShow("2025-12-30"),
+      tourShow("2025-12-31"),
+    ])
+
+    expect(result).toMatchObject({ toursCreated: 1, toursUpdated: 0 })
+    expect(db.tour.update.mock.calls[0][0].data).toMatchObject({
+      startDate: d("2025-12-28"),
+      endDate: d("2025-12-31"),
+    })
+  })
+
   it("keeps a tour's dates from other years when syncing one year", async () => {
     // A NYE run: Dec 2025 synced earlier, now syncing its Jan 2026 show
     db.tour.findMany.mockResolvedValue([

@@ -17,6 +17,7 @@ async function syncYear(year: number): Promise<{
 }> {
   console.log(`[Sync Tours] Starting sync for year ${year}`)
 
+  console.log(`[Sync Tours] Fetching shows for year ${year}...`)
   const allShows = await getShowsByYear(year)
   console.log(`[Sync Tours] Fetched ${allShows.length} total shows`)
 
