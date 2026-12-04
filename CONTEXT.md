@@ -22,6 +22,14 @@ _Avoid_: Locked, in progress
 A show whose picks are closed, because its lock time has passed or it has started.
 _Avoid_: Started, closed
 
+**Live**:
+A show that has started and isn't final yet. Its scores can still change.
+_Avoid_: In progress, active
+
+**Final**:
+A show whose results won't change: every pick is settled and every submission is scored. A show becomes final a while after its last song, or when an admin finalizes it.
+_Avoid_: Complete, done, finished
+
 ### Standings
 
 **Standings**:
