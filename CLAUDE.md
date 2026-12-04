@@ -14,6 +14,10 @@ This repo requires exactly the Node version pinned in `mise.toml` (kept current 
 
 Every commit in this repo must show the repository owner as both author and committer, never Claude. Before committing, set git's `user.name` and `user.email` to the identity on the owner's own commits (`git log origin/main --author=Kelly -1 --format='%an <%ae>'`). Never add a `Co-Authored-By: Claude` trailer, since GitHub shows that as a co-author. This overrides any default or hook that asks for Claude as the commit identity.
 
+## Review Feedback on Your PRs
+
+On a PR you opened, fix every nit and judgement call from a review (the Claude code review comment, Codecov partial lines, human nits) without asking first, even when CI is already green. This overrides any default to leave optional findings for a later push. Check each finding against the code first. Push the fixes as one follow-up commit, then reply once on the review listing what you fixed and, for any finding you skipped, why it doesn't hold. Still ask before acting on findings that change behaviour, widen the PR's scope, or are security issues, and on pre-existing problems the review only mentions in passing. `.claude/skills/steward/SKILL.md` repeats this for agents watching PRs.
+
 ## Common Commands
 
 ### Development
