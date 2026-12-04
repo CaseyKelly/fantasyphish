@@ -1,7 +1,11 @@
 import { PrismaClient } from "@prisma/client"
 import { PrismaPg } from "@prisma/adapter-pg"
 import { config } from "dotenv"
-import { getSetlist, getShowsByYear } from "../src/lib/phishnet"
+import {
+  getSetlist,
+  getShowsByYear,
+  PHISH_ARTIST_ID,
+} from "../src/lib/phishnet"
 
 // Load environment variables from .env.local (with override to take precedence over .env)
 config({ path: ".env.local", override: true })
@@ -73,20 +77,29 @@ async function main() {
       console.log(`Fetching shows for ${year}...`)
 
       try {
-        const shows = await getShowsByYear(year)
+        // Only Phish shows count, and each date once: the setlist endpoint is
+        // keyed by date, so a side project playing the same day would
+        // otherwise count that date's setlist twice
+        const showDates = [
+          ...new Set(
+            (await getShowsByYear(year))
+              .filter((show) => show.artistid === PHISH_ARTIST_ID)
+              .map((show) => show.showdate)
+          ),
+        ]
 
-        if (shows.length === 0) {
-          console.log(`  No shows found for ${year}`)
+        if (showDates.length === 0) {
+          console.log(`  No Phish shows found for ${year}`)
           continue
         }
 
-        console.log(`  Found ${shows.length} shows in ${year}`)
+        console.log(`  Found ${showDates.length} Phish shows in ${year}`)
         let showsProcessed = 0
 
         // Fetch setlist for each show. getSetlist() logs its own errors and
         // returns null, so one bad show doesn't stop the year.
-        for (const show of shows) {
-          const setlist = await getSetlist(show.showdate)
+        for (const showDate of showDates) {
+          const setlist = await getSetlist(showDate)
 
           if (setlist && setlist.songs.length > 0) {
             // Count each unique song once per show (ignore reprises/duplicates)

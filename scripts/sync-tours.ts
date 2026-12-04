@@ -15,7 +15,6 @@ const prisma = new PrismaClient({ adapter })
 async function syncYear(year: number): Promise<void> {
   console.log(`\nSyncing tours for year ${year}...`)
 
-  console.log(`Fetching shows for year ${year}...`)
   const allShows = await getShowsByYear(year)
   console.log(`Fetched ${allShows.length} shows`)
 
