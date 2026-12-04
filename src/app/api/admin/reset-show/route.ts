@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { isAdminFeaturesEnabled } from "@/lib/env"
 import { Prisma } from "@prisma/client"
+import { isShowId } from "@/lib/show-id"
 
 export async function POST(request: NextRequest) {
   try {
@@ -18,11 +19,9 @@ export async function POST(request: NextRequest) {
 
     const { showId } = await request.json()
 
-    if (!showId) {
+    if (!isShowId(showId)) {
       return NextResponse.json({ error: "showId is required" }, { status: 400 })
     }
-
-    console.log(`[Admin] Resetting show ${showId}`)
 
     // Get show with submissions
     const show = await prisma.show.findUnique({
@@ -39,6 +38,9 @@ export async function POST(request: NextRequest) {
     if (!show) {
       return NextResponse.json({ error: "Show not found" }, { status: 404 })
     }
+
+    // Logged from the stored show, not the request body
+    console.log(`[Admin] Resetting show ${show.id}`)
 
     // Reset all picks
     for (const submission of show.submissions) {
@@ -75,7 +77,7 @@ export async function POST(request: NextRequest) {
     })
 
     console.log(
-      `[Admin] ✓ Reset ${show.submissions.length} submissions for show ${showId}`
+      `[Admin] ✓ Reset ${show.submissions.length} submissions for show ${show.id}`
     )
 
     return NextResponse.json({

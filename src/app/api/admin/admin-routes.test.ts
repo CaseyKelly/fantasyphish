@@ -102,6 +102,10 @@ describe("POST /api/admin/complete-show", () => {
   it("rejects invalid JSON and missing showId", async () => {
     expect((await completeShow(post("/x", "{bad"))).status).toBe(400)
     expect((await completeShow(post("/x", { showId: "" }))).status).toBe(400)
+    expect(
+      (await completeShow(post("/x", { showId: "s\nfake log" }))).status
+    ).toBe(400)
+    expect(db.show.findUnique).not.toHaveBeenCalled()
   })
 
   it("404s for unknown shows and rejects final ones", async () => {
@@ -321,6 +325,7 @@ describe("POST /api/admin/stop-impersonate", () => {
 describe("POST /api/admin/reset-show", () => {
   it("requires showId and an existing show", async () => {
     expect((await resetShow(post("/x", {}))).status).toBe(400)
+    expect((await resetShow(post("/x", { showId: "s\nx" }))).status).toBe(400)
     db.show.findUnique.mockResolvedValue(null)
     expect((await resetShow(post("/x", { showId: "s" }))).status).toBe(404)
   })

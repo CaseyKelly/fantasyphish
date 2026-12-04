@@ -205,6 +205,12 @@ describe("scoreShow", () => {
     expect(picks.at(-1)).toEqual({ wasPlayed: false, pointsEarned: 0 })
   })
 
+  it("stays live with no timer while the setlist has no songs", async () => {
+    const result = await scoreShow(makeShow(), setlist([]))
+    expect(result.status).toBe("live")
+    expect(db.show.update.mock.calls[0][0].data.lastSongAt).toBeNull()
+  })
+
   it("skips submissions with no new songs before the show is final", async () => {
     const show = makeShow()
     show.submissions[0].lastSongCount = 2

@@ -104,6 +104,11 @@ describe("nextLastSongAt", () => {
     expect(nextLastSongAt(show, corrected, NOW)).toEqual(NOW)
   })
 
+  it("restarts when there was no saved setlist to compare against", () => {
+    const show = { setlistJson: null, lastSongAt: earlier }
+    expect(nextLastSongAt(show, saved, NOW)).toEqual(NOW)
+  })
+
   it("starts now for a live show that has songs but no time recorded", () => {
     const show = { setlistJson: saved as never, lastSongAt: null }
     expect(nextLastSongAt(show, saved, NOW)).toEqual(NOW)

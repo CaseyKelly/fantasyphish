@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma"
 import { isAdminFeaturesEnabled } from "@/lib/env"
 import { getSetlist } from "@/lib/phishnet"
 import { scoreShow, showWithSubmissionsInclude } from "@/lib/show-scoring"
+import { isShowId } from "@/lib/show-id"
 
 export async function POST(request: NextRequest) {
   try {
@@ -23,11 +24,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 })
     }
 
-    if (typeof showId !== "string" || showId.length === 0) {
+    if (!isShowId(showId)) {
       return NextResponse.json({ error: "showId is required" }, { status: 400 })
     }
-
-    console.log(`[Admin:CompleteShow] Finalizing show ${showId}`)
 
     const show = await prisma.show.findUnique({
       where: { id: showId },
@@ -37,6 +36,9 @@ export async function POST(request: NextRequest) {
     if (!show) {
       return NextResponse.json({ error: "Show not found" }, { status: 404 })
     }
+
+    // Logged from the stored show, not the request body
+    console.log(`[Admin:CompleteShow] Finalizing show ${show.id}`)
 
     if (show.isComplete) {
       return NextResponse.json(
@@ -61,7 +63,7 @@ export async function POST(request: NextRequest) {
     })
 
     console.log(
-      `[Admin:CompleteShow] ✓ Show ${showId} finalized (${result.submissionsUpdated}/${result.submissionsProcessed} submissions finalized)`
+      `[Admin:CompleteShow] ✓ Show ${show.id} finalized (${result.submissionsUpdated}/${result.submissionsProcessed} submissions finalized)`
     )
 
     return NextResponse.json({
