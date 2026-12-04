@@ -117,9 +117,11 @@ describe("/api/sync-tours", () => {
     const json = await (await POST(req())).json()
 
     expect(fetchMock.mock.calls.map((c) => c[0])).toEqual([
-      "https://api.phish.net/v5/shows/showyear/2025.json?apikey=key",
-      "https://api.phish.net/v5/shows/showyear/2026.json?apikey=key",
+      "https://api.phish.net/v5/shows/showyear/2025?apikey=key",
+      "https://api.phish.net/v5/shows/showyear/2026?apikey=key",
     ])
+    // Tour sync must see phish.net's current schedule, never a cached one
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({ cache: "no-store" })
     expect(json).toMatchObject({
       success: true,
       totalTours: 1,
@@ -257,7 +259,7 @@ describe("/api/sync-tours", () => {
     [
       "missing API key",
       () => vi.stubEnv("PHISHNET_API_KEY", ""),
-      "PHISHNET_API_KEY is not set",
+      "PHISHNET_API_KEY is not configured",
     ],
     [
       "HTTP error",
@@ -267,7 +269,7 @@ describe("/api/sync-tours", () => {
           status: 503,
           statusText: "Down",
         }),
-      "API error: 503 Down",
+      "phish.net API error: 503 Down",
     ],
     [
       "API error body",
@@ -276,7 +278,7 @@ describe("/api/sync-tours", () => {
           ok: true,
           json: async () => ({ error: true, error_message: "bad key" }),
         }),
-      "API error: bad key",
+      "phish.net API error: bad key",
     ],
   ])("returns 500 on %s", async (_label, setup, message) => {
     setup()

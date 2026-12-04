@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client"
 import { PrismaPg } from "@prisma/adapter-pg"
+import { getShowsByYear } from "../src/lib/phishnet"
 import { syncPhishNetTours } from "../src/lib/tour-sync"
 import { config } from "dotenv"
 
@@ -11,55 +12,10 @@ const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL })
 
 const prisma = new PrismaClient({ adapter })
 
-const PHISHNET_API_BASE = "https://api.phish.net/v5"
-
-interface PhishNetShow {
-  showid: number
-  showdate: string
-  venue: string
-  city: string
-  state: string
-  country: string
-  tour_name: string
-  tourid: number
-  artistid: number
-  artist_name: string
-}
-
-interface PhishNetResponse<T> {
-  error: boolean
-  error_message: string
-  data: T
-}
-
-async function fetchShowsByYear(year: number): Promise<PhishNetShow[]> {
-  const apiKey = process.env.PHISHNET_API_KEY
-  if (!apiKey) {
-    throw new Error("PHISHNET_API_KEY is not set")
-  }
-
-  console.log(`Fetching shows for year ${year}...`)
-  const response = await fetch(
-    `${PHISHNET_API_BASE}/shows/showyear/${year}.json?apikey=${apiKey}`
-  )
-
-  if (!response.ok) {
-    throw new Error(`API error: ${response.status} ${response.statusText}`)
-  }
-
-  const json: PhishNetResponse<PhishNetShow[]> = await response.json()
-
-  if (json.error) {
-    throw new Error(`API error: ${json.error_message}`)
-  }
-
-  return json.data || []
-}
-
 async function syncYear(year: number): Promise<void> {
   console.log(`\nSyncing tours for year ${year}...`)
 
-  const allShows = await fetchShowsByYear(year)
+  const allShows = await getShowsByYear(year)
   console.log(`Fetched ${allShows.length} shows`)
 
   // Same rules as the sync-tours cron

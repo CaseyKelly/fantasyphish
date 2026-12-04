@@ -18,6 +18,9 @@ interface PhishNetShow {
   setlistnotes: string
   tour_name: string
   tourid: number
+  // The shows endpoints also return side projects; Phish is artistid 1
+  artistid: number
+  artist_name: string
 }
 
 interface PhishNetSetlistSong {
@@ -165,14 +168,17 @@ export async function getAllSongs(): Promise<PhishNetSong[]> {
   }
 }
 
+/**
+ * Every show phish.net lists for a year, fresh (no cache), for tour sync.
+ * Unlike the other helpers here this throws on failure, so a phish.net
+ * outage fails the sync instead of looking like a year with no shows.
+ */
 export async function getShowsByYear(year: number): Promise<PhishNetShow[]> {
-  try {
-    const shows = await fetchPhishNet<PhishNetShow[]>(`/shows/year/${year}`)
-    return shows || []
-  } catch (error) {
-    console.error(`Error fetching shows for year ${year}:`, error)
-    return []
-  }
+  const shows = await fetchPhishNet<PhishNetShow[] | null>(
+    `/shows/showyear/${year}`,
+    { cache: "no-store" }
+  )
+  return shows || []
 }
 
 // Helper to check if a show is complete (has encore)

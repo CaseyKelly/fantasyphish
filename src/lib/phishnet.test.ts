@@ -216,6 +216,8 @@ describe("extractTimezone", () => {
       setlistnotes: "",
       tour_name: "Summer Tour",
       tourid: 1,
+      artistid: 1,
+      artist_name: "Phish",
     }
     expect(extractTimezone(show)).toBe("America/New_York")
   })

@@ -81,7 +81,14 @@ describe("fetchPhishNet (via public helpers)", () => {
     fetchMock.mockResolvedValue(
       jsonResponse({ error: true, error_message: "bad key", data: null })
     )
-    expect(await getShowsByYear(2025)).toEqual([])
+    expect(await getAllSongs()).toEqual([])
+  })
+
+  it("getShowsByYear throws instead, so tour sync can't mistake an outage for no shows", async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({ error: true, error_message: "bad key", data: null })
+    )
+    await expect(getShowsByYear(2025)).rejects.toThrow("bad key")
   })
 })
 
@@ -107,10 +114,11 @@ describe("list endpoints", () => {
     expect(await getAllSongs()).toEqual([])
   })
 
-  it("getShowsByYear hits the year endpoint", async () => {
+  it("getShowsByYear hits the showyear endpoint without caching", async () => {
     fetchMock.mockResolvedValueOnce(apiData([{ showid: 5 }]))
     expect(await getShowsByYear(2024)).toEqual([{ showid: 5 }])
-    expect(fetchMock.mock.calls[0][0]).toContain("/shows/year/2024")
+    expect(fetchMock.mock.calls[0][0]).toContain("/shows/showyear/2024?")
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({ cache: "no-store" })
     fetchMock.mockResolvedValueOnce(apiData(null))
     expect(await getShowsByYear(2024)).toEqual([])
   })
