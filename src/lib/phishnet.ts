@@ -2,6 +2,9 @@ import { getTimezoneForLocation } from "./timezone"
 
 const PHISHNET_API_BASE = "https://api.phish.net/v5"
 
+/** Phish's artist id on phish.net; the shows endpoints also return side projects. */
+export const PHISH_ARTIST_ID = 1
+
 interface PhishNetResponse<T> {
   error: boolean
   error_message: string
@@ -18,7 +21,7 @@ interface PhishNetShow {
   setlistnotes: string
   tour_name: string
   tourid: number
-  // The shows endpoints also return side projects; Phish is artistid 1
+  // The shows endpoints also return side projects; see PHISH_ARTIST_ID
   artistid: number
   artist_name: string
 }

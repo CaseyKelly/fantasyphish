@@ -1,6 +1,11 @@
 import { PrismaClient } from "@prisma/client"
 import { PrismaPg } from "@prisma/adapter-pg"
 import { config } from "dotenv"
+import {
+  getSetlist,
+  getShowsByYear,
+  PHISH_ARTIST_ID,
+} from "../src/lib/phishnet"
 
 // Load environment variables from .env.local (with override to take precedence over .env)
 config({ path: ".env.local", override: true })
@@ -10,57 +15,7 @@ const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL })
 
 const prisma = new PrismaClient({ adapter })
 
-const PHISHNET_API_BASE = "https://api.phish.net/v5"
 const YEARS_TO_INCLUDE = 5
-
-interface PhishNetResponse<T> {
-  error: boolean
-  error_message: string
-  data: T
-}
-
-interface PhishNetShow {
-  showid: number
-  showdate: string
-  venue: string
-  city: string
-  state: string
-  country: string
-}
-
-interface PhishNetSetlistSong {
-  songid: number
-  song: string
-  slug: string
-  position: number
-  set: string
-  isjam: number
-  isreprise: number
-  transition: string
-  footnote: string
-}
-
-async function fetchPhishNet<T>(endpoint: string): Promise<T> {
-  const apiKey = process.env.PHISHNET_API_KEY
-  if (!apiKey) {
-    throw new Error("PHISHNET_API_KEY is not set")
-  }
-
-  const url = `${PHISHNET_API_BASE}${endpoint}?apikey=${apiKey}`
-  const response = await fetch(url)
-
-  if (!response.ok) {
-    throw new Error(`API error: ${response.status} ${response.statusText}`)
-  }
-
-  const json: PhishNetResponse<T> = await response.json()
-
-  if (json.error) {
-    throw new Error(`API error: ${json.error_message}`)
-  }
-
-  return json.data || ([] as T)
-}
 
 async function main() {
   console.log(
@@ -122,50 +77,45 @@ async function main() {
       console.log(`Fetching shows for ${year}...`)
 
       try {
-        const shows = await fetchPhishNet<PhishNetShow[]>(
-          `/shows/showyear/${year}`
-        )
+        // Only Phish shows count, and each date once: the setlist endpoint is
+        // keyed by date, so a side project playing the same day would
+        // otherwise count that date's setlist twice
+        const showDates = [
+          ...new Set(
+            (await getShowsByYear(year))
+              .filter((show) => show.artistid === PHISH_ARTIST_ID)
+              .map((show) => show.showdate)
+          ),
+        ]
 
-        if (!shows || shows.length === 0) {
-          console.log(`  No shows found for ${year}`)
+        if (showDates.length === 0) {
+          console.log(`  No Phish shows found for ${year}`)
           continue
         }
 
-        console.log(`  Found ${shows.length} shows in ${year}`)
+        console.log(`  Found ${showDates.length} Phish shows in ${year}`)
         let showsProcessed = 0
 
-        // Fetch setlist for each show
-        for (const show of shows) {
-          try {
-            const setlist = await fetchPhishNet<PhishNetSetlistSong[]>(
-              `/setlists/showdate/${show.showdate}`
-            )
+        // Fetch setlist for each show. getSetlist() logs its own errors and
+        // returns null, so one bad show doesn't stop the year.
+        for (const showDate of showDates) {
+          const setlist = await getSetlist(showDate)
 
-            if (setlist && setlist.length > 0) {
-              // Count each unique song once per show (ignore reprises/duplicates)
-              const seenSlugs = new Set<string>()
-              for (const song of setlist) {
-                if (!seenSlugs.has(song.slug)) {
-                  seenSlugs.add(song.slug)
-                  songCounts.set(
-                    song.slug,
-                    (songCounts.get(song.slug) || 0) + 1
-                  )
-                }
+          if (setlist && setlist.songs.length > 0) {
+            // Count each unique song once per show (ignore reprises/duplicates)
+            const seenSlugs = new Set<string>()
+            for (const song of setlist.songs) {
+              if (!seenSlugs.has(song.slug)) {
+                seenSlugs.add(song.slug)
+                songCounts.set(song.slug, (songCounts.get(song.slug) || 0) + 1)
               }
-
-              showsProcessed++
             }
 
-            // Add a small delay to avoid rate limiting
-            await new Promise((resolve) => setTimeout(resolve, 100))
-          } catch (error) {
-            console.error(
-              `  Error fetching setlist for ${show.showdate}:`,
-              error instanceof Error ? error.message : error
-            )
-            // Continue with next show
+            showsProcessed++
           }
+
+          // Add a small delay to avoid rate limiting
+          await new Promise((resolve) => setTimeout(resolve, 100))
         }
 
         console.log(`  Processed ${showsProcessed} shows from ${year}`)
