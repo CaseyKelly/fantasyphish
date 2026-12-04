@@ -67,7 +67,7 @@ Unit tests mock Prisma with `createPrismaMock()` from `src/test-utils/prisma-moc
 3. Fetches setlist from phish.net API progressively
 4. Updates scores as new songs are added
 5. Awards achievements inline during scoring
-6. Show marked complete 60 minutes after last encore song
+6. Show becomes final 60 minutes after its last song once there's an encore, or 3 hours after it without one
 
 ### Scoring System (`src/lib/scoring.ts`)
 
@@ -76,7 +76,7 @@ The scoring logic is split between:
 - `scoreSubmission()` - Core scoring logic (opener, encore, regular picks)
 - `scoreSubmissionProgressive()` - Wrapper for progressive updates during shows
 - Progressive scoring tracks `lastSongCount` to detect new songs
-- Encore grace period (60 min) prevents premature completion
+- When a show becomes final is decided in `src/lib/show-state.ts` (see Show State)
 
 **Points:**
 
@@ -133,14 +133,20 @@ Runs every 10 minutes during active tours (checks `shouldRunCronJobs()`):
 2. Fetch fresh setlist with `{ noCache: true }`
 3. Score all submissions progressively
 4. Award achievements inline via `processPickAchievements()`
-5. Track `encoreStartedAt` and `lastEncoreCount` for grace period
-6. Mark complete 60 minutes after last encore song
+5. Set `lastSongAt` whenever the setlist's songs change
+6. Make the show final once it has gone long enough without a new song (see Show State)
 
-**Grace Period Logic:**
+Shows still without a setlist 24 hours after their lock time are no longer checked (`showsToScoreWhere()`); they stay listed on `/admin/complete-shows` as "No setlist 24h after lock".
 
-- When encore detected: Set `encoreStartedAt` = now
-- If more encore songs added: Reset `encoreStartedAt` = now
-- Mark complete: `encoreStartedAt + 60 minutes < now`
+### Show State (`src/lib/show-state.ts`)
+
+A show is **Live** once it has started and isn't final, and **Final** once its results won't change (`Show.isComplete`; terms are defined in `CONTEXT.md`). Nothing stores a status: it is worked out from the setlist and `Show.lastSongAt`.
+
+- `isReadyToFinalize()` - Final 60 minutes after the last song once there's an encore (`ENCORE_FINAL_DELAY_MS`), or 3 hours after it without one (`NO_ENCORE_FINAL_DELAY_MS`); any setlist change restarts the wait
+- `nextLastSongAt()` - The `lastSongAt` to store after a fetch: now if the songs differ from the saved setlist
+- `scoreShow()` (`src/lib/show-scoring.ts`) is the only way a show becomes final, from the scoring cron or the admin "Finalize" action (`finalize: true`), so a final show always has every pick settled and every submission scored. Never set `isComplete` anywhere else
+- `/api/admin/reset-show` is the only way out of final: it returns the show to locked and not started
+- The module has no server imports, so client components (the admin countdown) use it too
 
 ### Achievement System
 
@@ -173,8 +179,9 @@ Important fields:
 
 - `Show.lockTime` - When picks lock (override, else 7 PM venue timezone)
 - `Show.setCount` - Number of sets (1-3); one opener pick per set
-- `Show.isComplete` - Show complete (after grace period)
-- `Show.encoreStartedAt` - When encore first detected (for grace period)
+- `Show.isComplete` - Show is final (see Show State)
+- `Show.lastSongAt` - When the setlist last changed; the show becomes final a while after this
+- `Show.encoreStartedAt` / `Show.lastEncoreCount` - Unused (replaced by `lastSongAt`), dropped in a follow-up migration
 - `Show.lastEncoreCount` - Track encore count to detect resets
 - `Submission.lastSongCount` - Track song count for progressive scoring
 - `Pick.openerSet` - Set an OPENER pick is for (null for encore/regular)
@@ -293,10 +300,10 @@ Handles transient connection errors (exponential backoff, 3 retries).
    - `getSetlist(showDate, { noCache: true })`
    - Ensures fresh data during shows
 
-3. **Grace period prevents premature completion**
-   - Track `encoreStartedAt` and `lastEncoreCount`
-   - Reset timer when new encore songs added
-   - 60 minute grace period
+3. **Shows become final only after a quiet period**
+   - `lastSongAt` resets whenever the setlist changes
+   - 60 minutes after the last song with an encore, 3 hours without one
+   - Only `scoreShow()` sets `isComplete`
 
 4. **Inline achievement awarding**
    - Primary: Award during scoring cron (`processPickAchievements`)
@@ -351,7 +358,7 @@ Required for development:
 4. **Song matching:** Always normalize song names before comparison
 5. **Achievement idempotency:** Always check if user already has achievement
 6. **Database retries:** Wrap all cron job Prisma calls in `withRetry()`
-7. **Grace period:** Don't mark shows complete until grace period expires
+7. **Finalizing:** Only `scoreShow()` makes a show final, so every pick is settled and every submission scored
 8. **Active tours check:** Cron jobs should check `shouldRunCronJobs()` first
 9. **Manual Prisma migrate commands need the direct (non-pooled) connection string:** Running `prisma migrate resolve` or `migrate deploy` by hand against a Neon branch's pooled URL can leave an idle backend holding Prisma's advisory lock forever, since pgbouncer's transaction-pooling mode doesn't release session-level locks cleanly — this hangs every future migration on that database until the stuck backend is found (`pg_locks` joined to `pg_stat_activity` where `locktype = 'advisory'`) and terminated with `pg_terminate_backend()`. Always use the direct URL (`neonctl connection-string <branch>`, no `--pooled`) for these commands
 

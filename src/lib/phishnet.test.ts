@@ -2,7 +2,6 @@ import { describe, it, expect } from "vitest"
 import {
   normalizeSongName,
   parseSetlist,
-  isShowComplete,
   stripSetlistHtml,
   extractTimezone,
   type PhishNetSetlist,
@@ -141,24 +140,6 @@ describe("parseSetlist", () => {
       "Set 2 Song",
       "Encore Song",
     ])
-  })
-})
-
-describe("isShowComplete", () => {
-  it("is false for a null setlist", () => {
-    expect(isShowComplete(null)).toBe(false)
-  })
-
-  it("is false for an empty-songs setlist", () => {
-    expect(isShowComplete(makeSetlist([]))).toBe(false)
-  })
-
-  it("is false when there's no encore set yet", () => {
-    expect(isShowComplete(makeSetlist([makeSong({ set: "2" })]))).toBe(false)
-  })
-
-  it("is true once an encore-set song exists", () => {
-    expect(isShowComplete(makeSetlist([makeSong({ set: "e" })]))).toBe(true)
   })
 })
 

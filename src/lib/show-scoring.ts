@@ -1,7 +1,6 @@
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import {
-  isShowComplete,
   parseSetlist,
   type ParsedSetlist,
   type PhishNetSetlist,
@@ -9,9 +8,14 @@ import {
 import { scoreSubmissionProgressive } from "@/lib/scoring"
 import { processPickAchievements } from "@/lib/achievement-awards"
 import { withRetry } from "@/lib/db-retry"
-import { GRACE_PERIOD_MS } from "@/lib/scoring-constants"
-
-export { GRACE_PERIOD_MS }
+import { lockTimePassedWhere } from "@/lib/show-lock"
+import {
+  finalAt,
+  hasEncore,
+  isReadyToFinalize,
+  nextLastSongAt,
+  setlistWaitCutoff,
+} from "@/lib/show-state"
 
 export const showWithSubmissionsInclude = {
   submissions: {
@@ -28,7 +32,7 @@ export type ShowWithSubmissions = Prisma.ShowGetPayload<{
 }>
 
 export interface ScoreShowResult {
-  status: "completed" | "in_progress"
+  status: "final" | "live"
   songCount: number
   submissionsProcessed: number
   submissionsUpdated: number
@@ -36,102 +40,67 @@ export interface ScoreShowResult {
 }
 
 /**
- * Scores every submission for a show against a freshly-fetched setlist and,
- * once the post-encore grace period has expired, finalizes the show
- * (marks submissions fully scored and awards achievements).
- *
- * Shared by the /api/score cron (natural grace-period expiry) and the
- * admin "mark complete" action (options.forceComplete short-circuits the
- * grace period so an admin can finalize a show the moment they see the
- * encore end, without waiting up to 60 minutes).
+ * Shows the scoring cron checks: locked, not final, and not 24 hours past
+ * their lock time with no setlist (a show that never started is left for an
+ * admin on the in-progress shows page instead of being polled forever).
+ */
+export function showsToScoreWhere(
+  now: Date = new Date()
+): Prisma.ShowWhereInput {
+  return {
+    ...lockTimePassedWhere(now),
+    isComplete: false,
+    NOT: {
+      setlistJson: { equals: Prisma.AnyNull },
+      lockTime: { lt: setlistWaitCutoff(now) },
+    },
+  }
+}
+
+/**
+ * Scores every submission for a show against a freshly-fetched setlist, and
+ * makes the show final once it has gone long enough without a new song (see
+ * `isReadyToFinalize()`), or right away with `finalize: true` (the admin
+ * "Finalize" action). This is the only way a show becomes final, so a final
+ * show always has every pick settled and every submission scored.
  */
 export async function scoreShow(
   show: ShowWithSubmissions,
   setlist: PhishNetSetlist,
-  options: { forceComplete?: boolean; logPrefix?: string } = {}
+  options: { finalize?: boolean; logPrefix?: string } = {}
 ): Promise<ScoreShowResult> {
   const logPrefix = options.logPrefix ?? "[ScoreShow]"
   const parsedSetlist = parseSetlist(setlist)
+  const now = new Date()
 
-  const encoreDetected = isShowComplete(setlist)
-  const currentEncoreCount = encoreDetected
-    ? parsedSetlist.encoreSongs.length
-    : 0
+  const timing = {
+    lastSongAt: nextLastSongAt(show, setlist, now),
+    hasEncore: hasEncore(setlist),
+  }
+  const isFinal = Boolean(options.finalize) || isReadyToFinalize(timing, now)
 
-  let gracePeriodExpired: boolean
-  let encoreJustStarted = false
-  let newEncoreSongsAdded = false
-
-  if (options.forceComplete) {
-    gracePeriodExpired = true
-    console.log(`${logPrefix}   ✓ Force-completing show (admin override)`)
+  if (options.finalize) {
+    console.log(`${logPrefix}   ✓ Finalizing show (admin)`)
+  } else if (isFinal) {
+    console.log(
+      `${logPrefix}   ✓ No new songs since ${timing.lastSongAt!.toISOString()} - finalizing show`
+    )
   } else {
-    encoreJustStarted = encoreDetected && show.encoreStartedAt === null
-    newEncoreSongsAdded =
-      encoreDetected &&
-      show.lastEncoreCount !== null &&
-      currentEncoreCount > show.lastEncoreCount
-
-    // A new encore song restarts the timer below, so it can't also finish
-    // the show in the same pass (expiry is measured from the old start)
-    gracePeriodExpired =
-      !newEncoreSongsAdded &&
-      Boolean(
-        show.encoreStartedAt &&
-        Date.now() - show.encoreStartedAt.getTime() >= GRACE_PERIOD_MS
+    const at = finalAt(timing)
+    if (at) {
+      const remainingMinutes = Math.ceil((at.getTime() - now.getTime()) / 60000)
+      console.log(
+        `${logPrefix}   ⏱️  Final in ${remainingMinutes}m if no more songs (${timing.hasEncore ? "encore played" : "no encore yet"})`
       )
+    }
   }
 
-  const showComplete = gracePeriodExpired
-
-  const updateData: {
-    setlistJson: object
-    isComplete: boolean
-    fetchedAt: Date
-    lastScoredAt: Date
-    encoreStartedAt?: Date
-    lastEncoreCount?: number
-  } = {
+  const updateData = {
     setlistJson: setlist as object,
-    isComplete: showComplete,
-    fetchedAt: new Date(),
-    lastScoredAt: new Date(),
-  }
-
-  if (!options.forceComplete) {
-    if (encoreJustStarted) {
-      updateData.encoreStartedAt = new Date()
-      updateData.lastEncoreCount = currentEncoreCount
-      console.log(
-        `${logPrefix}   ✓ Encore just started - will continue scoring for 60 minutes`
-      )
-    }
-
-    if (newEncoreSongsAdded) {
-      updateData.encoreStartedAt = new Date()
-      updateData.lastEncoreCount = currentEncoreCount
-      console.log(
-        `${logPrefix}   ✓ New encore song(s) added (${show.lastEncoreCount} → ${currentEncoreCount}) - resetting 60-minute timer`
-      )
-    }
-
-    if (encoreDetected && !encoreJustStarted && !newEncoreSongsAdded) {
-      updateData.lastEncoreCount = currentEncoreCount
-    }
-
-    if (gracePeriodExpired) {
-      console.log(
-        `${logPrefix}   ✓ Grace period expired (encore started at ${show.encoreStartedAt!.toISOString()}) - marking show complete`
-      )
-    } else if (show.encoreStartedAt && encoreDetected) {
-      const elapsedMs = Date.now() - show.encoreStartedAt.getTime()
-      const remainingMs = GRACE_PERIOD_MS - elapsedMs
-      const remainingMinutes = Math.floor(remainingMs / 60000)
-      const remainingSeconds = Math.floor((remainingMs % 60000) / 1000)
-      console.log(
-        `${logPrefix}   ⏱️  Grace period active - ${remainingMinutes}m ${remainingSeconds}s remaining until show marked complete`
-      )
-    }
+    isComplete: isFinal,
+    fetchedAt: now,
+    lastScoredAt: now,
+    lastSongAt: timing.lastSongAt,
   }
 
   await withRetry(
@@ -151,11 +120,11 @@ export async function scoreShow(
 
     const { scoredPicks, totalPoints, currentSongCount, hasNewSongs } =
       scoreSubmissionProgressive(submission.picks, setlist, previousSongCount, {
-        isFinal: gracePeriodExpired,
+        isFinal,
       })
 
-    // Only update if there are new songs or grace period just expired
-    if (hasNewSongs || (gracePeriodExpired && !submission.isScored)) {
+    // Only update if there are new songs or the show just became final
+    if (hasNewSongs || (isFinal && !submission.isScored)) {
       const picksWithPrevious = scoredPicks.map((scoredPick) => {
         const existingPick = submission.picks.find(
           (p) => p.id === scoredPick.id
@@ -181,15 +150,12 @@ export async function scoreShow(
         )
       }
 
-      // Only mark as fully scored if grace period has expired (1 hour after encore)
-      const shouldMarkScored = Boolean(gracePeriodExpired)
-
       await withRetry(
         async () =>
           prisma.submission.update({
             where: { id: submission.id },
             data: {
-              isScored: shouldMarkScored,
+              isScored: isFinal,
               totalPoints,
               lastSongCount: currentSongCount,
             },
@@ -245,7 +211,7 @@ export async function scoreShow(
   )
 
   return {
-    status: showComplete ? "completed" : "in_progress",
+    status: isFinal ? "final" : "live",
     songCount: parsedSetlist.allSongs.length,
     submissionsProcessed,
     submissionsUpdated: submissionsWithChanges,

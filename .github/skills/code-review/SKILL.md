@@ -49,18 +49,21 @@ max is 17 / 19 / 21 per show. Pick composition rules live in
 - Code that treats `Pick.wasPlayed === false` as a final miss. During a live
   show `scoreSubmission()` sets unplayed REGULAR picks to `false` on every
   pass (opener/encore picks stay `null` until that part of the show starts),
-  so `false` is provisional. Only `Submission.isScored` (set once the grace
-  period expires) means a submission's results are final — UI or logic that
+  so `false` is provisional. Only `Submission.isScored` (set once the show
+  becomes final) means a submission's results are final — UI or logic that
   shows a pick as a definite miss must check it.
 
-## Show completion grace period
+## When a show becomes final
 
-A show is marked `isComplete` only after `GRACE_PERIOD_MS` (60 min,
-`src/lib/scoring-constants.ts`) has passed since the last new encore song.
-`Show.encoreStartedAt` is reset whenever `lastEncoreCount` grows. Flag any
-change that marks a show complete as soon as an encore appears, or that
-stops resetting the timer when more encore songs are added (multi-song
-encores would get cut off).
+A show becomes final (`isComplete`) only through `scoreShow()` in
+`src/lib/show-scoring.ts`, once `isReadyToFinalize()` in
+`src/lib/show-state.ts` says it has gone long enough without a new song: 60
+minutes after the last song with an encore, 3 hours without one.
+`Show.lastSongAt` resets whenever the setlist changes. Flag any other code
+that sets `isComplete` (it would skip settling picks and scoring
+submissions), any change that makes a show final as soon as an encore
+appears, or that stops resetting `lastSongAt` when songs are added
+(multi-song encores would get cut off).
 
 ## Completed shows are frozen
 

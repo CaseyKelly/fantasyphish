@@ -29,7 +29,6 @@ import { POST as completeShow } from "./complete-show/route"
 import { GET as debugEnv } from "./debug-env/route"
 import { DELETE as deleteSubmission } from "./delete-submission/[id]/route"
 import { POST as impersonate } from "./impersonate/route"
-import { POST as markOldShowsComplete } from "./mark-old-shows-complete/route"
 import { POST as resetShow } from "./reset-show/route"
 import { POST as setLockOverride } from "./set-show-lock-override/route"
 import { POST as setSetCount } from "./set-show-set-count/route"
@@ -67,7 +66,6 @@ describe("admin auth gate", () => {
       "delete-submission",
       () => deleteSubmission(makeRequest("/x"), routeParams({ id: "sub" })),
     ],
-    ["mark-old-shows-complete", () => markOldShowsComplete(post("/x", {}))],
     ["reset-show", () => resetShow(post("/x", { showId: "s" }))],
     [
       "set-show-lock-override",
@@ -106,12 +104,12 @@ describe("POST /api/admin/complete-show", () => {
     expect((await completeShow(post("/x", { showId: "" }))).status).toBe(400)
   })
 
-  it("404s for unknown shows and rejects completed ones", async () => {
+  it("404s for unknown shows and rejects final ones", async () => {
     db.show.findUnique.mockResolvedValueOnce(null)
     expect((await completeShow(post("/x", { showId: "s" }))).status).toBe(404)
     db.show.findUnique.mockResolvedValueOnce({ isComplete: true })
     const res = await completeShow(post("/x", { showId: "s" }))
-    expect((await res.json()).error).toBe("Show is already complete")
+    expect((await res.json()).error).toBe("Show is already final")
   })
 
   it("requires a setlist", async () => {
@@ -124,7 +122,7 @@ describe("POST /api/admin/complete-show", () => {
     expect((await res.json()).error).toBe("No setlist data available yet")
   })
 
-  it("force-completes the show", async () => {
+  it("finalizes the show", async () => {
     const show = {
       isComplete: false,
       showDate: new Date("2025-07-04T00:00:00Z"),
@@ -132,16 +130,16 @@ describe("POST /api/admin/complete-show", () => {
     db.show.findUnique.mockResolvedValue(show)
     vi.mocked(getSetlist).mockResolvedValue({ songs: [] } as never)
     vi.mocked(scoreShow).mockResolvedValue({
-      status: "completed",
+      status: "final",
       submissionsUpdated: 2,
       submissionsProcessed: 2,
     } as never)
 
     const json = await (await completeShow(post("/x", { showId: "s" }))).json()
 
-    expect(json).toMatchObject({ success: true, status: "completed" })
+    expect(json).toMatchObject({ success: true, status: "final" })
     expect(vi.mocked(scoreShow).mock.calls[0][2]).toMatchObject({
-      forceComplete: true,
+      finalize: true,
     })
     expect(getSetlist).toHaveBeenCalledWith("2025-07-04", { noCache: true })
   })
@@ -153,7 +151,7 @@ describe("POST /api/admin/complete-show", () => {
     expect((await res.json()).error).toBe("db down")
     db.show.findUnique.mockRejectedValueOnce("x")
     const res2 = await completeShow(post("/x", { showId: "s" }))
-    expect((await res2.json()).error).toBe("Failed to complete show")
+    expect((await res2.json()).error).toBe("Failed to finalize show")
   })
 })
 
@@ -320,52 +318,6 @@ describe("POST /api/admin/stop-impersonate", () => {
   })
 })
 
-describe("POST /api/admin/mark-old-shows-complete", () => {
-  it("rejects an invalid cutoff date", async () => {
-    const res = await markOldShowsComplete(post("/x", { cutoffDate: "nope" }))
-    expect(res.status).toBe(400)
-  })
-
-  it("marks shows before the cutoff complete and lists the rest", async () => {
-    db.show.updateMany.mockResolvedValue({ count: 3 })
-    db.show.findMany.mockResolvedValue([
-      {
-        showDate: new Date("2026-01-01T00:00:00Z"),
-        venue: "MSG",
-        city: "NYC",
-        state: "NY",
-      },
-    ])
-    const json = await (
-      await markOldShowsComplete(post("/x", { cutoffDate: "2025-12-31" }))
-    ).json()
-    expect(json).toEqual({
-      message: "Marked 3 shows as complete",
-      updatedCount: 3,
-      remainingIncomplete: [
-        { date: "2026-01-01", venue: "MSG", location: "NYC, NY" },
-      ],
-    })
-    expect(
-      db.show.updateMany.mock.calls[0][0].where.showDate.lt.toISOString()
-    ).toBe("2025-12-31T00:00:00.000Z")
-  })
-
-  it("falls back to the default cutoff with no body", async () => {
-    db.show.updateMany.mockResolvedValue({ count: 0 })
-    db.show.findMany.mockResolvedValue([])
-    await markOldShowsComplete(makeRequest("/x", { method: "POST" }))
-    expect(
-      db.show.updateMany.mock.calls[0][0].where.showDate.lt.toISOString()
-    ).toBe("2025-12-27T00:00:00.000Z")
-  })
-
-  it("returns 500 on errors", async () => {
-    db.show.updateMany.mockRejectedValue(new Error("x"))
-    expect((await markOldShowsComplete(post("/x", {}))).status).toBe(500)
-  })
-})
-
 describe("POST /api/admin/reset-show", () => {
   it("requires showId and an existing show", async () => {
     expect((await resetShow(post("/x", {}))).status).toBe(400)
@@ -389,7 +341,12 @@ describe("POST /api/admin/reset-show", () => {
       lastSongCount: 0,
       isScored: false,
     })
-    expect(db.show.update.mock.calls[0][0].data.isComplete).toBe(false)
+    expect(db.show.update.mock.calls[0][0].data).toMatchObject({
+      isComplete: false,
+      lastSongAt: null,
+      lastScoredAt: null,
+      fetchedAt: null,
+    })
   })
 
   it("returns the error message on failure", async () => {

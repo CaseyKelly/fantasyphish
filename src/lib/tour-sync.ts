@@ -51,10 +51,10 @@ export function toShowDate(showdate: string): Date {
  * Creates or updates one show from phish.net data. Shared by the sync-tours
  * cron and `npm run db:sync-tours` so they can't drift apart.
  *
- * - Shows already complete are never touched: scoring owns them from then on.
+ * - Final shows are never touched: scoring owns them from then on.
  * - Shows on a custom (non phish.net) tour are left alone.
- * - `isComplete` is never written; the scoring cron marks shows complete once
- *   the encore grace period ends, and new shows start out incomplete.
+ * - `isComplete` is never written; only `scoreShow()` makes a show final, and
+ *   new shows start out not final.
  * - `setCount` is never written; admins own it.
  * - The lock time comes from `computeLockTime()`, so a `lockTimeOverride`
  *   survives re-syncs.

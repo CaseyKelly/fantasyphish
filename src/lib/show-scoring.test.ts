@@ -13,9 +13,10 @@ import { processPickAchievements } from "@/lib/achievement-awards"
 import { resetPrismaMock, type PrismaMock } from "@/test-utils/prisma-mock"
 import {
   scoreShow,
-  GRACE_PERIOD_MS,
+  showsToScoreWhere,
   type ShowWithSubmissions,
 } from "./show-scoring"
+import { ENCORE_FINAL_DELAY_MS, NO_ENCORE_FINAL_DELAY_MS } from "./show-state"
 import type { PhishNetSetlist, PhishNetSetlistSong } from "./phishnet"
 
 const db = prisma as unknown as PrismaMock
@@ -85,8 +86,8 @@ function makeShow(
     id: "show-1",
     showDate: new Date("2025-07-04"),
     venue: "MSG",
-    encoreStartedAt: null,
-    lastEncoreCount: null,
+    setlistJson: null,
+    lastSongAt: null,
     submissions: [
       {
         id: "sub-1",
@@ -129,18 +130,18 @@ afterEach(() => {
 })
 
 describe("scoreShow", () => {
-  it("scores new songs without completing the show before any encore", async () => {
+  it("scores new songs and starts the timer without making the show final", async () => {
     const result = await scoreShow(makeShow(), set1Only)
 
     expect(result).toMatchObject({
-      status: "in_progress",
+      status: "live",
       songCount: 2,
       submissionsProcessed: 1,
       submissionsUpdated: 1,
     })
     const showUpdate = db.show.update.mock.calls[0][0]
     expect(showUpdate.data.isComplete).toBe(false)
-    expect(showUpdate.data).not.toHaveProperty("encoreStartedAt")
+    expect(showUpdate.data.lastSongAt).toEqual(NOW)
     expect(db.pick.update).toHaveBeenCalledTimes(2)
     expect(db.submission.update.mock.calls[0][0].data).toMatchObject({
       isScored: false,
@@ -149,67 +150,62 @@ describe("scoreShow", () => {
     expect(processMock).toHaveBeenCalledTimes(1)
   })
 
-  it("starts the grace period timer when the encore first appears", async () => {
-    await scoreShow(makeShow(), withEncore)
-    const data = db.show.update.mock.calls[0][0].data
-    expect(data.encoreStartedAt).toEqual(NOW)
-    expect(data.lastEncoreCount).toBe(1)
-    expect(data.isComplete).toBe(false)
-  })
-
-  it("resets the timer when more encore songs are added", async () => {
+  it("restarts the timer whenever the setlist changes", async () => {
     const show = makeShow({
-      encoreStartedAt: new Date(NOW.getTime() - 10 * 60 * 1000),
-      lastEncoreCount: 1,
-    })
-    await scoreShow(show, withTwoEncores)
-    const data = db.show.update.mock.calls[0][0].data
-    expect(data.encoreStartedAt).toEqual(NOW)
-    expect(data.lastEncoreCount).toBe(2)
-  })
-
-  it("restarts the timer instead of completing when a new encore song arrives after the grace period", async () => {
-    const show = makeShow({
-      encoreStartedAt: new Date(NOW.getTime() - GRACE_PERIOD_MS - 60_000),
-      lastEncoreCount: 1,
+      setlistJson: withEncore as never,
+      lastSongAt: new Date(NOW.getTime() - ENCORE_FINAL_DELAY_MS - 60_000),
     })
 
     const result = await scoreShow(show, withTwoEncores)
 
+    expect(result.status).toBe("live")
     const data = db.show.update.mock.calls[0][0].data
-    expect(result.status).toBe("in_progress")
     expect(data.isComplete).toBe(false)
-    expect(data.encoreStartedAt).toEqual(NOW)
-    expect(data.lastEncoreCount).toBe(2)
+    expect(data.lastSongAt).toEqual(NOW)
     expect(db.submission.update.mock.calls[0][0].data.isScored).toBe(false)
   })
 
-  it("keeps the timer while the grace period is still running", async () => {
-    const started = new Date(NOW.getTime() - 10 * 60 * 1000)
-    const show = makeShow({ encoreStartedAt: started, lastEncoreCount: 1 })
+  it("keeps the timer while the setlist is unchanged", async () => {
+    const lastSongAt = new Date(NOW.getTime() - 10 * 60 * 1000)
+    const show = makeShow({ setlistJson: withEncore as never, lastSongAt })
     const result = await scoreShow(show, withEncore)
-    const data = db.show.update.mock.calls[0][0].data
-    expect(data).not.toHaveProperty("encoreStartedAt")
-    expect(data.lastEncoreCount).toBe(1)
-    expect(result.status).toBe("in_progress")
+    expect(db.show.update.mock.calls[0][0].data.lastSongAt).toEqual(lastSongAt)
+    expect(result.status).toBe("live")
   })
 
-  it("completes the show and marks submissions scored once the grace period expires", async () => {
+  it("becomes final an hour after the last song once there's an encore", async () => {
     const show = makeShow({
-      encoreStartedAt: new Date(NOW.getTime() - GRACE_PERIOD_MS),
-      lastEncoreCount: 1,
+      setlistJson: withEncore as never,
+      lastSongAt: new Date(NOW.getTime() - ENCORE_FINAL_DELAY_MS),
     })
     show.submissions[0].lastSongCount = 3
 
     const result = await scoreShow(show, withEncore)
 
-    expect(result.status).toBe("completed")
+    expect(result.status).toBe("final")
     expect(db.show.update.mock.calls[0][0].data.isComplete).toBe(true)
     // No new songs, but the submission wasn't scored yet, so it's finalized
     expect(db.submission.update.mock.calls[0][0].data.isScored).toBe(true)
   })
 
-  it("skips submissions with no new songs before completion", async () => {
+  it("waits three hours after the last song when there's no encore", async () => {
+    const at = (ms: number) =>
+      makeShow({
+        setlistJson: set1Only as never,
+        lastSongAt: new Date(NOW.getTime() - ms),
+      })
+
+    expect((await scoreShow(at(ENCORE_FINAL_DELAY_MS), set1Only)).status).toBe(
+      "live"
+    )
+    const result = await scoreShow(at(NO_ENCORE_FINAL_DELAY_MS), set1Only)
+    expect(result.status).toBe("final")
+    // Every pick is settled: the encore pick is a miss, not left unscored
+    const picks = db.pick.update.mock.calls.map((c) => c[0].data)
+    expect(picks.at(-1)).toEqual({ wasPlayed: false, pointsEarned: 0 })
+  })
+
+  it("skips submissions with no new songs before the show is final", async () => {
     const show = makeShow()
     show.submissions[0].lastSongCount = 2
     const result = await scoreShow(show, set1Only)
@@ -217,16 +213,15 @@ describe("scoreShow", () => {
     expect(db.submission.update).not.toHaveBeenCalled()
   })
 
-  it("forceComplete finalizes immediately without touching encore tracking", async () => {
+  it("finalize makes the show final right away", async () => {
     const result = await scoreShow(makeShow(), set1Only, {
-      forceComplete: true,
+      finalize: true,
       logPrefix: "[Admin]",
     })
     const data = db.show.update.mock.calls[0][0].data
-    expect(result.status).toBe("completed")
+    expect(result.status).toBe("final")
     expect(data.isComplete).toBe(true)
-    expect(data).not.toHaveProperty("encoreStartedAt")
-    expect(data).not.toHaveProperty("lastEncoreCount")
+    expect(data.lastSongAt).toEqual(NOW)
     expect(db.submission.update.mock.calls[0][0].data.isScored).toBe(true)
   })
 
@@ -272,5 +267,18 @@ describe("scoreShow", () => {
     show.submissions[0].lastSongCount = null as unknown as number
     const result = await scoreShow(show, set1Only)
     expect(result.submissionsUpdated).toBe(1)
+  })
+})
+
+describe("showsToScoreWhere", () => {
+  it("checks locked shows that aren't final, except ones a day past lock with no setlist", () => {
+    expect(showsToScoreWhere(NOW)).toEqual({
+      lockTime: { lte: NOW },
+      isComplete: false,
+      NOT: {
+        setlistJson: { equals: expect.anything() },
+        lockTime: { lt: new Date("2025-07-04T03:00:00Z") },
+      },
+    })
   })
 })

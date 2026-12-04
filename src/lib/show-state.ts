@@ -1,0 +1,83 @@
+import type { Prisma } from "@prisma/client"
+import type { PhishNetSetlist } from "@/lib/phishnet"
+
+// When a show becomes Final, worked out from its setlist and when that
+// setlist last changed (terms are defined in CONTEXT.md). Nothing here touches
+// the database or phish.net, so client components can use it too.
+
+/** A show with an encore becomes final this long after its last song. */
+export const ENCORE_FINAL_DELAY_MS = 60 * 60 * 1000
+
+/** A show without an encore becomes final this long after its last song. */
+export const NO_ENCORE_FINAL_DELAY_MS = 3 * 60 * 60 * 1000
+
+/** A show with no setlist this long after its lock time stops being checked. */
+export const SETLIST_WAIT_MS = 24 * 60 * 60 * 1000
+
+interface FinalTiming {
+  /** When the setlist last changed (null until the first song). */
+  lastSongAt: Date | null
+  hasEncore: boolean
+}
+
+/** Whether any song in the setlist is in the encore. */
+export function hasEncore(setlist: PhishNetSetlist | null): boolean {
+  return (setlist?.songs ?? []).some((song) => song.set.toLowerCase() === "e")
+}
+
+/** How long after its last song a show waits before it becomes final. */
+export function finalDelayMs(hasEncore: boolean): number {
+  return hasEncore ? ENCORE_FINAL_DELAY_MS : NO_ENCORE_FINAL_DELAY_MS
+}
+
+/** When a live show becomes final if no more songs are added, or null before its first song. */
+export function finalAt(show: FinalTiming): Date | null {
+  if (!show.lastSongAt) return null
+  return new Date(show.lastSongAt.getTime() + finalDelayMs(show.hasEncore))
+}
+
+/** Whether a live show has gone long enough without a new song to become final. */
+export function isReadyToFinalize(
+  show: FinalTiming,
+  now: Date = new Date()
+): boolean {
+  const at = finalAt(show)
+  return at !== null && at.getTime() <= now.getTime()
+}
+
+function songsOf(setlist: unknown): string {
+  const songs = (setlist as PhishNetSetlist | null)?.songs
+  if (!Array.isArray(songs)) return ""
+  return songs.map((s) => `${s.set}|${s.position}|${s.song}`).join("\n")
+}
+
+/**
+ * The `lastSongAt` to store after fetching a setlist: now if its songs differ
+ * from the saved setlist (or nothing was recorded yet), else unchanged.
+ */
+export function nextLastSongAt(
+  show: { setlistJson: Prisma.JsonValue; lastSongAt: Date | null },
+  setlist: PhishNetSetlist,
+  now: Date = new Date()
+): Date | null {
+  const songs = songsOf(setlist)
+  if (songs === "") return show.lastSongAt
+  if (!show.lastSongAt || songs !== songsOf(show.setlistJson)) return now
+  return show.lastSongAt
+}
+
+/** Shows that locked before this and still have no setlist are no longer checked. */
+export function setlistWaitCutoff(now: Date = new Date()): Date {
+  return new Date(now.getTime() - SETLIST_WAIT_MS)
+}
+
+/** Whether a show is 24 hours past its lock time with no setlist. */
+export function isPastSetlistWait(
+  show: { lockTime: Date; hasSetlist: boolean },
+  now: Date = new Date()
+): boolean {
+  return (
+    !show.hasSetlist &&
+    show.lockTime.getTime() < setlistWaitCutoff(now).getTime()
+  )
+}

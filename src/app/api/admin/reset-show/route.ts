@@ -61,12 +61,14 @@ export async function POST(request: NextRequest) {
       })
     }
 
-    // Clear show setlist and status
+    // Back to locked and not started, so scoring starts over. This is the
+    // only way a final show stops being final.
     await prisma.show.update({
       where: { id: showId },
       data: {
-        setlistJson: Prisma.JsonNull,
+        setlistJson: Prisma.DbNull,
         lastScoredAt: null,
+        lastSongAt: null,
         isComplete: false,
         fetchedAt: null,
       },

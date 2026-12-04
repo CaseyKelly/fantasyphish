@@ -2,9 +2,8 @@ import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { getSetlist, parseSetlist } from "@/lib/phishnet"
 import { withRetry } from "@/lib/db-retry"
-import { lockTimePassedWhere } from "@/lib/show-lock"
 import { shouldRunCronJobs } from "@/lib/cron-helpers"
-import { scoreShow } from "@/lib/show-scoring"
+import { scoreShow, showsToScoreWhere } from "@/lib/show-scoring"
 import { CRON_MONITORS, runMonitoredCron } from "@/lib/cron-monitor"
 
 // Force dynamic rendering and disable caching
@@ -65,16 +64,12 @@ async function scoreShows(startTime: number): Promise<NextResponse> {
 
     console.log("[Score:POST] Active tours found, proceeding with scoring")
 
-    // Find shows that need scoring:
-    // 1. Shows whose lock time has passed
-    // 2. Shows that aren't complete yet (isComplete is only set after grace period)
+    // Locked shows that aren't final yet, minus any still without a setlist
+    // 24 hours after lock (see showsToScoreWhere)
     const showsToScore = await withRetry(
       async () =>
         prisma.show.findMany({
-          where: {
-            ...lockTimePassedWhere(),
-            isComplete: false, // Only check incomplete shows (includes grace period)
-          },
+          where: showsToScoreWhere(),
           include: {
             submissions: {
               include: {
@@ -144,7 +139,7 @@ async function scoreShows(startTime: number): Promise<NextResponse> {
     const duration = Date.now() - startTime
     console.log(`[Score:POST] ✓ Complete in ${duration}ms`)
     console.log(
-      `[Score:POST] Summary: ${results.filter((r) => r.status === "in_progress").length} in progress, ${results.filter((r) => r.status === "completed").length} completed`
+      `[Score:POST] Summary: ${results.filter((r) => r.status === "live").length} live, ${results.filter((r) => r.status === "final").length} final`
     )
     console.log(`[Score:POST] ========================================`)
 

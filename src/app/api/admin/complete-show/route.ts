@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "showId is required" }, { status: 400 })
     }
 
-    console.log(`[Admin:CompleteShow] Force-completing show ${showId}`)
+    console.log(`[Admin:CompleteShow] Finalizing show ${showId}`)
 
     const show = await prisma.show.findUnique({
       where: { id: showId },
@@ -40,7 +40,7 @@ export async function POST(request: NextRequest) {
 
     if (show.isComplete) {
       return NextResponse.json(
-        { error: "Show is already complete" },
+        { error: "Show is already final" },
         { status: 400 }
       )
     }
@@ -56,12 +56,12 @@ export async function POST(request: NextRequest) {
     }
 
     const result = await scoreShow(show, setlist, {
-      forceComplete: true,
+      finalize: true,
       logPrefix: "[Admin:CompleteShow]",
     })
 
     console.log(
-      `[Admin:CompleteShow] ✓ Show ${showId} marked complete (${result.submissionsUpdated}/${result.submissionsProcessed} submissions finalized)`
+      `[Admin:CompleteShow] ✓ Show ${showId} finalized (${result.submissionsUpdated}/${result.submissionsProcessed} submissions finalized)`
     )
 
     return NextResponse.json({
@@ -69,11 +69,11 @@ export async function POST(request: NextRequest) {
       ...result,
     })
   } catch (error) {
-    console.error("[Admin:CompleteShow] Error completing show:", error)
+    console.error("[Admin:CompleteShow] Error finalizing show:", error)
     return NextResponse.json(
       {
         error:
-          error instanceof Error ? error.message : "Failed to complete show",
+          error instanceof Error ? error.message : "Failed to finalize show",
       },
       { status: 500 }
     )
