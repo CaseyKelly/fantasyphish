@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest"
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 
 // leaderboard.ts imports @/lib/prisma (and transitively @/lib/db-retry) at
 // module load; mock prisma out since these two where-clause builders never
@@ -206,6 +206,10 @@ describe("isOnPodium", () => {
 })
 
 describe("getTourStandings", () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it("totals each player's submissions under the live leaderboard rule and ranks them", async () => {
     const sub = (userId: string, totalPoints: number | null) => ({
       userId,
@@ -219,6 +223,10 @@ describe("getTourStandings", () => {
       sub("carol", 12),
       sub("dave", null),
     ])
+
+    // Pin the clock: the where clause embeds "now" as the lock-time cutoff
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date("2026-08-01T00:00:00Z"))
 
     const standings = await getTourStandings("tour-1")
 

@@ -165,24 +165,24 @@ export default async function LeaderboardHistoryPage() {
                       <p className="text-sm text-slate-500">No participants</p>
                     ) : (
                       <div className="space-y-2">
-                        {tour.podium.map((winner) => {
+                        {tour.podium.map((standing) => {
                           const medal =
-                            winner.rank === 1
+                            standing.rank === 1
                               ? "🥇"
-                              : winner.rank === 2
+                              : standing.rank === 2
                                 ? "🥈"
                                 : "🥉"
                           return (
                             <div
-                              key={winner.userId}
+                              key={standing.userId}
                               className="flex items-center justify-between text-sm"
                             >
                               <span className="text-slate-300">
-                                {medal} #{winner.rank} {winner.username}
+                                {medal} #{standing.rank} {standing.username}
                               </span>
                               <span className="font-semibold text-orange-400">
-                                {winner.totalPoints}{" "}
-                                {winner.totalPoints === 1 ? "pt" : "pts"}
+                                {standing.totalPoints}{" "}
+                                {standing.totalPoints === 1 ? "pt" : "pts"}
                               </span>
                             </div>
                           )

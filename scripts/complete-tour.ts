@@ -173,7 +173,7 @@ async function main() {
     `   This tour will remain on the main leaderboard until you run close-tour.ts`
   )
 
-  console.log(`\n🏆 Final Leaderboard (ranks 1-10):`)
+  console.log(`\n🏆 Final standings (ranks 1-10):`)
   standings.forEach((entry) => {
     const medal =
       entry.rank === 1
@@ -196,34 +196,34 @@ async function main() {
   const { awardTourPlacementAchievement } =
     await import("../src/lib/achievement-awards.js")
 
-  const podiumWinners = rankedStandings.filter(isOnPodium)
+  const podium = rankedStandings.filter(isOnPodium)
 
-  for (const winner of podiumWinners) {
-    const placement = winner.rank as 1 | 2 | 3
+  for (const standing of podium) {
+    const placement = standing.rank as 1 | 2 | 3
 
     const result = await awardTourPlacementAchievement(
-      winner.userId,
+      standing.userId,
       tour.id,
       tour.name,
       placement,
       {
-        totalPoints: winner.totalPoints,
-        showsPlayed: winner.showsPlayed,
+        totalPoints: standing.totalPoints,
+        showsPlayed: standing.showsPlayed,
       }
     )
 
     if (result.awarded) {
       achievementsAwarded++
       console.log(
-        `   ✓ Awarded ${getPlacementEmoji(placement)} ${placement}${getOrdinalSuffix(placement)} place achievement to ${winner.username}`
+        `   ✓ Awarded ${getPlacementEmoji(placement)} ${placement}${getOrdinalSuffix(placement)} place achievement to ${standing.username}`
       )
     } else if (result.error) {
       console.error(
-        `   ✗ Failed to award achievement to ${winner.username}:`,
+        `   ✗ Failed to award achievement to ${standing.username}:`,
         result.error
       )
     } else {
-      console.log(`   - ${winner.username} already has this achievement`)
+      console.log(`   - ${standing.username} already has this achievement`)
     }
   }
 
