@@ -5,6 +5,11 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Trophy, Calendar, ArrowRight } from "lucide-react"
 import { parseUTCDate } from "@/lib/date-utils"
 import { withRetry } from "@/lib/db-retry"
+import {
+  getTourStandings,
+  isOnPodium,
+  type TourStanding,
+} from "@/lib/leaderboard"
 
 export const metadata: Metadata = {
   title: "Leaderboard History",
@@ -20,21 +25,17 @@ export const metadata: Metadata = {
   },
 }
 
-interface TourWithWinners {
+interface PastTour {
   id: string
   name: string
   startDate: Date
   endDate: Date | null
   showCount: number
   participantCount: number
-  topThree: Array<{
-    rank: number
-    username: string
-    totalPoints: number
-  }>
+  podium: TourStanding[]
 }
 
-async function getPastTours(): Promise<TourWithWinners[]> {
+async function getPastTours(): Promise<PastTour[]> {
   const closedTours = await withRetry(
     () =>
       prisma.tour.findMany({
@@ -53,70 +54,23 @@ async function getPastTours(): Promise<TourWithWinners[]> {
     { operationName: "find closed tours" }
   )
 
-  const toursWithWinners: TourWithWinners[] = []
-
+  // Standings are recomputed from submissions on every request rather than
+  // stored when a tour closes, so a later scoring fix changes a past podium.
+  const pastTours: PastTour[] = []
   for (const tour of closedTours) {
-    // Get all scored submissions for this tour
-    const submissions = await withRetry(
-      () =>
-        prisma.submission.findMany({
-          where: {
-            show: {
-              tourId: tour.id,
-            },
-            isScored: true,
-          },
-          include: {
-            user: {
-              select: {
-                id: true,
-                username: true,
-              },
-            },
-          },
-        }),
-      { operationName: `find scored submissions for tour ${tour.id}` }
-    )
-
-    // Calculate standings
-    const userScores = new Map<
-      string,
-      { userId: string; username: string; totalPoints: number }
-    >()
-
-    for (const submission of submissions) {
-      const existing = userScores.get(submission.userId)
-      if (existing) {
-        existing.totalPoints += submission.totalPoints || 0
-      } else {
-        userScores.set(submission.userId, {
-          userId: submission.userId,
-          username: submission.user.username,
-          totalPoints: submission.totalPoints || 0,
-        })
-      }
-    }
-
-    const standings = Array.from(userScores.values())
-      .sort((a, b) => b.totalPoints - a.totalPoints)
-      .slice(0, 3)
-
-    toursWithWinners.push({
+    const standings = await getTourStandings(tour.id)
+    pastTours.push({
       id: tour.id,
       name: tour.name,
       startDate: tour.startDate,
       endDate: tour.endDate,
       showCount: tour.shows.length,
-      participantCount: userScores.size,
-      topThree: standings.map((s, index) => ({
-        rank: index + 1,
-        username: s.username,
-        totalPoints: s.totalPoints,
-      })),
+      participantCount: standings.length,
+      podium: standings.filter(isOnPodium),
     })
   }
 
-  return toursWithWinners
+  return pastTours
 }
 
 export default async function LeaderboardHistoryPage() {
@@ -202,16 +156,16 @@ export default async function LeaderboardHistoryPage() {
                     </p>
                   </div>
 
-                  {/* Top 3 Winners */}
+                  {/* Podium */}
                   <div className="space-y-2">
                     <p className="text-sm font-medium text-slate-300 mb-3">
-                      🏆 Championship Winners
+                      🏆 Podium
                     </p>
-                    {tour.topThree.length === 0 ? (
+                    {tour.podium.length === 0 ? (
                       <p className="text-sm text-slate-500">No participants</p>
                     ) : (
                       <div className="space-y-2">
-                        {tour.topThree.map((winner) => {
+                        {tour.podium.map((winner) => {
                           const medal =
                             winner.rank === 1
                               ? "🥇"
@@ -220,7 +174,7 @@ export default async function LeaderboardHistoryPage() {
                                 : "🥉"
                           return (
                             <div
-                              key={winner.rank}
+                              key={winner.userId}
                               className="flex items-center justify-between text-sm"
                             >
                               <span className="text-slate-300">

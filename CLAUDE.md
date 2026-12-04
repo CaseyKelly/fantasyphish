@@ -98,6 +98,15 @@ A show's lock time is its override, else 7 PM in the venue's timezone. A show is
 - `useShowLock()` (`src/hooks/useShowLock.ts`) - Browser side: the server's `isLocked`, flipping when the lock time passes
 - `getTimezoneForLocation()` (`src/lib/timezone.ts`) - Maps state/province to IANA timezone
 
+### Standings (`src/lib/leaderboard.ts`)
+
+The live leaderboard, tour history (`/leaderboard/history`) and `scripts/complete-tour.ts` all rank players the same way (terms are defined in `CONTEXT.md`):
+
+- `tourSubmissionWhere()` - What counts: scored submissions, plus unscored ones whose lock time has passed; test venues never count
+- `rankStandings()` - Competition ranking: ties share a rank and the next rank skips (1, 1, 3), no tiebreakers
+- `isOnPodium()` - Ranks 1-3, so a tie can put more than three players on the podium
+- `getTourStandings()` - A tour's ranked standings; history recomputes these on every request (nothing is stored when a tour closes)
+
 ### phish.net API Integration (`src/lib/phishnet.ts`)
 
 All external setlist/show data comes from phish.net v5 API:
