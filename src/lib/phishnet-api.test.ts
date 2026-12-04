@@ -195,6 +195,11 @@ describe("getSetlist", () => {
     })
   })
 
+  it("returns null for a null data payload", async () => {
+    fetchMock.mockResolvedValue(apiData(null))
+    expect(await getSetlist("2025-07-04")).toBeNull()
+  })
+
   it("returns null for an empty setlist", async () => {
     fetchMock.mockResolvedValue(apiData([]))
     expect(await getSetlist("2025-07-04")).toBeNull()
