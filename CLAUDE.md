@@ -350,4 +350,4 @@ Default five-role vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `
 
 ### Domain docs
 
-Single-context: one root `CONTEXT.md` plus `docs/adr/` (both created lazily). See `docs/agents/domain.md`.
+Single-context: the root `CONTEXT.md` glossary plus `docs/adr/` (not created yet; made when the first decision is recorded). See `docs/agents/domain.md`.
