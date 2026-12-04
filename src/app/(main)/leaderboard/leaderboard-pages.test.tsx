@@ -61,7 +61,7 @@ describe("leaderboard history page", () => {
     expect(screen.getByText("No past tours yet.")).toBeInTheDocument()
   })
 
-  it("lists past tours with their top three", async () => {
+  it("lists past tours with their podium", async () => {
     db.tour.findMany.mockResolvedValue([
       {
         id: "t1",
@@ -110,6 +110,39 @@ describe("leaderboard history page", () => {
       "href",
       "/leaderboard/t1"
     )
+  })
+
+  it("puts everyone ranked 1 to 3 on the podium, ties included", async () => {
+    db.tour.findMany.mockResolvedValue([
+      {
+        id: "t1",
+        name: "Summer Tour",
+        startDate: new Date("2026-07-01T00:00:00Z"),
+        endDate: null,
+        shows: [{ id: "s1" }],
+      },
+    ])
+    const sub = (userId: string, totalPoints: number) => ({
+      userId,
+      totalPoints,
+      user: { username: userId },
+    })
+    db.submission.findMany.mockResolvedValueOnce([
+      sub("alice", 9),
+      sub("bob", 9),
+      sub("carol", 7),
+      sub("dave", 7),
+      sub("erin", 3),
+    ])
+
+    render(await HistoryPage())
+
+    expect(screen.getByText("🥇 #1 alice")).toBeInTheDocument()
+    expect(screen.getByText("🥇 #1 bob")).toBeInTheDocument()
+    expect(screen.getByText("🥉 #3 carol")).toBeInTheDocument()
+    expect(screen.getByText("🥉 #3 dave")).toBeInTheDocument()
+    expect(screen.queryByText(/erin/)).toBeNull()
+    expect(screen.getByText("1 show • 5 participants")).toBeInTheDocument()
   })
 })
 

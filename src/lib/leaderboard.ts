@@ -122,65 +122,127 @@ export async function getLeaderboard(
 
   const streaks = await getStreaksForUsers(users.map((u) => u.id))
 
-  const sortedUsers = users
-    .map((user) => {
-      const currentStreak = streaks.get(user.id)?.current ?? 0
-      const totalPoints = user.submissions.reduce(
-        (sum, sub) => sum + (sub.totalPoints || 0),
-        0
+  const entries = users.map((user) => {
+    const currentStreak = streaks.get(user.id)?.current ?? 0
+    const totalPoints = user.submissions.reduce(
+      (sum, sub) => sum + (sub.totalPoints || 0),
+      0
+    )
+    const totalPicks = user.submissions.length * 13
+    const correctPicks = user.submissions.reduce(
+      (sum, sub) => sum + sub.picks.filter((p) => p.wasPlayed).length,
+      0
+    )
+
+    const picksByShow = user.submissions
+      .map((sub) => ({
+        show: sub.show,
+        totalPoints: sub.totalPoints || 0,
+        picks: sub.picks.map((pick) => ({
+          songName: pick.song.name,
+          wasPlayed: pick.wasPlayed,
+          pointsEarned: pick.pointsEarned || 0,
+          pickType: pick.pickType,
+          openerSet: pick.openerSet,
+        })),
+      }))
+      .sort(
+        (a, b) =>
+          new Date(b.show.showDate).getTime() -
+          new Date(a.show.showDate).getTime()
       )
-      const totalPicks = user.submissions.length * 13
-      const correctPicks = user.submissions.reduce(
-        (sum, sub) => sum + sub.picks.filter((p) => p.wasPlayed).length,
-        0
-      )
 
-      const picksByShow = user.submissions
-        .map((sub) => ({
-          show: sub.show,
-          totalPoints: sub.totalPoints || 0,
-          picks: sub.picks.map((pick) => ({
-            songName: pick.song.name,
-            wasPlayed: pick.wasPlayed,
-            pointsEarned: pick.pointsEarned || 0,
-            pickType: pick.pickType,
-            openerSet: pick.openerSet,
-          })),
-        }))
-        .sort(
-          (a, b) =>
-            new Date(b.show.showDate).getTime() -
-            new Date(a.show.showDate).getTime()
-        )
-
-      return {
-        userId: user.id,
-        username: user.username,
-        totalPoints,
-        showsPlayed: user.submissions.length,
-        showStreak:
-          currentStreak >= STREAK_HIGHLIGHT_MIN ? currentStreak : null,
-        avgPoints:
-          user.submissions.length > 0
-            ? Math.round((totalPoints / user.submissions.length) * 10) / 10
-            : 0,
-        accuracy:
-          totalPicks > 0 ? Math.round((correctPicks / totalPicks) * 100) : 0,
-        picksByShow,
-      }
-    })
-    .sort((a, b) => b.totalPoints - a.totalPoints)
-
-  let currentRank = 1
-  return sortedUsers.map((user, index) => {
-    if (index > 0 && user.totalPoints !== sortedUsers[index - 1].totalPoints) {
-      currentRank = index + 1
-    }
     return {
-      ...user,
-      rank: currentRank,
+      userId: user.id,
+      username: user.username,
+      totalPoints,
+      showsPlayed: user.submissions.length,
+      showStreak: currentStreak >= STREAK_HIGHLIGHT_MIN ? currentStreak : null,
+      avgPoints:
+        user.submissions.length > 0
+          ? Math.round((totalPoints / user.submissions.length) * 10) / 10
+          : 0,
+      accuracy:
+        totalPicks > 0 ? Math.round((correctPicks / totalPicks) * 100) : 0,
+      picksByShow,
     }
   })
+
+  return rankStandings(entries)
+}
+
+/** The lowest rank that still stands on a tour's podium. */
+export const PODIUM_LAST_RANK = 3
+
+/**
+ * Orders entries by total points, highest first, and gives each its rank.
+ * Entries with the same total share a rank and the next rank skips past them
+ * (1, 1, 3). Tied entries keep their input order.
+ */
+export function rankStandings<T extends { totalPoints: number }>(
+  entries: readonly T[]
+): Array<T & { rank: number }> {
+  const sorted = [...entries].sort((a, b) => b.totalPoints - a.totalPoints)
+  let rank = 1
+  return sorted.map((entry, index) => {
+    if (index > 0 && entry.totalPoints !== sorted[index - 1].totalPoints) {
+      rank = index + 1
+    }
+    return { ...entry, rank }
+  })
+}
+
+/** Whether a ranked entry stands on the podium (ranks 1 to 3, ties included). */
+export function isOnPodium(entry: { rank: number }): boolean {
+  return entry.rank <= PODIUM_LAST_RANK
+}
+
+export interface TourStanding {
+  userId: string
+  username: string
+  totalPoints: number
+  showsPlayed: number
+  rank: number
+}
+
+/**
+ * A tour's standings, counted by the same rule as the live leaderboard
+ * (`tourSubmissionWhere`). Used for tour history and placement achievements.
+ */
+export async function getTourStandings(
+  tourId: string
+): Promise<TourStanding[]> {
+  const submissions = await withRetry(
+    () =>
+      prisma.submission.findMany({
+        where: tourSubmissionWhere(tourId),
+        select: {
+          userId: true,
+          totalPoints: true,
+          user: { select: { username: true } },
+        },
+      }),
+    { operationName: `find standings for tour ${tourId}` }
+  )
+
+  const totals = new Map<string, Omit<TourStanding, "rank">>()
+  for (const submission of submissions) {
+    const points = submission.totalPoints || 0
+    const existing = totals.get(submission.userId)
+    if (existing) {
+      existing.totalPoints += points
+      existing.showsPlayed += 1
+    } else {
+      totals.set(submission.userId, {
+        userId: submission.userId,
+        username: submission.user.username,
+        totalPoints: points,
+        showsPlayed: 1,
+      })
+    }
+  }
+
+  return rankStandings([...totals.values()])
 }
 
 export interface CurrentShowSummary {

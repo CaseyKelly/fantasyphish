@@ -10,6 +10,10 @@ FantasyPhish is a fantasy game for Phish fans. Users pick 13 songs before each s
 
 This repo requires exactly the Node version pinned in `mise.toml` (kept current by Renovate) — CI (`jdx/mise-action` in every workflow) enforces this exact pin. `package.json`'s `engines.node` (`26.x`) pins the Node major Vercel deploys on (it overrides the Vercel project setting) and must match the major in `mise.toml`; bump both together. **Before running `npm install` in any session — including agent/sandbox sessions whose default Node version may not match** — run `mise install` and use that Node version (e.g. `mise exec -- npm install`, or activate mise in the shell). Installing dependencies with the wrong Node version produces a `package-lock.json` that resolves differently than CI's, and `npm ci` then fails on the first push with "Missing X from lock file" even though `npm install` succeeded locally.
 
+## Commit Authorship
+
+Every commit in this repo must show the repository owner as both author and committer, never Claude. Before committing, set git's `user.name` and `user.email` to the identity on the owner's own commits (`git log origin/main --author=Kelly -1 --format='%an <%ae>'`). Never add a `Co-Authored-By: Claude` trailer, since GitHub shows that as a co-author. This overrides any default or hook that asks for Claude as the commit identity.
+
 ## Common Commands
 
 ### Development
@@ -97,6 +101,15 @@ A show's lock time is its override, else 7 PM in the venue's timezone. A show is
 - `computeLockTime()` - The lock time to store (override, else 7 PM venue time); every write of `Show.lockTime` goes through it, and the column is required
 - `useShowLock()` (`src/hooks/useShowLock.ts`) - Browser side: the server's `isLocked`, flipping when the lock time passes
 - `getTimezoneForLocation()` (`src/lib/timezone.ts`) - Maps state/province to IANA timezone
+
+### Standings (`src/lib/leaderboard.ts`)
+
+The live leaderboard, tour history (`/leaderboard/history`) and `scripts/complete-tour.ts` all rank players the same way (terms are defined in `CONTEXT.md`):
+
+- `tourSubmissionWhere()` - What counts: scored submissions, plus unscored ones whose lock time has passed; test venues never count
+- `rankStandings()` - Competition ranking: ties share a rank and the next rank skips (1, 1, 3), no tiebreakers
+- `isOnPodium()` - Ranks 1-3, so a tie can put more than three players on the podium
+- `getTourStandings()` - A tour's ranked standings; history recomputes these on every request (nothing is stored when a tour closes)
 
 ### phish.net API Integration (`src/lib/phishnet.ts`)
 

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest"
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 
 // leaderboard.ts imports @/lib/prisma (and transitively @/lib/db-retry) at
 // module load; mock prisma out since these two where-clause builders never
@@ -15,6 +15,9 @@ import {
   showSubmissionWhere,
   getLeaderboard,
   getCurrentOrLastShow,
+  rankStandings,
+  isOnPodium,
+  getTourStandings,
 } from "./leaderboard"
 
 const db = prisma as unknown as PrismaMock
@@ -163,5 +166,102 @@ describe("getCurrentOrLastShow", () => {
     expect(db.show.findFirst.mock.calls[0][0].where).not.toHaveProperty(
       "tourId"
     )
+  })
+})
+
+describe("rankStandings", () => {
+  it("shares a rank on ties and skips past them (1, 1, 3)", () => {
+    const ranked = rankStandings([
+      { name: "c", totalPoints: 4 },
+      { name: "a", totalPoints: 9 },
+      { name: "b", totalPoints: 9 },
+      { name: "d", totalPoints: 2 },
+    ])
+    expect(ranked.map((e) => [e.name, e.rank])).toEqual([
+      ["a", 1],
+      ["b", 1],
+      ["c", 3],
+      ["d", 4],
+    ])
+  })
+
+  it("does not reorder the input", () => {
+    const entries = [{ totalPoints: 1 }, { totalPoints: 5 }]
+    rankStandings(entries)
+    expect(entries.map((e) => e.totalPoints)).toEqual([1, 5])
+  })
+
+  it("returns an empty list for no entries", () => {
+    expect(rankStandings([])).toEqual([])
+  })
+})
+
+describe("isOnPodium", () => {
+  it("includes everyone ranked 1 to 3, so ties can put more than three there", () => {
+    const ranked = rankStandings(
+      [10, 8, 8, 8, 5].map((totalPoints) => ({ totalPoints }))
+    )
+    expect(ranked.filter(isOnPodium).map((e) => e.rank)).toEqual([1, 2, 2, 2])
+  })
+})
+
+describe("getTourStandings", () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it("totals each player's submissions under the live leaderboard rule and ranks them", async () => {
+    const sub = (userId: string, totalPoints: number | null) => ({
+      userId,
+      totalPoints,
+      user: { username: userId },
+    })
+    db.submission.findMany.mockResolvedValue([
+      sub("alice", 10),
+      sub("bob", 7),
+      sub("alice", 2),
+      sub("carol", 12),
+      sub("dave", null),
+    ])
+
+    // Pin the clock: the where clause embeds "now" as the lock-time cutoff
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date("2026-08-01T00:00:00Z"))
+
+    const standings = await getTourStandings("tour-1")
+
+    expect(db.submission.findMany.mock.calls[0][0].where).toEqual(
+      tourSubmissionWhere("tour-1")
+    )
+    expect(standings).toEqual([
+      {
+        userId: "alice",
+        username: "alice",
+        totalPoints: 12,
+        showsPlayed: 2,
+        rank: 1,
+      },
+      {
+        userId: "carol",
+        username: "carol",
+        totalPoints: 12,
+        showsPlayed: 1,
+        rank: 1,
+      },
+      {
+        userId: "bob",
+        username: "bob",
+        totalPoints: 7,
+        showsPlayed: 1,
+        rank: 3,
+      },
+      {
+        userId: "dave",
+        username: "dave",
+        totalPoints: 0,
+        showsPlayed: 1,
+        rank: 4,
+      },
+    ])
   })
 })

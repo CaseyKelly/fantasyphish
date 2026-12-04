@@ -138,69 +138,14 @@ async function main() {
     )
   }
 
-  // Get final leaderboard standings. Admins play too, so they're included -
-  // matching the live leaderboard and Podium UI (src/lib/leaderboard.ts)
-  const submissions = await prisma.submission.findMany({
-    where: {
-      show: {
-        tourId: tour.id,
-      },
-      isScored: true,
-    },
-    include: {
-      user: {
-        select: {
-          id: true,
-          username: true,
-        },
-      },
-    },
-  })
+  // Final standings, counted and ranked exactly as the live leaderboard does
+  // (ties share a rank: 1, 1, 3). Imported dynamically so .env is loaded first.
+  const { getTourStandings, isOnPodium } =
+    await import("../src/lib/leaderboard.js")
+  const rankedStandings = await getTourStandings(tour.id)
 
-  // Calculate final standings
-  const userScores = new Map<
-    string,
-    {
-      userId: string
-      username: string
-      totalPoints: number
-      showsPlayed: number
-    }
-  >()
-
-  for (const submission of submissions) {
-    const existing = userScores.get(submission.userId)
-    if (existing) {
-      existing.totalPoints += submission.totalPoints || 0
-      existing.showsPlayed += 1
-    } else {
-      userScores.set(submission.userId, {
-        userId: submission.userId,
-        username: submission.user.username,
-        totalPoints: submission.totalPoints || 0,
-        showsPlayed: 1,
-      })
-    }
-  }
-
-  const sortedStandings = Array.from(userScores.values()).sort(
-    (a, b) => b.totalPoints - a.totalPoints
-  )
-
-  // Standard competition ranking (ties share a rank, next rank skips accordingly)
-  // - matches the rank grouping used by the live Podium UI (src/lib/leaderboard.ts)
-  let currentRank = 1
-  const rankedStandings = sortedStandings.map((entry, index) => {
-    if (
-      index > 0 &&
-      entry.totalPoints !== sortedStandings[index - 1].totalPoints
-    ) {
-      currentRank = index + 1
-    }
-    return { ...entry, rank: currentRank }
-  })
-
-  const standings = rankedStandings.slice(0, 10) // Top 10
+  // Everyone ranked 1-10, so a tie at 10th isn't cut off partway through
+  const standings = rankedStandings.filter((entry) => entry.rank <= 10)
 
   // Check if there are any participants
   if (standings.length === 0) {
@@ -228,7 +173,7 @@ async function main() {
     `   This tour will remain on the main leaderboard until you run close-tour.ts`
   )
 
-  console.log(`\n🏆 Final Leaderboard (Top 10):`)
+  console.log(`\n🏆 Final standings (ranks 1-10):`)
   standings.forEach((entry) => {
     const medal =
       entry.rank === 1
@@ -243,7 +188,7 @@ async function main() {
     )
   })
 
-  // Award achievements for top 3 placements (every user tied at a placement gets it)
+  // Award placement achievements to everyone on the podium (ties included)
   console.log(`\n🏅 Awarding placement achievements...`)
   let achievementsAwarded = 0
 
@@ -251,36 +196,34 @@ async function main() {
   const { awardTourPlacementAchievement } =
     await import("../src/lib/achievement-awards.js")
 
-  const podiumWinners = rankedStandings.filter(
-    (entry) => entry.rank === 1 || entry.rank === 2 || entry.rank === 3
-  )
+  const podium = rankedStandings.filter(isOnPodium)
 
-  for (const winner of podiumWinners) {
-    const placement = winner.rank as 1 | 2 | 3
+  for (const standing of podium) {
+    const placement = standing.rank as 1 | 2 | 3
 
     const result = await awardTourPlacementAchievement(
-      winner.userId,
+      standing.userId,
       tour.id,
       tour.name,
       placement,
       {
-        totalPoints: winner.totalPoints,
-        showsPlayed: winner.showsPlayed,
+        totalPoints: standing.totalPoints,
+        showsPlayed: standing.showsPlayed,
       }
     )
 
     if (result.awarded) {
       achievementsAwarded++
       console.log(
-        `   ✓ Awarded ${getPlacementEmoji(placement)} ${placement}${getOrdinalSuffix(placement)} place achievement to ${winner.username}`
+        `   ✓ Awarded ${getPlacementEmoji(placement)} ${placement}${getOrdinalSuffix(placement)} place achievement to ${standing.username}`
       )
     } else if (result.error) {
       console.error(
-        `   ✗ Failed to award achievement to ${winner.username}:`,
+        `   ✗ Failed to award achievement to ${standing.username}:`,
         result.error
       )
     } else {
-      console.log(`   - ${winner.username} already has this achievement`)
+      console.log(`   - ${standing.username} already has this achievement`)
     }
   }
 

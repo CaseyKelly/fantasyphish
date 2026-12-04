@@ -21,3 +21,21 @@ _Avoid_: Locked, in progress
 **Locked**:
 A show whose picks are closed, because its lock time has passed or it has started.
 _Avoid_: Started, closed
+
+### Standings
+
+**Standings**:
+Everyone who played a tour, ordered by total points. Shows at test venues never count.
+_Avoid_: Leaderboard (that's the page), results
+
+**Rank**:
+A player's position in the standings. Players with the same total points share a rank, and the next rank skips past them (1, 1, 3).
+_Avoid_: Place, position
+
+**Podium**:
+The players ranked 1 to 3 in a tour's standings. With ties it can hold more than three players.
+_Avoid_: Top three, winners
+
+**Champion**:
+A player ranked 1 in a tour's standings. A tour can have more than one.
+_Avoid_: Winner, gold
