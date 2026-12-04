@@ -10,6 +10,10 @@ FantasyPhish is a fantasy game for Phish fans. Users pick 13 songs before each s
 
 This repo requires exactly the Node version pinned in `mise.toml` (kept current by Renovate) — CI (`jdx/mise-action` in every workflow) enforces this exact pin. `package.json`'s `engines.node` (`26.x`) pins the Node major Vercel deploys on (it overrides the Vercel project setting) and must match the major in `mise.toml`; bump both together. **Before running `npm install` in any session — including agent/sandbox sessions whose default Node version may not match** — run `mise install` and use that Node version (e.g. `mise exec -- npm install`, or activate mise in the shell). Installing dependencies with the wrong Node version produces a `package-lock.json` that resolves differently than CI's, and `npm ci` then fails on the first push with "Missing X from lock file" even though `npm install` succeeded locally.
 
+## Commit Authorship
+
+Every commit in this repo must show the repository owner as both author and committer, never Claude. Before committing, set git's `user.name` and `user.email` to the identity on the owner's own commits (`git log origin/main --author=Kelly -1 --format='%an <%ae>'`). Never add a `Co-Authored-By: Claude` trailer, since GitHub shows that as a co-author. This overrides any default or hook that asks for Claude as the commit identity.
+
 ## Common Commands
 
 ### Development
