@@ -36,6 +36,10 @@ interface PhishNetSetlistSong {
   isreprise: number
   transition: string
   footnote: string
+  // The setlists-by-date endpoint returns every act that played that date
+  // (side projects, guest appearances); see PHISH_ARTIST_ID
+  artistid: number
+  artist_name: string
   // Additional properties from the API response
   showid: number
   showdate: string
@@ -122,10 +126,16 @@ export async function getSetlist(
 ): Promise<PhishNetSetlist | null> {
   try {
     // Format: YYYY-MM-DD
-    const songData = await fetchPhishNet<PhishNetSetlistSong[]>(
+    const allSongs = await fetchPhishNet<PhishNetSetlistSong[]>(
       `/setlists/showdate/${showDate}`,
       // Use no-cache for progressive scoring to get fresh setlist data
       options?.noCache ? { cache: "no-store" } : undefined
+    )
+    // Keep only Phish's songs: on a date a side project also played, the
+    // other act's rows come back too (and can sort ahead of Phish's opener).
+    // The API has no artist filter for this endpoint, so filter here.
+    const songData = (allSongs || []).filter(
+      (song) => song.artistid === PHISH_ARTIST_ID
     )
 
     if (songData && songData.length > 0) {

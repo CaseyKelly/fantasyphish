@@ -23,6 +23,8 @@ function makeSong(
     isreprise: 0,
     transition: "",
     footnote: "",
+    artistid: 1,
+    artist_name: "Phish",
     showid: 1,
     showdate: "2025-07-04",
     venue: "Test Venue",

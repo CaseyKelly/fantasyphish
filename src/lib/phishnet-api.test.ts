@@ -31,6 +31,8 @@ const song = {
   isreprise: 0,
   transition: "",
   footnote: "",
+  artistid: 1,
+  artist_name: "Phish",
   showid: 99,
   showdate: "2025-07-04",
   venue: "MSG",
@@ -136,6 +138,47 @@ describe("getSetlist", () => {
       tourid: 7,
     })
     expect(setlist?.songs).toHaveLength(2)
+  })
+
+  it("drops other acts that played the same date", async () => {
+    // On 2026-04-24 phish.net returned a Stinkfoot Orchestra row (set 1,
+    // position 1) ahead of Phish's Sphere setlist; it must not become the
+    // opener, count as played, or supply the show's venue
+    fetchMock.mockResolvedValue(
+      apiData([
+        {
+          ...song,
+          song: "Peaches en Regalia",
+          slug: "peaches-en-regalia",
+          artistid: -1,
+          artist_name: "Stinkfoot Orchestra",
+          showid: 2,
+          venue: "The Bonfire",
+        },
+        { ...song, venue: "Sphere" },
+        {
+          ...song,
+          song: "Fee",
+          slug: "fee",
+          position: 2,
+          artistid: 7,
+          artist_name: "Jon Fishman",
+          venue: "Empire Live Underground",
+        },
+      ])
+    )
+
+    const setlist = await getSetlist("2026-04-24")
+
+    expect(setlist?.venue).toBe("Sphere")
+    expect(setlist?.songs.map((s) => s.song)).toEqual(["Tweezer"])
+  })
+
+  it("returns null when only other acts played that date", async () => {
+    fetchMock.mockResolvedValue(
+      apiData([{ ...song, artistid: 7, artist_name: "Jon Fishman" }])
+    )
+    expect(await getSetlist("2025-07-04")).toBeNull()
   })
 
   it("defaults tour_name to an empty string", async () => {
