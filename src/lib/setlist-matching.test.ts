@@ -1,0 +1,281 @@
+import { describe, it, expect } from "vitest"
+import type { PickType } from "@prisma/client"
+import type { PhishNetSetlist, PhishNetSetlistSong } from "./phishnet"
+import {
+  formatSetOpeners,
+  isSameSong,
+  matchPick,
+  parseSetlist,
+  setlistView,
+  songsInPlayOrder,
+  type SetlistSongRef,
+} from "./setlist-matching"
+
+function makeSong(
+  overrides: Partial<PhishNetSetlistSong>
+): PhishNetSetlistSong {
+  return {
+    songid: 1,
+    song: "Tweezer",
+    slug: "tweezer",
+    position: 1,
+    set: "1",
+    isjam: 0,
+    isreprise: 0,
+    transition: "",
+    footnote: "",
+    artistid: 1,
+    artist_name: "Phish",
+    showid: 1,
+    showdate: "2025-07-04",
+    venue: "Test Venue",
+    city: "Burlington",
+    state: "VT",
+    country: "USA",
+    setlistnotes: "",
+    tourname: "Summer Tour",
+    tourid: 1,
+    ...overrides,
+  }
+}
+
+function makeSetlist(songs: PhishNetSetlistSong[]): PhishNetSetlist {
+  return {
+    showid: 1,
+    showdate: "2025-07-04",
+    venue: "Test Venue",
+    city: "Burlington",
+    state: "VT",
+    country: "USA",
+    setlistnotes: "",
+    tour_name: "Summer Tour",
+    tourid: 1,
+    songs,
+  }
+}
+
+describe("parseSetlist", () => {
+  it("returns a zeroed shape for a null setlist", () => {
+    expect(parseSetlist(null)).toEqual({
+      setOpeners: {},
+      encoreSongs: [],
+      allSongs: [],
+    })
+  })
+
+  it("returns a zeroed shape for an empty-songs setlist", () => {
+    expect(parseSetlist(makeSetlist([]))).toEqual({
+      setOpeners: {},
+      encoreSongs: [],
+      allSongs: [],
+    })
+  })
+
+  it("picks the opener as the lowest-position song of the set, regardless of array order", () => {
+    const setlist = makeSetlist([
+      makeSong({ song: "Sample in a Jar", set: "1", position: 2 }),
+      makeSong({ song: "Tweezer", set: "1", position: 1 }),
+    ])
+    expect(parseSetlist(setlist).setOpeners[1]).toBe("Tweezer")
+  })
+
+  it("records the opener of every numbered set", () => {
+    const setlist = makeSetlist([
+      makeSong({ song: "Ghost", set: "2", position: 12 }),
+      makeSong({ song: "Down with Disease", set: "2", position: 11 }),
+      makeSong({ song: "Sand", set: "3", position: 20 }),
+      makeSong({ song: "Tweezer", set: "1", position: 1 }),
+      makeSong({ song: "Character Zero", set: "e", position: 25 }),
+    ])
+    expect(parseSetlist(setlist).setOpeners).toEqual({
+      1: "Tweezer",
+      2: "Down with Disease",
+      3: "Sand",
+    })
+  })
+
+  it("detects encore songs case-insensitively on the set field", () => {
+    const setlist = makeSetlist([
+      makeSong({ song: "Tweezer", set: "1", position: 1 }),
+      makeSong({ song: "Character Zero", set: "E", position: 1 }),
+    ])
+    expect(parseSetlist(setlist).encoreSongs).toEqual(["Character Zero"])
+  })
+
+  it("collects all songs across sets in set/position order", () => {
+    const setlist = makeSetlist([
+      makeSong({ song: "Encore Song", set: "e", position: 1 }),
+      makeSong({ song: "Set 2 Song", set: "2", position: 1 }),
+      makeSong({ song: "Opener", set: "1", position: 1 }),
+    ])
+    expect(parseSetlist(setlist).allSongs).toEqual([
+      "Opener",
+      "Set 2 Song",
+      "Encore Song",
+    ])
+  })
+})
+
+describe("formatSetOpeners", () => {
+  it("lists each set's opener, or N/A before any set starts", () => {
+    const setlist = makeSetlist([
+      makeSong({ song: "Ghost", set: "2", position: 5 }),
+      makeSong({ song: "Tweezer", set: "1", position: 1 }),
+    ])
+    expect(formatSetOpeners(parseSetlist(setlist))).toBe(
+      "Set 1: Tweezer, Set 2: Ghost"
+    )
+    expect(formatSetOpeners(parseSetlist(null))).toBe("N/A")
+  })
+})
+
+describe("isSameSong", () => {
+  it("ignores case, punctuation and spacing", () => {
+    expect(isSameSong("Mike's Song", "mikes  song")).toBe(true)
+    expect(isSameSong("Tweezer", "Tweezer Reprise")).toBe(false)
+  })
+})
+
+describe("songsInPlayOrder", () => {
+  it("orders by set, encore after numbered sets, then position", () => {
+    const songs = [
+      { song: "E", set: "e", position: 1 },
+      { song: "Odd", set: "x", position: 1 },
+      { song: "B", set: "2", position: 1 },
+      { song: "A2", set: "1", position: 2 },
+      { song: "A1", set: "1", position: 1 },
+    ]
+    expect(songsInPlayOrder(songs).map((s) => s.song)).toEqual([
+      "A1",
+      "A2",
+      "B",
+      "E",
+      "Odd",
+    ])
+  })
+})
+
+describe("matchPick", () => {
+  const songs: SetlistSongRef[] = [
+    { song: "Tweezer", set: "1", position: 1 },
+    { song: "Ghost", set: "1", position: 2 },
+    { song: "Fee", set: "2", position: 3 },
+    { song: "Ghost", set: "2", position: 4 },
+    { song: "Tweezer", set: "e", position: 5 },
+  ]
+  const pick = (
+    pickType: PickType,
+    name: string,
+    openerSet: number | null = null
+  ) => ({ pickType, openerSet, song: { name } })
+
+  it("finds an opener pick in its slot, even after an earlier play", () => {
+    expect(matchPick(pick("OPENER", "Tweezer", 1), songs)).toEqual({
+      index: 0,
+      inSlot: true,
+    })
+    // A null openerSet is a set 1 opener (picks made before openerSet)
+    expect(matchPick(pick("OPENER", "Tweezer"), songs)).toEqual({
+      index: 0,
+      inSlot: true,
+    })
+  })
+
+  it("falls back to the first play when an opener pick missed its slot", () => {
+    expect(matchPick(pick("OPENER", "Ghost", 2), songs)).toEqual({
+      index: 1,
+      inSlot: false,
+    })
+    expect(matchPick(pick("OPENER", "Fee", 1), songs)).toEqual({
+      index: 2,
+      inSlot: false,
+    })
+  })
+
+  it("finds an encore pick in the encore over an earlier play", () => {
+    expect(matchPick(pick("ENCORE", "tweezer"), songs)).toEqual({
+      index: 4,
+      inSlot: true,
+    })
+    expect(matchPick(pick("ENCORE", "Fee"), songs)).toEqual({
+      index: 2,
+      inSlot: false,
+    })
+  })
+
+  it("matches a regular pick on its first play, never in a slot", () => {
+    expect(matchPick(pick("REGULAR", "Tweezer"), songs)).toEqual({
+      index: 0,
+      inSlot: false,
+    })
+  })
+
+  it("is null when the song wasn't played", () => {
+    expect(matchPick(pick("REGULAR", "Harpua"), songs)).toBeNull()
+  })
+})
+
+describe("setlistView", () => {
+  it("is null without a setlist", () => {
+    expect(setlistView(null)).toBeNull()
+  })
+
+  it("strips HTML, orders by play and marks each pick once", () => {
+    const setlist = {
+      ...makeSetlist([
+        makeSong({ song: "Ghost", set: "2", position: 3 }),
+        makeSong({
+          song: "Tweezer",
+          set: "1",
+          position: 1,
+          footnote: "<b>1</b>",
+        }),
+        makeSong({ song: "Tweezer", set: "e", position: 4 }),
+        makeSong({ song: "Ghost", set: "1", position: 2 }),
+      ]),
+      setlistnotes: "<p>Fun &amp; games</p>",
+    }
+    const view = setlistView(setlist as never, [
+      { id: "p1", pickType: "ENCORE", song: { name: "Tweezer" } },
+      { id: "p2", pickType: "OPENER", openerSet: 2, song: { name: "Ghost" } },
+      // Same song as p1: the song keeps the first pick that matched it
+      { id: "p3", pickType: "REGULAR", song: { name: "Tweezer" } },
+      // Not played: marks no song
+      { id: "p4", pickType: "REGULAR", song: { name: "Harpua" } },
+    ])
+    expect(view).toEqual({
+      setlistNotes: "Fun & games",
+      songs: [
+        {
+          song: "Tweezer",
+          set: "1",
+          position: 1,
+          footnote: "1",
+          pick: { id: "p3", inSlot: false },
+        },
+        { song: "Ghost", set: "1", position: 2, footnote: "", pick: null },
+        {
+          song: "Ghost",
+          set: "2",
+          position: 3,
+          footnote: "",
+          pick: { id: "p2", inSlot: true },
+        },
+        {
+          song: "Tweezer",
+          set: "e",
+          position: 4,
+          footnote: "",
+          pick: { id: "p1", inSlot: true },
+        },
+      ],
+    })
+  })
+
+  it("treats a setlist without songs as empty", () => {
+    expect(setlistView({ setlistnotes: "" })).toEqual({
+      setlistNotes: "",
+      songs: [],
+    })
+  })
+})

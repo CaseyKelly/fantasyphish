@@ -73,7 +73,7 @@ Unit tests mock Prisma with `createPrismaMock()` from `src/test-utils/prisma-moc
 
 The scoring logic is split between:
 
-- `scoreSubmission()` - Core scoring logic (opener, encore, regular picks)
+- `scoreSubmission()` - Core scoring logic (opener, encore, regular picks); which setlist song a pick matches comes from `matchPick()` (see Setlist Matching)
 - `scoreSubmissionProgressive()` - Wrapper for progressive updates during shows
 - Progressive scoring tracks `lastSongCount` to detect new songs
 - When a show becomes final is decided in `src/lib/show-state.ts` (see Show State)
@@ -120,10 +120,19 @@ The live leaderboard, tour history (`/leaderboard/history`) and `scripts/complet
 All external setlist/show data comes from phish.net v5 API:
 
 - `getSetlist(showDate, { noCache: true })` - Fetch setlist (use noCache during scoring). phish.net returns every act that played that date (side projects, guest appearances) and has no artist filter for it, so `getSetlist()` keeps only Phish's rows (`PHISH_ARTIST_ID`)
-- `parseSetlist()` - Extract setOpeners (first song of each set), encoreSongs, allSongs for scoring
 - `normalizeSongName()` - Normalize for comparison (lowercase, trim, no punctuation)
 - `getShowsByYear(year)` - Fetch all shows for tour sync (`/shows/showyear`, never cached). Unlike the other helpers it throws on failure instead of returning empty, so a phish.net outage fails the sync rather than looking like a year with no shows
 - `getAllSongs()` - Fetch all songs for seeding/stats
+
+### Setlist Matching (`src/lib/setlist-matching.ts`)
+
+Which setlist song each pick matches (terms are defined in `CONTEXT.md`). Scoring and the results page both go through here, so a pick's points and where the page shows it always agree:
+
+- `isSameSong()` - Two names are the same song apart from case, punctuation and spacing (`normalizeSongName()`); picks never match on slug or phish.net id
+- `songsInPlayOrder()` - A setlist's songs by set (encore last), then position
+- `matchPick()` - Where a pick was played: its slot when it landed there (the first song of the picked set, or the encore), else its first play, else null
+- `parseSetlist()` - Each set's opener, the encore songs and every song, for scoring and logs
+- `setlistView()` - A saved setlist ready to show (HTML stripped, play order), each song marked with the pick that matched it. The results API, `/leaderboard` and `/leaderboard/[tourId]` all use it; the results page only draws what the server matched
 
 ### Progressive Scoring Cron (`/api/score/route.ts`)
 
@@ -314,7 +323,7 @@ Handles transient connection errors (exponential backoff, 3 retries).
    - Prevents timezone conversion issues
 
 7. **Song name normalization**
-   - Use `normalizeSongName()` for all comparisons
+   - Match picks to setlist songs through `matchPick()`/`isSameSong()` (`src/lib/setlist-matching.ts`), which use `normalizeSongName()`
    - Handles punctuation, spacing, case differences
    - A rule about one catalog song in a database query (e.g. Jackpot's Harpua) matches `Song.slug` instead, which comes from phish.net and never varies
 

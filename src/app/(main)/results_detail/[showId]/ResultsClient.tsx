@@ -43,6 +43,8 @@ interface SetlistSong {
   set: string
   position: number
   footnote: string
+  // The pick that matched this song, worked out by the server
+  pick: { id: string; inSlot: boolean } | null
 }
 
 interface Setlist {
@@ -224,103 +226,27 @@ export default function ResultsClient({ showId, isAdmin }: ResultsClientProps) {
     return pick.wasPlayed ? "✓" : "✗"
   }
 
-  // Track which songs have already been displayed with points/badges
-  const songsProcessed = new Set<string>()
-
-  // Where an opener/encore pick landed in its slot, keyed by song. A song
-  // can be played more than once, so the pick's badge goes on the in-slot
-  // occurrence when there is one, not just the first time it shows up.
-  const slotPositionBySong = new Map<string, number>()
-  for (const pick of submission.picks) {
-    const songKey = pick.song.toLowerCase().trim()
-    const slotSong =
-      pick.pickType === "OPENER"
-        ? setlistBySets?.[String(getOpenerSet(pick))]?.reduce<
-            SetlistSong | undefined
-          >(
-            (first, song) =>
-              !first || song.position < first.position ? song : first,
-            undefined
-          )
-        : pick.pickType === "ENCORE"
-          ? setlist?.songs?.find(
-              (song) =>
-                song.set.toLowerCase() === "e" &&
-                song.song.toLowerCase().trim() === songKey
-            )
-          : undefined
-    if (slotSong && slotSong.song.toLowerCase().trim() === songKey) {
-      slotPositionBySong.set(songKey, slotSong.position)
-    }
-  }
-
-  // Helper function to check if a song was picked by the user
-  const getSongPickInfo = (
-    songName: string,
-    setName: string,
-    isFirstOfSet: boolean,
-    position: number
-  ) => {
-    // Check if this song was picked by the user
-    const userPick = submission.picks.find(
-      (pick) => pick.song.toLowerCase().trim() === songName.toLowerCase().trim()
-    )
-
-    if (!userPick) {
+  // The badge for a setlist song the server matched to one of the picks
+  const getSongPickInfo = (song: SetlistSong) => {
+    const userPick =
+      song.pick && submission.picks.find((pick) => pick.id === song.pick?.id)
+    if (!song.pick || !userPick) {
       return null // Song was not picked
     }
 
-    const songKey = songName.toLowerCase().trim()
-
-    // An opener/encore pick that landed in its slot shows only there
-    const slotPosition = slotPositionBySong.get(songKey)
-    if (slotPosition !== undefined && slotPosition !== position) {
-      return null
-    }
-
-    // Check if this song has already been processed (appears earlier in setlist)
-    const isFirstOccurrence = !songsProcessed.has(songKey)
-    songsProcessed.add(songKey)
-
-    // If this is not the first occurrence, don't show any pick info
-    // (no badge, no points, nothing)
-    if (!isFirstOccurrence) {
-      return null
-    }
-
-    // Determine pick type and points for first occurrence only
-    let pickType = ""
-    let points = 0
-    let isCorrectPosition = false
-
-    if (
-      userPick.pickType === "OPENER" &&
-      isFirstOfSet &&
-      Number(setName) === getOpenerSet(userPick)
-    ) {
-      pickType = getOpenerLabel(userPick.openerSet, show.setCount)
-      points = userPick.pointsEarned || 0
-      isCorrectPosition = true
-    } else if (
-      userPick.pickType === "ENCORE" &&
-      setName.toLowerCase() === "e"
-    ) {
-      pickType = "Encore"
-      points = userPick.pointsEarned || 0
-      isCorrectPosition = true
-    } else if (userPick.pickType === "REGULAR") {
+    const isCorrectPosition =
+      song.pick.inSlot || userPick.pickType === "REGULAR"
+    const points = userPick.pointsEarned || 0
+    let pickType: string
+    if (userPick.pickType === "REGULAR") {
       pickType = "Pick"
-      points = userPick.pointsEarned || 0
-      isCorrectPosition = true
+    } else if (userPick.pickType === "ENCORE") {
+      pickType = song.pick.inSlot ? "Encore" : "Encore pick (played elsewhere)"
     } else {
-      // Opener/encore pick played outside its slot - still earns regular
-      // points, the slot bonus just didn't land
-      pickType =
-        userPick.pickType === "OPENER"
-          ? `${getOpenerLabel(userPick.openerSet, show.setCount)} pick (played elsewhere)`
-          : "Encore pick (played elsewhere)"
-      points = userPick.pointsEarned || 0
-      isCorrectPosition = false
+      // An opener pick played outside its slot still earns regular points,
+      // the slot bonus just didn't land
+      const label = getOpenerLabel(userPick.openerSet, show.setCount)
+      pickType = song.pick.inSlot ? label : `${label} pick (played elsewhere)`
     }
 
     return {
@@ -442,12 +368,7 @@ export default function ResultsClient({ showId, isAdmin }: ResultsClientProps) {
                   </h3>
                   <div className="space-y-1">
                     {songs.map((song, idx) => {
-                      const pickInfo = getSongPickInfo(
-                        song.song,
-                        setName,
-                        songs.every((s) => s.position >= song.position),
-                        song.position
-                      )
+                      const pickInfo = getSongPickInfo(song)
                       return (
                         <div
                           key={idx}

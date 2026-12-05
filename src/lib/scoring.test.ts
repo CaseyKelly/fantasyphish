@@ -167,6 +167,16 @@ describe("scoreSubmission", () => {
     expect(scoredPicks[0].pointsEarned).toBe(0)
   })
 
+  it("treats a setlist with no song list as not started", () => {
+    const setlist = { ...makeSetlist([]), songs: undefined } as never
+    const { scoredPicks, totalPoints } = scoreSubmission(
+      [pick("p1", "OPENER", "Tweezer"), pick("p2", "REGULAR", "Fee")],
+      setlist
+    )
+    expect(scoredPicks.map((p) => p.wasPlayed)).toEqual([null, false])
+    expect(totalPoints).toBe(0)
+  })
+
   it("awards encore points when the encore pick matches any encore-set song", () => {
     const setlist = makeSetlist([
       makeSong({ song: "Tweezer", set: "1", position: 1 }),

@@ -1,11 +1,13 @@
 import { PickType } from "@prisma/client"
+import type { PhishNetSetlist } from "@/lib/phishnet"
+import { POINTS, getOpenerSet } from "@/lib/pick-rules"
 import {
+  matchPick,
   parseSetlist,
-  normalizeSongName,
+  parseSongsInPlayOrder,
+  songsInPlayOrder,
   type ParsedSetlist,
-  type PhishNetSetlist,
-} from "./phishnet"
-import { POINTS, getOpenerSet } from "./pick-rules"
+} from "@/lib/setlist-matching"
 
 export { POINTS }
 
@@ -44,46 +46,33 @@ export function scoreSubmission(
   setlist: PhishNetSetlist,
   options: { isFinal?: boolean } = {}
 ): { scoredPicks: ScoredPick[]; totalPoints: number } {
-  const parsed = parseSetlist(setlist)
+  // One ordered song list for both where a pick landed and which slots settled
+  const songs = songsInPlayOrder(setlist.songs ?? [])
+  const parsed = parseSongsInPlayOrder(songs)
   const scoredPicks: ScoredPick[] = []
   let totalPoints = 0
 
   for (const pick of picks) {
-    const normalizedPickName = normalizeSongName(pick.song.name)
+    const match = matchPick(pick, songs)
     let wasPlayed: boolean | null = null
     let pointsEarned = 0
-
-    const playedAnywhere = parsed.allSongs.some(
-      (song) => normalizeSongName(song) === normalizedPickName
-    )
 
     if (pick.pickType === "OPENER" || pick.pickType === "ENCORE") {
       // Landing in the slot (opening the picked set, or in the encore) earns
       // the full bonus. Otherwise the pick still counts like a regular pick
       // if the song is played anywhere - a slot pick is never a penalty.
-      let inSlot: boolean
-      let slotSettled: boolean
-      if (pick.pickType === "OPENER") {
-        const setNumber = getOpenerSet(pick)
-        const setOpener = parsed.setOpeners[setNumber]
-        inSlot =
-          setOpener !== undefined &&
-          normalizeSongName(setOpener) === normalizedPickName
-        slotSettled =
-          setOpener !== undefined ||
-          Boolean(options.isFinal) ||
-          hasShowMovedPastSet(parsed, setNumber)
-      } else {
-        inSlot = parsed.encoreSongs.some(
-          (song) => normalizeSongName(song) === normalizedPickName
-        )
-        slotSettled = parsed.encoreSongs.length > 0 || Boolean(options.isFinal)
-      }
+      const openerSet = getOpenerSet(pick)
+      const slotSettled =
+        pick.pickType === "OPENER"
+          ? openerSet in parsed.setOpeners ||
+            Boolean(options.isFinal) ||
+            hasShowMovedPastSet(parsed, openerSet)
+          : parsed.encoreSongs.length > 0 || Boolean(options.isFinal)
 
-      if (inSlot) {
+      if (match?.inSlot) {
         wasPlayed = true
         pointsEarned = POINTS[pick.pickType]
-      } else if (playedAnywhere) {
+      } else if (match) {
         wasPlayed = true
         pointsEarned = POINTS.REGULAR
       } else if (slotSettled) {
@@ -92,7 +81,7 @@ export function scoreSubmission(
       // Otherwise the slot hasn't happened yet, so wasPlayed stays null
     } else {
       // Regular pick - just needs to be played anywhere
-      wasPlayed = playedAnywhere
+      wasPlayed = match !== null
       pointsEarned = wasPlayed ? POINTS.REGULAR : 0
     }
 

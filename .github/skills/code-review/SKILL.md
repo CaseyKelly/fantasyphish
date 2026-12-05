@@ -39,9 +39,10 @@ max is 17 / 19 / 21 per show. Pick composition rules live in
 
 - Any change to those point values or to what counts as opener/encore that
   isn't called out as an intentional rules change in the PR description.
-- Song comparisons that don't go through `normalizeSongName()` from
-  `src/lib/phishnet.ts` — raw string equality misses punctuation/case
-  variants and silently costs users points.
+- Matching a pick to a setlist song anywhere but `matchPick()`/`isSameSong()`
+  in `src/lib/setlist-matching.ts` — raw string equality misses
+  punctuation/case variants and silently costs users points, and a second
+  copy of the slot rules (e.g. in a page) drifts from what scoring awards.
 - `getSetlist(...)` calls in the scoring path without `{ noCache: true }` —
   cached setlists mean picks stop scoring mid-show.
 - Changes that reset or ignore `Submission.lastSongCount`, or that overwrite
