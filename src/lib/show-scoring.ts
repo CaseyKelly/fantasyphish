@@ -1,10 +1,7 @@
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
-import {
-  parseSetlist,
-  type ParsedSetlist,
-  type PhishNetSetlist,
-} from "@/lib/phishnet"
+import type { PhishNetSetlist } from "@/lib/phishnet"
+import { parseSetlist, type ParsedSetlist } from "@/lib/setlist-matching"
 import { scoreSubmissionProgressive } from "@/lib/scoring"
 import { awardShowPickAchievements } from "@/lib/achievement-awards"
 import { withRetry } from "@/lib/db-retry"

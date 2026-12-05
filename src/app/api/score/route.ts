@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
-import { getSetlist, parseSetlist } from "@/lib/phishnet"
+import { getSetlist } from "@/lib/phishnet"
+import { formatSetOpeners, parseSetlist } from "@/lib/setlist-matching"
 import { withRetry } from "@/lib/db-retry"
 import { shouldRunCronJobs } from "@/lib/cron-helpers"
 import { scoreShow, showsToScoreWhere } from "@/lib/show-scoring"
@@ -120,7 +121,7 @@ async function scoreShows(startTime: number): Promise<NextResponse> {
         `[Score:POST]   ✓ Fetched setlist with ${parsedSetlist.allSongs.length} song(s)`
       )
       console.log(`[Score:POST]   Songs: ${parsedSetlist.allSongs.join(", ")}`)
-      console.log(`[Score:POST]   Opener: ${parsedSetlist.opener || "N/A"}`)
+      console.log(`[Score:POST]   Openers: ${formatSetOpeners(parsedSetlist)}`)
       console.log(
         `[Score:POST]   Encore: ${parsedSetlist.encoreSongs.length > 0 ? parsedSetlist.encoreSongs.join(", ") : "N/A"}`
       )

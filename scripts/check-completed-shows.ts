@@ -1,7 +1,8 @@
 import { PrismaClient, Prisma } from "@prisma/client"
 import { PrismaPg } from "@prisma/adapter-pg"
 import { config } from "dotenv"
-import { parseSetlist, type PhishNetSetlist } from "../src/lib/phishnet"
+import type { PhishNetSetlist } from "../src/lib/phishnet"
+import { formatSetOpeners, parseSetlist } from "../src/lib/setlist-matching"
 
 config({ path: ".env.local" })
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL })
@@ -26,7 +27,7 @@ async function main() {
       console.log(
         `\n${show.showDate.toISOString().split("T")[0]} - ${show.venue}`
       )
-      console.log(`  Opener: ${parsed.opener || "N/A"}`)
+      console.log(`  Openers: ${formatSetOpeners(parsed)}`)
       console.log(
         `  Encore: ${parsed.encoreSongs.length > 0 ? parsed.encoreSongs.join(", ") : "N/A"}`
       )

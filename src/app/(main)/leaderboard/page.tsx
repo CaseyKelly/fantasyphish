@@ -10,8 +10,7 @@ import {
   tourSubmissionWhere,
   showSubmissionWhere,
 } from "@/lib/leaderboard"
-import type { PhishNetSetlist } from "@/lib/phishnet"
-import { stripSetlistHtml } from "@/lib/phishnet"
+import { setlistView } from "@/lib/setlist-matching"
 
 export const metadata: Metadata = {
   title: "Leaderboard",
@@ -182,20 +181,7 @@ export default async function LeaderboardPage({
   )
 
   const currentShow = await getCurrentOrLastShow(currentTourId)
-  const currentShowSetlist = currentShow?.setlistJson
-    ? (() => {
-        const rawSetlist = currentShow.setlistJson as unknown as PhishNetSetlist
-        return {
-          setlistNotes: stripSetlistHtml(rawSetlist.setlistnotes),
-          songs: rawSetlist.songs.map((song) => ({
-            song: song.song,
-            set: song.set,
-            position: song.position,
-            footnote: stripSetlistHtml(song.footnote),
-          })),
-        }
-      })()
-    : null
+  const currentShowSetlist = setlistView(currentShow?.setlistJson ?? null)
   const showLeaderboard = currentShow
     ? await getLeaderboard(
         showSubmissionWhere(currentShow.id),

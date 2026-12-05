@@ -158,7 +158,7 @@ describe("/api/score", () => {
     scoreMock.mockResolvedValue({ status: "live" } as never)
     await POST(req({ authorization: "Bearer secret" }))
     expect(console.log).toHaveBeenCalledWith(
-      expect.stringContaining("Opener: N/A")
+      expect.stringContaining("Openers: N/A")
     )
   })
 

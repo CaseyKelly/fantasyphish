@@ -194,65 +194,6 @@ export async function getShowsByYear(year: number): Promise<PhishNetShow[]> {
   return shows || []
 }
 
-// Parse setlist into structured format for scoring
-export interface ParsedSetlist {
-  opener: string | null
-  // First song of each numbered set, keyed by set number (1, 2, 3...)
-  setOpeners: Record<number, string>
-  encoreSongs: string[]
-  allSongs: string[]
-  setsBySong: Record<string, string>
-}
-
-export function parseSetlist(setlist: PhishNetSetlist | null): ParsedSetlist {
-  const result: ParsedSetlist = {
-    opener: null,
-    setOpeners: {},
-    encoreSongs: [],
-    allSongs: [],
-    setsBySong: {},
-  }
-
-  if (!setlist || !setlist.songs || setlist.songs.length === 0) {
-    return result
-  }
-
-  // Sort by position to ensure correct order
-  const sortedSongs = [...setlist.songs].sort((a, b) => {
-    // Sort by set first, then by position
-    const setOrder: Record<string, number> = { "1": 1, "2": 2, "3": 3, e: 4 }
-    const aSetOrder = setOrder[a.set.toLowerCase()] || 5
-    const bSetOrder = setOrder[b.set.toLowerCase()] || 5
-    if (aSetOrder !== bSetOrder) return aSetOrder - bSetOrder
-    return a.position - b.position
-  })
-
-  // Find the opener of each numbered set (songs are already in order, so
-  // the first one seen for a set is its opener)
-  for (const s of sortedSongs) {
-    const setNumber = Number(s.set)
-    if (Number.isInteger(setNumber) && !(setNumber in result.setOpeners)) {
-      result.setOpeners[setNumber] = s.song
-    }
-  }
-  result.opener = result.setOpeners[1] ?? null
-
-  // Find encore songs
-  result.encoreSongs = sortedSongs
-    .filter((s) => s.set.toLowerCase() === "e")
-    .map((s) => s.song)
-
-  // All songs played
-  result.allSongs = sortedSongs.map((s) => s.song)
-
-  // Map songs to their sets
-  sortedSongs.forEach((s) => {
-    result.setsBySong[s.song.toLowerCase()] = s.set
-  })
-
-  return result
-}
-
 // Normalize song name for comparison
 export function normalizeSongName(name: string): string {
   return name

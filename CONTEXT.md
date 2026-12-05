@@ -30,6 +30,16 @@ _Avoid_: In progress, active
 A show whose results won't change: every pick is settled and every submission is scored. A show becomes final a while after its last song, or when an admin finalizes it.
 _Avoid_: Complete, done, finished
 
+### Scoring
+
+**Played**:
+A pick whose song is in the show's setlist, anywhere. Names match when they're the same apart from case, punctuation and spacing.
+_Avoid_: Hit, correct
+
+**Slot hit**:
+An opener pick whose song opened the set it was picked for, or an encore pick whose song was in the encore. It earns the full 3 points; a pick played outside its slot earns 1, like a regular pick.
+_Avoid_: Perfect, exact
+
 ### Standings
 
 **Standings**:

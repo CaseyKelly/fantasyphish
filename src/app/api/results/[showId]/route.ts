@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
-import type { PhishNetSetlist } from "@/lib/phishnet"
-import { stripSetlistHtml } from "@/lib/phishnet"
+import { setlistView } from "@/lib/setlist-matching"
 import { withRetry } from "@/lib/db-retry"
 
 export async function GET(
@@ -75,22 +74,6 @@ export async function GET(
       )
     }
 
-    // Return setlist in format expected by component
-    let setlistData = null
-    if (show.setlistJson) {
-      const rawSetlist = show.setlistJson as unknown as PhishNetSetlist
-      // Convert to format expected by React component
-      setlistData = {
-        setlistNotes: stripSetlistHtml(rawSetlist.setlistnotes),
-        songs: rawSetlist.songs.map((song) => ({
-          song: song.song,
-          set: song.set,
-          position: song.position,
-          footnote: stripSetlistHtml(song.footnote),
-        })),
-      }
-    }
-
     return NextResponse.json({
       show: {
         id: show.id,
@@ -117,7 +100,8 @@ export async function GET(
           pointsEarned: pick.pointsEarned,
         })),
       },
-      setlist: setlistData,
+      // Each setlist song marks the pick that matched it
+      setlist: setlistView(show.setlistJson, submission.picks),
     })
   } catch (error) {
     console.error("Error fetching results:", error)

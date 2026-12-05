@@ -470,7 +470,15 @@ describe("leaderboard page", () => {
     const element = await LeaderboardPage(params())
     expect(element.props.currentShowSetlist).toEqual({
       setlistNotes: "Notes & more",
-      songs: [{ song: "Tweezer", set: "1", position: 1, footnote: "tease" }],
+      songs: [
+        {
+          song: "Tweezer",
+          set: "1",
+          position: 1,
+          footnote: "tease",
+          pick: null,
+        },
+      ],
     })
     expect(element.props.currentShow.venue).toBe("MSG")
     expect(getLeaderboard).toHaveBeenCalledTimes(2)

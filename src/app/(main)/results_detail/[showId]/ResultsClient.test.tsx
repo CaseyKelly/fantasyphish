@@ -32,6 +32,16 @@ function pick(
   return { id, song, pickType, wasPlayed, pointsEarned, openerSet }
 }
 
+function song(
+  name: string,
+  set: string,
+  position: number,
+  pick: { id: string; inSlot: boolean } | null = null,
+  footnote = ""
+) {
+  return { song: name, set, position, footnote, pick }
+}
+
 function results(overrides: Record<string, unknown> = {}) {
   return {
     show: {
@@ -61,13 +71,14 @@ function results(overrides: Record<string, unknown> = {}) {
     },
     setlist: {
       setlistNotes: "Fee debut",
+      // The server marks which pick each song matched (see matchPick())
       songs: [
-        { song: "Tweezer", set: "1", position: 1, footnote: "" },
-        { song: "Fee", set: "1", position: 2, footnote: "With a tease" },
-        { song: "Mike's Song", set: "2", position: 3, footnote: "" },
-        { song: "Ghost", set: "2", position: 4, footnote: "" },
-        { song: "Tweezer", set: "e", position: 5, footnote: "" },
-        { song: "Harpua", set: "e", position: 6, footnote: "" },
+        song("Tweezer", "1", 1, { id: "p1", inSlot: true }),
+        song("Fee", "1", 2, { id: "p3", inSlot: false }, "With a tease"),
+        song("Mike's Song", "2", 3, { id: "p4", inSlot: false }),
+        song("Ghost", "2", 4, { id: "p5", inSlot: false }),
+        song("Tweezer", "e", 5),
+        song("Harpua", "e", 6, { id: "p2", inSlot: true }),
       ],
     },
     ...overrides,
@@ -117,7 +128,7 @@ describe("ResultsClient", () => {
     expect(screen.queryByText("Delete Submission")).toBeNull()
   })
 
-  it("labels setlist songs by pick type, only on their first appearance", async () => {
+  it("labels the setlist songs the server matched to a pick", async () => {
     fetchMock.mockResolvedValue(json(results()))
     await renderLoaded()
     // Tweezer opened set 1 and repeats in the encore unlabeled; Ghost was
@@ -145,8 +156,8 @@ describe("ResultsClient", () => {
   it("labels an opener pick played in a different set as played elsewhere", async () => {
     const data = results()
     data.setlist.songs = [
-      { song: "Fee", set: "1", position: 1, footnote: "" },
-      { song: "Ghost", set: "1", position: 2, footnote: "" },
+      song("Fee", "1", 1),
+      song("Ghost", "1", 2, { id: "p5", inSlot: false }),
     ]
     fetchMock.mockResolvedValue(json(data))
     await renderLoaded()
@@ -158,9 +169,7 @@ describe("ResultsClient", () => {
   it("labels an encore pick played in the main set as played elsewhere, with its point", async () => {
     const data = results()
     data.submission.picks = [pick("p2", "Harpua", "ENCORE", true, 1)]
-    data.setlist.songs = [
-      { song: "Harpua", set: "1", position: 3, footnote: "" },
-    ]
+    data.setlist.songs = [song("Harpua", "1", 3, { id: "p2", inSlot: false })]
     fetchMock.mockResolvedValue(json(data))
     await renderLoaded()
     expect(
@@ -169,13 +178,13 @@ describe("ResultsClient", () => {
     expect(screen.getAllByText("+1").length).toBeGreaterThan(0)
   })
 
-  it("puts the badge on the in-slot play of a song played more than once", async () => {
+  it("badges only the song the server matched, not other plays of it", async () => {
     const data = results()
     data.submission.picks = [pick("p5", "Ghost", "OPENER", true, 3, 2)]
     data.setlist.songs = [
-      { song: "Fee", set: "1", position: 1, footnote: "" },
-      { song: "Ghost", set: "1", position: 2, footnote: "" },
-      { song: "Ghost", set: "2", position: 3, footnote: "" },
+      song("Fee", "1", 1),
+      song("Ghost", "1", 2),
+      song("Ghost", "2", 3, { id: "p5", inSlot: true }),
     ]
     fetchMock.mockResolvedValue(json(data))
     await renderLoaded()

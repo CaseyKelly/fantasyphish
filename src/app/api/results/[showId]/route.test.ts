@@ -106,7 +106,7 @@ describe("GET /api/results/[showId]", () => {
     ).toEqual({ userId: "user-1" })
   })
 
-  it("strips HTML from the stored setlist and supports admin submissionId lookups", async () => {
+  it("strips HTML from the stored setlist, marks matched picks, and supports admin submissionId lookups", async () => {
     authMock.mockResolvedValue(sessionFor({ isAdmin: true }))
     db.show.findUnique.mockResolvedValue({
       ...baseShow,
@@ -122,7 +122,15 @@ describe("GET /api/results/[showId]", () => {
     ).json()
     expect(json.setlist).toEqual({
       setlistNotes: "Great & long",
-      songs: [{ song: "Tweezer", set: "1", position: 1, footnote: "tease" }],
+      songs: [
+        {
+          song: "Tweezer",
+          set: "1",
+          position: 1,
+          footnote: "tease",
+          pick: { id: "p1", inSlot: true },
+        },
+      ],
     })
     expect(
       db.show.findUnique.mock.calls[0][0].include.submissions.where
