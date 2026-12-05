@@ -2,7 +2,7 @@ import { getTimezoneForLocation } from "./timezone"
 
 const PHISHNET_API_BASE = "https://api.phish.net/v5"
 
-/** Phish's artist id on phish.net; the shows endpoints also return side projects. */
+/** Phish's artist id on phish.net; its shows and setlists endpoints also return other acts. */
 export const PHISH_ARTIST_ID = 1
 
 interface PhishNetResponse<T> {
@@ -36,6 +36,10 @@ interface PhishNetSetlistSong {
   isreprise: number
   transition: string
   footnote: string
+  // The setlists-by-date endpoint returns every act that played that date
+  // (side projects, guest appearances); see PHISH_ARTIST_ID
+  artistid: number
+  artist_name: string
   // Additional properties from the API response
   showid: number
   showdate: string
@@ -122,13 +126,19 @@ export async function getSetlist(
 ): Promise<PhishNetSetlist | null> {
   try {
     // Format: YYYY-MM-DD
-    const songData = await fetchPhishNet<PhishNetSetlistSong[]>(
+    const allActsRows = await fetchPhishNet<PhishNetSetlistSong[] | null>(
       `/setlists/showdate/${showDate}`,
       // Use no-cache for progressive scoring to get fresh setlist data
       options?.noCache ? { cache: "no-store" } : undefined
     )
+    // Keep only Phish's songs: on a date a side project also played, the
+    // other act's rows come back too (and can sort ahead of Phish's opener).
+    // The API has no artist filter for this endpoint, so filter here.
+    const songData = (allActsRows || []).filter(
+      (song) => song.artistid === PHISH_ARTIST_ID
+    )
 
-    if (songData && songData.length > 0) {
+    if (songData.length > 0) {
       // The API returns an array of song objects, but we need to transform it
       // into a setlist object with a songs array and show metadata
       const firstSong = songData[0]
