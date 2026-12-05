@@ -91,9 +91,17 @@ The scoring logic is split between:
 
 - `Show.setCount` (1-3, default 2) is set by admins on `/admin/shows`; sync-tours never touches it
 - Each opener pick stores which set it's for in `Pick.openerSet` (picks made before this existed are set 1 openers)
-- `validatePicks()` is the single source of truth for a valid submission, shared by `/api/picks` and guest registration
+- `validatePicks()` is the single source of truth for a valid submission's composition; `picksSchema` (`src/lib/submissions.ts`) is the request shape both routes parse
 - Once a show has any submission its set count can only go up (lowering returns 409; nothing changes after lock). Raising leaves existing submissions short an opener: they keep scoring as saved, `getPickUpdateNeeded()` flags them, and the picker shows a banner asking the user to add the new set opener and drop the extra regular pick(s)
 - A set's opener slot settles once the set starts, a later set or the encore starts without that set, or the show is final; an unplayed pick then shows as a miss but still flips to 1 point if the song is played later
+
+### Saving Picks (`src/lib/submissions.ts`)
+
+The only way a player's picks are saved (terms are defined in `CONTEXT.md`). `/api/picks` and guest registration (`/api/auth/register`) both use it:
+
+- `checkPicks()` - Whether picks can be saved: the lock first (`isShowLocked()`), so a locked show says so whatever was sent, then `validatePicks()`, then that every song is in the catalog ("Unknown song")
+- `savePicks()` - Creates or replaces a player's submission and its picks in one transaction, all or nothing. An upsert, retried once on a duplicate-key error, so two first saves at once land on one submission. Never write `Submission`/`Pick` rows for a player's picks anywhere else
+- `writePicks()` - The same save inside a transaction already open (registration creates the player in the same one)
 
 ### Show Lock (`src/lib/show-lock.ts`)
 

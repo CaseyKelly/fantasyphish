@@ -30,6 +30,12 @@ _Avoid_: In progress, active
 A show whose results won't change: every pick is settled and every submission is scored. A show becomes final a while after its last song, or when an admin finalizes it.
 _Avoid_: Complete, done, finished
 
+### Picks
+
+**Submission**:
+One player's picks for one show. A player has at most one per show, and saving again before the show locks replaces the whole thing.
+_Avoid_: Entry, lineup
+
 ### Scoring
 
 **Played**:

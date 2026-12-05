@@ -13,7 +13,9 @@ export const POINTS = {
   REGULAR: 1,
 } as const
 
-export type PickTypeName = "OPENER" | "ENCORE" | "REGULAR"
+export const PICK_TYPES = ["OPENER", "ENCORE", "REGULAR"] as const
+
+export type PickTypeName = (typeof PICK_TYPES)[number]
 
 export interface PickInput {
   songId: string

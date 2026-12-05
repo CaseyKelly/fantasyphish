@@ -16,8 +16,11 @@ Picks lock at the show's lock time (its override, else 7 PM in the venue's
 timezone) or when its setlist starts (`src/lib/show-lock.ts`). Flag any change
 that:
 
-- Lets `POST /api/picks` (`src/app/api/picks/route.ts`) create or modify a
-  submission without checking `isShowLocked(...)` first.
+- Saves a player's picks anywhere but `savePicks()`/`writePicks()`
+  (`src/lib/submissions.ts`),
+  or without `checkPicks()` first — that's where the lock, the pick rules
+  and the song check live, and where the old picks are replaced in the same
+  transaction as the new ones.
 - Computes a lock time from the server's local time or the browser's
   timezone instead of the show's `timezone` (falling back to
   `getTimezoneForLocation(show.state)`).
