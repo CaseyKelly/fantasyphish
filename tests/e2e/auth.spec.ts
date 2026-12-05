@@ -1,4 +1,4 @@
-import { test, expect } from "./helpers/fixtures"
+import { test, expect, uniqueUsername } from "./helpers/fixtures"
 import {
   generateTestEmail,
   waitForEmail,
@@ -213,9 +213,9 @@ test.describe("User Authentication", () => {
     })
   })
 
-  test.skip("should successfully logout user", async ({ page, createUser }) => {
-    const testEmail = `test-logout-${Date.now()}@example.com`
-    const testUsername = `logoutuser${Date.now()}`
+  test("should successfully logout user", async ({ page, createUser }) => {
+    const testUsername = uniqueUsername("logoutuser")
+    const testEmail = `${testUsername}@example.com`
     const testPassword = "TestPassword123!"
 
     // Create user directly in database (no email sent)
@@ -251,8 +251,9 @@ test.describe("User Authentication", () => {
     await expect(page.getByRole("link", { name: /log in/i })).toBeVisible()
     await expect(page.getByRole("link", { name: /sign up/i })).toBeVisible()
 
-    // Try to access protected page - should redirect to login
-    await page.goto("/picks")
+    // A page that requires a session should now redirect to login. Not
+    // /picks: guests can open it, so it can't show the session is gone.
+    await page.goto("/profile")
     await expect(page).toHaveURL(/\/login/, { timeout: 10000 })
   })
 })
