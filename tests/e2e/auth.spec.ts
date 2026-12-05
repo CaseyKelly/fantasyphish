@@ -1,4 +1,4 @@
-import { test, expect } from "./helpers/fixtures"
+import { test, expect, uniqueUsername } from "./helpers/fixtures"
 import {
   generateTestEmail,
   waitForEmail,
@@ -214,8 +214,8 @@ test.describe("User Authentication", () => {
   })
 
   test("should successfully logout user", async ({ page, createUser }) => {
-    const testEmail = `test-logout-${Date.now()}@example.com`
-    const testUsername = `logoutuser${Date.now()}`
+    const testUsername = uniqueUsername("logoutuser")
+    const testEmail = `${testUsername}@example.com`
     const testPassword = "TestPassword123!"
 
     // Create user directly in database (no email sent)
