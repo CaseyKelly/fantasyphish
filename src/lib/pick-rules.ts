@@ -73,6 +73,14 @@ export function isSlotHit(pick: {
   return (pick.pointsEarned ?? 0) >= POINTS[pick.pickType]
 }
 
+/** `isSlotHit()` as a database filter: opener/encore picks that landed in their slot. */
+export function slotHitWhere(pickType: "OPENER" | "ENCORE"): {
+  pickType: "OPENER" | "ENCORE"
+  pointsEarned: { gte: number }
+} {
+  return { pickType, pointsEarned: { gte: POINTS[pickType] } }
+}
+
 /** Opener picks predate `openerSet`; treat a missing value as set 1. */
 export function getOpenerSet(pick: { openerSet?: number | null }): number {
   return pick.openerSet ?? 1

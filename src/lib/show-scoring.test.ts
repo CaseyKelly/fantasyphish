@@ -5,11 +5,11 @@ vi.mock("@/lib/prisma", async () => {
   return { prisma: createPrismaMock() }
 })
 vi.mock("@/lib/achievement-awards", () => ({
-  processPickAchievements: vi.fn(),
+  awardShowPickAchievements: vi.fn(),
 }))
 
 import { prisma } from "@/lib/prisma"
-import { processPickAchievements } from "@/lib/achievement-awards"
+import { awardShowPickAchievements } from "@/lib/achievement-awards"
 import { resetPrismaMock, type PrismaMock } from "@/test-utils/prisma-mock"
 import {
   scoreShow,
@@ -20,7 +20,7 @@ import { ENCORE_FINAL_DELAY_MS, NO_ENCORE_FINAL_DELAY_MS } from "./show-state"
 import type { PhishNetSetlist, PhishNetSetlistSong } from "./phishnet"
 
 const db = prisma as unknown as PrismaMock
-const processMock = vi.mocked(processPickAchievements)
+const awardMock = vi.mocked(awardShowPickAchievements)
 
 const NOW = new Date("2025-07-05T03:00:00Z")
 
@@ -116,8 +116,8 @@ function makeShow(
 
 beforeEach(() => {
   resetPrismaMock(db)
-  processMock.mockReset()
-  processMock.mockResolvedValue({ awarded: 0, errors: 0 })
+  awardMock.mockReset()
+  awardMock.mockResolvedValue([])
   vi.useFakeTimers()
   vi.setSystemTime(NOW)
   vi.spyOn(console, "log").mockImplementation(() => {})
@@ -148,7 +148,8 @@ describe("scoreShow", () => {
       isScored: false,
       lastSongCount: 2,
     })
-    expect(processMock).toHaveBeenCalledTimes(1)
+    expect(awardMock).toHaveBeenCalledTimes(1)
+    expect(awardMock).toHaveBeenCalledWith("show-1")
   })
 
   it("restarts the timer whenever the setlist changes", async () => {
@@ -253,6 +254,7 @@ describe("scoreShow", () => {
     const result = await scoreShow(show, set1Only)
     expect(result.submissionsUpdated).toBe(0)
     expect(db.submission.update).not.toHaveBeenCalled()
+    expect(awardMock).not.toHaveBeenCalled()
   })
 
   it("finalize makes the show final right away", async () => {
@@ -266,28 +268,19 @@ describe("scoreShow", () => {
     expect(db.submission.update.mock.calls[0][0].data.isScored).toBe(true)
   })
 
-  it("passes each pick's previous wasPlayed to achievement processing", async () => {
-    const show = makeShow()
-    show.submissions[0].picks[0].wasPlayed = true
-    await scoreShow(show, withEncore)
-    const [scored] = processMock.mock.calls[0]
-    expect(scored.find((p) => p.id === "pick-1")?.previousWasPlayed).toBe(true)
-    expect(scored.find((p) => p.id === "pick-2")?.previousWasPlayed).toBeNull()
-  })
-
-  it("logs achievement awards and errors without failing", async () => {
-    processMock.mockResolvedValueOnce({ awarded: 2, errors: 1 })
+  it("logs the achievements the show's picks earned", async () => {
+    awardMock.mockResolvedValueOnce([
+      { achievement: "Perfect Opener", awarded: 1, skipped: 3 },
+      { achievement: "Jackpot", awarded: 1, skipped: 0 },
+    ])
     await scoreShow(makeShow(), set1Only)
     expect(console.log).toHaveBeenCalledWith(
       expect.stringContaining("Awarded 2 achievement")
     )
-    expect(console.log).toHaveBeenCalledWith(
-      expect.stringContaining("1 achievement error")
-    )
   })
 
   it("swallows achievement processing exceptions", async () => {
-    processMock.mockRejectedValueOnce(new Error("kaboom"))
+    awardMock.mockRejectedValueOnce(new Error("kaboom"))
     const result = await scoreShow(makeShow(), set1Only)
     expect(result.submissionsUpdated).toBe(1)
     expect(console.error).toHaveBeenCalledWith(
@@ -295,7 +288,7 @@ describe("scoreShow", () => {
       "kaboom"
     )
 
-    processMock.mockRejectedValueOnce("plain")
+    awardMock.mockRejectedValueOnce("plain")
     await scoreShow(makeShow(), set1Only)
     expect(console.error).toHaveBeenCalledWith(
       expect.stringContaining("Achievement processing error"),

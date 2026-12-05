@@ -96,14 +96,13 @@ changed cron route, check that it:
 
 ## Achievements are idempotent
 
-Achievements are awarded inline during scoring (`processPickAchievements` in
-`src/lib/achievement-awards.ts`) and again by the daily backup cron. Any new
-award path must check for an existing `UserAchievement` before creating
-one, as `awardPickAchievement` does. The
-`@@unique([userId, achievementId])` constraint makes duplicate rows
-impossible, so a missing check shows up as a Prisma unique-constraint
-error (`P2002`) that can fail a scoring or backup cron run — check that new
-award code either looks up first or catches that error.
+Every award goes through `grantAchievement()` (or `earnAchievement()` for one
+player) in `src/lib/achievement-awards.ts`, which inserts with
+`skipDuplicates`. Flag new code that writes `UserAchievement` rows directly:
+the `@@unique([userId, achievementId])` constraint turns a second award into
+a Prisma `P2002` error that can fail a scoring or cron run. Show-pick
+achievements must be defined in `SHOW_PICK_RULES` so scoring and the daily
+cron award by the same rule.
 
 ## Database changes need a migration
 

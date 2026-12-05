@@ -13,332 +13,314 @@ import { resetPrismaMock, type PrismaMock } from "@/test-utils/prisma-mock"
 import {
   sanitizeTourName,
   getPlacementSuffix,
-  awardPickAchievement,
-  awardSongPickAchievement,
-  awardTourPlacementAchievement,
-  processPickAchievements,
+  grantAchievement,
+  earnAchievement,
+  awardShowPickAchievements,
+  awardPlayerAchievements,
+  tourPlacementAchievement,
+  SHOW_PICK_RULES,
+  PLAYER_RULES,
 } from "./achievement-awards"
 
 const db = prisma as unknown as PrismaMock
 
 beforeEach(() => {
   resetPrismaMock(db)
+  db.achievement.upsert.mockImplementation(
+    async (args: { create: { slug: string } }) => ({
+      id: `id-${args.create.slug}`,
+    })
+  )
+  db.userAchievement.createMany.mockImplementation(
+    async (args: { data: unknown[] }) => ({ count: args.data.length })
+  )
+  db.pick.findMany.mockResolvedValue([])
   vi.spyOn(console, "log").mockImplementation(() => {})
   vi.spyOn(console, "error").mockImplementation(() => {})
 })
 
 describe("sanitizeTourName", () => {
   it("lowercases and replaces non-alphanumeric runs with a single hyphen", () => {
-    expect(sanitizeTourName("Summer Tour 2025!")).toBe("summer-tour-2025")
+    expect(sanitizeTourName("Summer Tour 2025")).toBe("summer-tour-2025")
   })
 
   it("strips leading/trailing hyphens", () => {
-    expect(sanitizeTourName("  Fall Tour  ")).toBe("fall-tour")
+    expect(sanitizeTourName("  NYE Run!  ")).toBe("nye-run")
   })
 
   it("collapses consecutive separators into one hyphen", () => {
-    expect(sanitizeTourName("NYE Run -- 2025")).toBe("nye-run-2025")
+    expect(sanitizeTourName("Fall -- Tour")).toBe("fall-tour")
   })
 })
 
 describe("getPlacementSuffix", () => {
-  it.each([
-    [1, "champion"],
-    [2, "runner-up"],
-    [3, "third-place"],
-  ] as const)("placement %d -> %s", (placement, suffix) => {
-    expect(getPlacementSuffix(placement)).toBe(suffix)
+  it("maps placements to slug suffixes", () => {
+    expect(getPlacementSuffix(1)).toBe("champion")
+    expect(getPlacementSuffix(2)).toBe("runner-up")
+    expect(getPlacementSuffix(3)).toBe("third-place")
   })
 })
 
-describe("awardPickAchievement", () => {
-  it("awards PERFECT_OPENER for an opener pick the user doesn't have yet", async () => {
-    db.achievement.upsert.mockResolvedValue({ id: "ach-1" })
-    db.userAchievement.findUnique.mockResolvedValue(null)
+describe("grantAchievement", () => {
+  it("refreshes the achievement from its definition and awards only new players", async () => {
+    db.userAchievement.createMany.mockResolvedValue({ count: 1 })
 
-    const result = await awardPickAchievement("user-1", "OPENER", {
-      songName: "Tweezer",
+    const result = await grantAchievement("JACKPOT", [
+      { userId: "u1", metadata: { songName: "Harpua" } },
+      { userId: "u2" },
+    ])
+
+    expect(result).toEqual({ achievement: "Jackpot", awarded: 1, skipped: 1 })
+    expect(db.achievement.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { slug: "jackpot" },
+        update: expect.objectContaining({ name: "Jackpot", icon: "Cat" }),
+      })
+    )
+    expect(db.userAchievement.createMany).toHaveBeenCalledWith({
+      data: [
+        {
+          userId: "u1",
+          achievementId: "id-jackpot",
+          metadata: { songName: "Harpua" },
+        },
+        { userId: "u2", achievementId: "id-jackpot", metadata: {} },
+      ],
+      skipDuplicates: true,
+    })
+  })
+
+  it("still refreshes the achievement when nobody earns it", async () => {
+    const result = await grantAchievement("ICCULUS", [])
+
+    expect(result).toEqual({
+      achievement: "Helping Friendly Book",
+      awarded: 0,
+      skipped: 0,
+    })
+    expect(db.achievement.upsert).toHaveBeenCalled()
+    expect(db.userAchievement.createMany).not.toHaveBeenCalled()
+  })
+
+  it("stores a definition's metadata on the achievement itself", async () => {
+    await grantAchievement(
+      tourPlacementAchievement({ id: "t1", name: "Summer Tour" }, 2),
+      [{ userId: "u1" }]
+    )
+
+    expect(db.achievement.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { slug: "summer-tour-runner-up" },
+        create: expect.objectContaining({
+          metadata: { tourId: "t1", tourName: "Summer Tour", placement: 2 },
+        }),
+      })
+    )
+  })
+
+  it("throws when the database fails", async () => {
+    db.userAchievement.createMany.mockRejectedValue(new Error("boom"))
+    await expect(
+      grantAchievement("ICCULUS", [{ userId: "u1" }])
+    ).rejects.toThrow("boom")
+  })
+})
+
+describe("earnAchievement", () => {
+  it("reports whether the player earned it just now", async () => {
+    expect(await earnAchievement("u1", "DONUT_DEVOTEE", { score: 25 })).toBe(
+      true
+    )
+    expect(db.userAchievement.createMany).toHaveBeenCalledWith({
+      data: [
+        {
+          userId: "u1",
+          achievementId: "id-donut-devotee",
+          metadata: { score: 25 },
+        },
+      ],
+      skipDuplicates: true,
     })
 
-    expect(result).toEqual({ awarded: true })
-    expect(db.achievement.upsert.mock.calls[0][0].where).toEqual({
-      slug: "perfect-opener",
-    })
-    expect(db.userAchievement.create).toHaveBeenCalledWith({
-      data: {
-        userId: "user-1",
-        achievementId: "ach-1",
-        metadata: { songName: "Tweezer" },
+    db.userAchievement.createMany.mockResolvedValue({ count: 0 })
+    expect(await earnAchievement("u1", "DONUT_DEVOTEE")).toBe(false)
+  })
+
+  it("logs a failure instead of throwing", async () => {
+    db.achievement.upsert.mockRejectedValue(new Error("down"))
+
+    expect(await earnAchievement("u1", "ICCULUS")).toBe(false)
+    expect(console.error).toHaveBeenCalledWith(
+      expect.stringContaining("Error awarding ICCULUS to user u1"),
+      expect.objectContaining({ message: "down" })
+    )
+  })
+})
+
+describe("awardShowPickAchievements", () => {
+  const pick = (userId: string, showDate: string, songName = "Tweezer") => ({
+    song: { name: songName },
+    submission: {
+      userId,
+      show: { showDate: new Date(showDate), venue: "MSG" },
+    },
+  })
+
+  it("checks every rule against all shows, skipping test venues", async () => {
+    const results = await awardShowPickAchievements()
+
+    expect(results.map((r) => r.achievement)).toEqual([
+      "Perfect Opener",
+      "Perfect Closer",
+      "Jackpot",
+    ])
+    expect(db.pick.findMany).toHaveBeenCalledTimes(3)
+    const where = db.pick.findMany.mock.calls[0][0].where
+    expect(where.AND).toEqual([
+      SHOW_PICK_RULES.PERFECT_OPENER,
+      {
+        submission: {
+          show: { NOT: { venue: { contains: "Test Venue" } } },
+        },
       },
-    })
+    ])
   })
 
-  it("uses PERFECT_CLOSER for encore picks and defaults metadata to {}", async () => {
-    db.achievement.upsert.mockResolvedValue({ id: "ach-2" })
-    db.userAchievement.findUnique.mockResolvedValue(null)
+  it("orders picks by show date, then set, then id, so the first is stable", async () => {
+    await awardShowPickAchievements()
 
-    await awardPickAchievement("user-1", "ENCORE")
-
-    expect(db.achievement.upsert.mock.calls[0][0].where).toEqual({
-      slug: "perfect-closer",
-    })
-    expect(db.userAchievement.create.mock.calls[0][0].data.metadata).toEqual({})
+    expect(db.pick.findMany.mock.calls[0][0].orderBy).toEqual([
+      { submission: { show: { showDate: "asc" } } },
+      { openerSet: "asc" },
+      { id: "asc" },
+    ])
   })
 
-  it("is idempotent when the user already has it", async () => {
-    db.achievement.upsert.mockResolvedValue({ id: "ach-1" })
-    db.userAchievement.findUnique.mockResolvedValue({ id: "ua-1" })
+  it("limits the picks to one show when given", async () => {
+    await awardShowPickAchievements("show-1")
 
-    expect(await awardPickAchievement("user-1", "OPENER")).toEqual({
-      awarded: false,
-    })
-    expect(db.userAchievement.create).not.toHaveBeenCalled()
-  })
-
-  it("returns the error message instead of throwing", async () => {
-    db.achievement.upsert.mockRejectedValue(new Error("db down"))
-    expect(await awardPickAchievement("user-1", "OPENER")).toEqual({
-      awarded: false,
-      error: "db down",
-    })
-  })
-
-  it("stringifies non-Error throws", async () => {
-    db.achievement.upsert.mockRejectedValue("boom")
-    expect(await awardPickAchievement("user-1", "OPENER")).toEqual({
-      awarded: false,
-      error: "boom",
-    })
-  })
-})
-
-describe("awardSongPickAchievement", () => {
-  it("awards the given slug with metadata", async () => {
-    db.achievement.upsert.mockResolvedValue({ id: "ach-j" })
-    db.userAchievement.findUnique.mockResolvedValue(null)
-
-    expect(
-      await awardSongPickAchievement("user-1", "JACKPOT", {
-        songName: "Harpua",
-      })
-    ).toEqual({ awarded: true })
-    expect(db.achievement.upsert.mock.calls[0][0].where).toEqual({
-      slug: "jackpot",
-    })
-    expect(db.userAchievement.create.mock.calls[0][0].data.metadata).toEqual({
-      songName: "Harpua",
-    })
-  })
-
-  it("defaults metadata to {}", async () => {
-    db.achievement.upsert.mockResolvedValue({ id: "ach-j" })
-    db.userAchievement.findUnique.mockResolvedValue(null)
-    await awardSongPickAchievement("user-1", "JACKPOT")
-    expect(db.userAchievement.create.mock.calls[0][0].data.metadata).toEqual({})
-  })
-
-  it("skips users who already have it", async () => {
-    db.achievement.upsert.mockResolvedValue({ id: "ach-j" })
-    db.userAchievement.findUnique.mockResolvedValue({ id: "ua" })
-    expect(await awardSongPickAchievement("user-1", "JACKPOT")).toEqual({
-      awarded: false,
-    })
-  })
-
-  it("returns errors instead of throwing", async () => {
-    db.achievement.upsert.mockRejectedValue(new Error("nope"))
-    expect(await awardSongPickAchievement("user-1", "JACKPOT")).toEqual({
-      awarded: false,
-      error: "nope",
-    })
-    db.achievement.upsert.mockRejectedValue(42)
-    expect(await awardSongPickAchievement("user-1", "JACKPOT")).toEqual({
-      awarded: false,
-      error: "42",
-    })
-  })
-})
-
-describe("awardTourPlacementAchievement", () => {
-  it.each([
-    [1, "summer-tour-2025-champion", "Summer Tour 2025 Champion", "🥇"],
-    [2, "summer-tour-2025-runner-up", "Summer Tour 2025 Runner-Up", "🥈"],
-    [3, "summer-tour-2025-third-place", "Summer Tour 2025 Third Place", "🥉"],
-  ] as const)(
-    "placement %d upserts slug %s",
-    async (placement, slug, name, icon) => {
-      db.achievement.upsert.mockResolvedValue({ id: "ach-t" })
-      db.userAchievement.findUnique.mockResolvedValue(null)
-
-      const result = await awardTourPlacementAchievement(
-        "user-1",
-        "tour-1",
-        "Summer Tour 2025",
-        placement,
-        { totalPoints: 40 }
-      )
-
-      expect(result).toEqual({ awarded: true })
-      const args = db.achievement.upsert.mock.calls[0][0]
-      expect(args.where).toEqual({ slug })
-      expect(args.create).toMatchObject({
-        name,
-        icon,
-        category: "RANKING",
-        metadata: { tourId: "tour-1", tourName: "Summer Tour 2025", placement },
-      })
-      expect(db.userAchievement.create.mock.calls[0][0].data.metadata).toEqual({
-        totalPoints: 40,
+    for (const [args] of db.pick.findMany.mock.calls) {
+      expect(args.where.AND).toContainEqual({
+        submission: { showId: "show-1" },
       })
     }
-  )
-
-  it("defaults metadata to {} and skips existing awards", async () => {
-    db.achievement.upsert.mockResolvedValue({ id: "ach-t" })
-    db.userAchievement.findUnique.mockResolvedValueOnce(null)
-    await awardTourPlacementAchievement("u", "t", "Fall", 1)
-    expect(db.userAchievement.create.mock.calls[0][0].data.metadata).toEqual({})
-
-    db.userAchievement.findUnique.mockResolvedValueOnce({ id: "ua" })
-    expect(await awardTourPlacementAchievement("u", "t", "Fall", 1)).toEqual({
-      awarded: false,
-    })
   })
 
-  it("returns errors instead of throwing", async () => {
-    db.achievement.upsert.mockRejectedValue(new Error("bad"))
-    expect(await awardTourPlacementAchievement("u", "t", "Fall", 2)).toEqual({
-      awarded: false,
-      error: "bad",
+  it("grants once per player, recording the first show they earned it at", async () => {
+    db.pick.findMany.mockImplementation(
+      async (args: { where: { AND: unknown[] } }) =>
+        args.where.AND[0] === SHOW_PICK_RULES.JACKPOT
+          ? [
+              pick("u1", "2025-07-04T00:00:00Z", "Harpua"),
+              pick("u1", "2025-08-01T00:00:00Z", "Harpua"),
+              pick("u2", "2025-08-01T00:00:00Z", "Harpua"),
+            ]
+          : []
+    )
+
+    const results = await awardShowPickAchievements()
+
+    expect(results[2]).toEqual({
+      achievement: "Jackpot",
+      awarded: 2,
+      skipped: 0,
     })
-    db.achievement.upsert.mockRejectedValue("str")
-    expect(await awardTourPlacementAchievement("u", "t", "Fall", 2)).toEqual({
-      awarded: false,
-      error: "str",
+    expect(db.userAchievement.createMany).toHaveBeenCalledTimes(1)
+    expect(db.userAchievement.createMany).toHaveBeenCalledWith({
+      data: [
+        {
+          userId: "u1",
+          achievementId: "id-jackpot",
+          metadata: {
+            showDate: "2025-07-04T00:00:00.000Z",
+            venue: "MSG",
+            songName: "Harpua",
+          },
+        },
+        {
+          userId: "u2",
+          achievementId: "id-jackpot",
+          metadata: {
+            showDate: "2025-08-01T00:00:00.000Z",
+            venue: "MSG",
+            songName: "Harpua",
+          },
+        },
+      ],
+      skipDuplicates: true,
     })
   })
 })
 
-describe("processPickAchievements", () => {
-  const submission = {
-    userId: "user-1",
-    show: { showDate: new Date("2025-07-04"), venue: "MSG" },
-    picks: [
-      { id: "p-open", pickType: "OPENER" as const, song: { name: "Tweezer" } },
-      { id: "p-enc", pickType: "ENCORE" as const, song: { name: "Harpua" } },
-      { id: "p-reg", pickType: "REGULAR" as const, song: { name: "Fee" } },
-      { id: "p-harp", pickType: "REGULAR" as const, song: { name: "harpua!" } },
-    ],
-  }
+describe("awardPlayerAchievements", () => {
+  it("grants each player achievement to everyone its rule matches", async () => {
+    db.user.findMany
+      .mockResolvedValueOnce([{ id: "u1" }, { id: "u2" }])
+      .mockResolvedValueOnce([{ id: "u3" }])
+      .mockResolvedValueOnce([])
 
-  beforeEach(() => {
-    db.achievement.upsert.mockImplementation(
-      async (args: { where: { slug: string } }) => ({ id: args.where.slug })
-    )
-    db.userAchievement.findUnique.mockResolvedValue(null)
+    const results = await awardPlayerAchievements()
+
+    expect(db.user.findMany).toHaveBeenNthCalledWith(1, {
+      where: PLAYER_RULES.ICCULUS,
+      select: { id: true },
+    })
+    expect(db.user.findMany).toHaveBeenNthCalledWith(2, {
+      where: PLAYER_RULES.SAMPLE_IN_A_JAR,
+      select: { id: true },
+    })
+    expect(db.user.findMany).toHaveBeenNthCalledWith(3, {
+      where: { easterEggScore: { score: { gte: 20 } } },
+      select: { id: true },
+    })
+    expect(results).toEqual([
+      { achievement: "Helping Friendly Book", awarded: 2, skipped: 0 },
+      { achievement: "Sample in a Jar", awarded: 1, skipped: 0 },
+      { achievement: "Donut Devotee", awarded: 0, skipped: 0 },
+    ])
+  })
+})
+
+describe("SHOW_PICK_RULES", () => {
+  it("only counts opener and encore picks that landed in their slot", () => {
+    expect(SHOW_PICK_RULES.PERFECT_OPENER).toEqual({
+      pickType: "OPENER",
+      pointsEarned: { gte: 3 },
+    })
+    expect(SHOW_PICK_RULES.PERFECT_CLOSER).toEqual({
+      pickType: "ENCORE",
+      pointsEarned: { gte: 3 },
+    })
   })
 
-  it("awards opener/closer and JACKPOT only for picks that just became correct", async () => {
-    const result = await processPickAchievements(
-      [
-        {
-          id: "p-open",
-          wasPlayed: true,
-          previousWasPlayed: null,
-          pointsEarned: 3,
-          previousPointsEarned: null,
-        },
-        // Encore + Harpua: earns both PERFECT_CLOSER and JACKPOT
-        {
-          id: "p-enc",
-          wasPlayed: true,
-          previousWasPlayed: false,
-          pointsEarned: 3,
-          previousPointsEarned: 0,
-        },
-        // Regular non-Harpua: no achievement
-        { id: "p-reg", wasPlayed: true, pointsEarned: 1 },
-        // Already correct last run: skipped
-        {
-          id: "p-harp",
-          wasPlayed: true,
-          previousWasPlayed: true,
-          pointsEarned: 1,
-          previousPointsEarned: 1,
-        },
-        // Not played: skipped
-        { id: "missing", wasPlayed: false, pointsEarned: 0 },
-      ],
-      submission
-    )
-
-    expect(result).toEqual({ awarded: 3, errors: 0 })
-    const slugs = db.achievement.upsert.mock.calls.map(
-      (c) => (c[0] as { where: { slug: string } }).where.slug
-    )
-    expect(slugs).toEqual(["perfect-opener", "perfect-closer", "jackpot"])
+  it("matches Harpua by its catalog song, played anywhere", () => {
+    expect(SHOW_PICK_RULES.JACKPOT).toEqual({
+      wasPlayed: true,
+      song: { slug: "harpua" },
+    })
   })
+})
 
-  it("only awards opener/closer when the pick lands in its slot", async () => {
-    const result = await processPickAchievements(
-      [
-        // Played elsewhere in the show: regular points, no PERFECT_OPENER
-        { id: "p-open", wasPlayed: true, pointsEarned: 1 },
-        // Played elsewhere, then landed in its slot later: PERFECT_CLOSER
-        // even though wasPlayed was already true (no JACKPOT - that one
-        // follows wasPlayed, which didn't change)
-        {
-          id: "p-enc",
-          wasPlayed: true,
-          previousWasPlayed: true,
-          pointsEarned: 3,
-          previousPointsEarned: 1,
-        },
-      ],
-      submission
-    )
-
-    const slugs = db.achievement.upsert.mock.calls.map(
-      (c) => (c[0] as { where: { slug: string } }).where.slug
-    )
-    expect(slugs).toEqual(["perfect-closer"])
-    expect(result).toEqual({ awarded: 1, errors: 0 })
-  })
-
-  it("ignores scored picks that aren't in the submission", async () => {
+describe("tourPlacementAchievement", () => {
+  it("names one achievement per tour and podium rank", () => {
     expect(
-      await processPickAchievements(
-        [{ id: "unknown", wasPlayed: true, pointsEarned: 1 }],
-        submission
-      )
-    ).toEqual({ awarded: 0, errors: 0 })
-  })
-
-  it("counts errors and treats already-owned achievements as non-errors", async () => {
-    db.userAchievement.findUnique.mockResolvedValueOnce({ id: "owned" })
-    db.achievement.upsert
-      .mockImplementationOnce(async () => ({ id: "x" }))
-      .mockRejectedValueOnce(new Error("closer fail"))
-      .mockRejectedValueOnce(new Error("jackpot fail"))
-
-    const result = await processPickAchievements(
-      [
-        { id: "p-open", wasPlayed: true, pointsEarned: 3 },
-        { id: "p-enc", wasPlayed: true, pointsEarned: 3 },
-      ],
-      submission
-    )
-
-    expect(result).toEqual({ awarded: 0, errors: 2 })
-  })
-
-  it("does not count a JACKPOT the user already owns", async () => {
-    db.userAchievement.findUnique.mockResolvedValue({ id: "owned" })
+      tourPlacementAchievement({ id: "t1", name: "Fall Tour" }, 1)
+    ).toEqual({
+      slug: "fall-tour-champion",
+      name: "Fall Tour Champion",
+      description: "1st place in Fall Tour",
+      icon: "🥇",
+      category: "RANKING",
+      metadata: { tourId: "t1", tourName: "Fall Tour", placement: 1 },
+    })
     expect(
-      await processPickAchievements(
-        [{ id: "p-harp", wasPlayed: true, pointsEarned: 1 }],
-        submission
-      )
-    ).toEqual({ awarded: 0, errors: 0 })
+      tourPlacementAchievement({ id: "t1", name: "Fall Tour" }, 3)
+    ).toEqual(
+      expect.objectContaining({
+        slug: "fall-tour-third-place",
+        name: "Fall Tour Third Place",
+        icon: "🥉",
+      })
+    )
   })
 })

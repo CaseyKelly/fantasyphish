@@ -9,7 +9,6 @@
 import { PrismaClient } from "@prisma/client"
 import { PrismaPg } from "@prisma/adapter-pg"
 import { config } from "dotenv"
-import { ACHIEVEMENT_DEFINITIONS } from "../src/lib/achievements"
 
 // Load environment variables from .env.local
 config({ path: ".env.local" })
@@ -24,73 +23,25 @@ async function main() {
 
   console.log(`⭐ Awarding Founding Member achievement to: ${username}`)
 
-  // Find the user
-  const user = await prisma.user.findUnique({
-    where: { username },
-  })
-
+  const user = await prisma.user.findUnique({ where: { username } })
   if (!user) {
     console.error(`❌ User not found: ${username}`)
     process.exit(1)
   }
 
-  console.log(`✓ Found user: ${user.username} (${user.email})`)
-
-  const achievementDef = ACHIEVEMENT_DEFINITIONS.FOUNDING_MEMBER
-
-  // Create or get the achievement record
-  const achievement = await prisma.achievement.upsert({
-    where: { slug: achievementDef.slug },
-    update: {
-      name: achievementDef.name,
-      description: achievementDef.description,
-      icon: achievementDef.icon,
-      category: achievementDef.category,
-      metadata: achievementDef.metadata,
+  const { grantAchievement } = await import("../src/lib/achievement-awards.js")
+  const { achievement, awarded } = await grantAchievement("FOUNDING_MEMBER", [
+    {
+      userId: user.id,
+      metadata: { awardedBy: "script", awardedAt: new Date().toISOString() },
     },
-    create: {
-      slug: achievementDef.slug,
-      name: achievementDef.name,
-      description: achievementDef.description,
-      icon: achievementDef.icon,
-      category: achievementDef.category,
-      metadata: achievementDef.metadata,
-    },
-  })
+  ])
 
-  console.log(`✓ Achievement record ready: ${achievement.name}`)
-
-  // Award achievement to the user
-  try {
-    const userAchievement = await prisma.userAchievement.create({
-      data: {
-        userId: user.id,
-        achievementId: achievement.id,
-        metadata: {
-          awardedBy: "script",
-          awardedAt: new Date().toISOString(),
-        },
-      },
-    })
-
-    console.log(`\n✨ Success!`)
-    console.log(
-      `   ${achievement.icon} ${achievement.name} awarded to ${user.username}`
-    )
-    console.log(`   Earned at: ${userAchievement.earnedAt.toISOString()}`)
-  } catch (error: unknown) {
-    if (
-      error &&
-      typeof error === "object" &&
-      "code" in error &&
-      error.code === "P2002"
-    ) {
-      console.log(`\n✓ User already has this achievement`)
-    } else {
-      console.error(`\n❌ Error awarding achievement:`, error)
-      throw error
-    }
-  }
+  console.log(
+    awarded > 0
+      ? `✨ ${achievement} awarded to ${user.username}`
+      : `✓ ${user.username} already has this achievement`
+  )
 }
 
 main()

@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest"
 import {
   describePickUpdateNeeded,
   isSlotHit,
+  slotHitWhere,
   getMaxPoints,
   getOpenerLabel,
   getOpenerSets,
@@ -152,6 +153,21 @@ describe("describePickUpdateNeeded", () => {
         extraRegularPicks: 2,
       })
     ).toBe("Choose Set 2 and Set 3 openers and remove 2 regular picks")
+  })
+})
+
+describe("slotHitWhere", () => {
+  it("matches the picks isSlotHit counts as slot hits", () => {
+    expect(slotHitWhere("OPENER")).toEqual({
+      pickType: "OPENER",
+      pointsEarned: { gte: 3 },
+    })
+    expect(slotHitWhere("ENCORE")).toEqual({
+      pickType: "ENCORE",
+      pointsEarned: { gte: 3 },
+    })
+    expect(isSlotHit({ pickType: "OPENER", pointsEarned: 3 })).toBe(true)
+    expect(isSlotHit({ pickType: "OPENER", pointsEarned: 1 })).toBe(false)
   })
 })
 

@@ -1,256 +1,230 @@
+import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
-import { ACHIEVEMENT_DEFINITIONS, AchievementSlug } from "@/lib/achievements"
-import { PickType, Prisma } from "@prisma/client"
-import { normalizeSongName } from "@/lib/phishnet"
-import { isSlotHit } from "@/lib/pick-rules"
+import { withRetry } from "@/lib/db-retry"
+import {
+  ACHIEVEMENT_DEFINITIONS,
+  DONUT_DEVOTEE_THRESHOLD,
+  type AchievementDefinition,
+  type AchievementSlug,
+} from "@/lib/achievements"
+import { slotHitWhere } from "@/lib/pick-rules"
+import { TEST_VENUE_MARKER } from "@/lib/streaks"
 
-/**
- * Award opener or closer achievement to a user
- * This is idempotent - safe to call multiple times
- */
-export async function awardPickAchievement(
-  userId: string,
-  pickType: "OPENER" | "ENCORE",
-  metadata?: {
-    showDate?: Date
-    venue?: string
-    songName?: string
-  }
-): Promise<{ awarded: boolean; error?: string }> {
-  try {
-    // Determine which achievement to award
-    const achievementSlug =
-      pickType === "OPENER" ? "PERFECT_OPENER" : "PERFECT_CLOSER"
-    const achievementDef = ACHIEVEMENT_DEFINITIONS[achievementSlug]
+// The only way a player earns an achievement (terms are defined in
+// CONTEXT.md). Every grant is idempotent and nothing here ever takes one away.
 
-    // 1. Get or create the achievement record
-    const achievement = await prisma.achievement.upsert({
-      where: { slug: achievementDef.slug },
-      update: {
-        name: achievementDef.name,
-        description: achievementDef.description,
-        icon: achievementDef.icon,
-        category: achievementDef.category,
-      },
-      create: {
-        slug: achievementDef.slug,
-        name: achievementDef.name,
-        description: achievementDef.description,
-        icon: achievementDef.icon,
-        category: achievementDef.category,
-      },
-    })
-
-    // 2. Check if user already has this achievement
-    const existing = await prisma.userAchievement.findUnique({
-      where: {
-        userId_achievementId: {
-          userId,
-          achievementId: achievement.id,
-        },
-      },
-    })
-
-    if (existing) {
-      // User already has this achievement
-      return { awarded: false }
-    }
-
-    // 3. Award the achievement
-    await prisma.userAchievement.create({
-      data: {
-        userId,
-        achievementId: achievement.id,
-        metadata: metadata || {},
-      },
-    })
-
-    return { awarded: true }
-  } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : String(error)
-    console.error(
-      `[AwardPickAchievement] Error awarding ${pickType} achievement:`,
-      errorMessage
-    )
-    return { awarded: false, error: errorMessage }
-  }
+export interface AchievementGrant {
+  userId: string
+  /** What the player did to earn it, e.g. the show and song. */
+  metadata?: Prisma.InputJsonValue
 }
 
-/**
- * Award a one-off achievement tied to picking a specific song
- * This is idempotent - safe to call multiple times
- */
-export async function awardSongPickAchievement(
-  userId: string,
-  achievementSlug: AchievementSlug,
-  metadata?: Record<string, unknown>
-): Promise<{ awarded: boolean; error?: string }> {
-  try {
-    const achievementDef = ACHIEVEMENT_DEFINITIONS[achievementSlug]
-
-    // 1. Get or create the achievement record
-    const achievement = await prisma.achievement.upsert({
-      where: { slug: achievementDef.slug },
-      update: {
-        name: achievementDef.name,
-        description: achievementDef.description,
-        icon: achievementDef.icon,
-        category: achievementDef.category,
-      },
-      create: {
-        slug: achievementDef.slug,
-        name: achievementDef.name,
-        description: achievementDef.description,
-        icon: achievementDef.icon,
-        category: achievementDef.category,
-      },
-    })
-
-    // 2. Check if user already has this achievement
-    const existing = await prisma.userAchievement.findUnique({
-      where: {
-        userId_achievementId: {
-          userId,
-          achievementId: achievement.id,
-        },
-      },
-    })
-
-    if (existing) {
-      // User already has this achievement
-      return { awarded: false }
-    }
-
-    // 3. Award the achievement
-    await prisma.userAchievement.create({
-      data: {
-        userId,
-        achievementId: achievement.id,
-        metadata: (metadata || {}) as Prisma.InputJsonValue,
-      },
-    })
-
-    return { awarded: true }
-  } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : String(error)
-    console.error(
-      `[AwardSongPickAchievement] Error awarding ${achievementSlug} achievement:`,
-      errorMessage
-    )
-    return { awarded: false, error: errorMessage }
-  }
-}
-
-/**
- * Process achievement awards for picks that were just scored
- * Call this after updating picks in the scoring endpoint
- */
-export async function processPickAchievements(
-  scoredPicks: Array<{
-    id: string
-    wasPlayed: boolean | null
-    previousWasPlayed?: boolean | null
-    pointsEarned: number
-    previousPointsEarned?: number | null
-  }>,
-  submission: {
-    userId: string
-    show: {
-      showDate: Date
-      venue: string
-    }
-    picks: Array<{
-      id: string
-      pickType: PickType
-      song: {
-        name: string
-      }
-    }>
-  }
-): Promise<{
+export interface GrantResult {
+  achievement: string
+  /** Players who earned it now. */
   awarded: number
-  errors: number
-}> {
-  let awarded = 0
-  let errors = 0
+  /** Players who already had it. */
+  skipped: number
+}
 
-  for (const scoredPick of scoredPicks) {
-    // Find the full pick details
-    const pick = submission.picks.find((p) => p.id === scoredPick.id)
-    if (!pick) continue
-
-    // Perfect opener/closer only for a pick that just landed in its slot -
-    // an opener/encore pick played elsewhere in the show doesn't count
-    if (
-      (pick.pickType === "OPENER" || pick.pickType === "ENCORE") &&
-      isSlotHit({
-        pickType: pick.pickType,
-        pointsEarned: scoredPick.pointsEarned,
-      }) &&
-      !isSlotHit({
-        pickType: pick.pickType,
-        pointsEarned: scoredPick.previousPointsEarned,
-      })
-    ) {
-      const result = await awardPickAchievement(
-        submission.userId,
-        pick.pickType,
-        {
-          showDate: submission.show.showDate,
-          venue: submission.show.venue,
-          songName: pick.song.name,
-        }
-      )
-
-      if (result.awarded) {
-        awarded++
-        console.log(
-          `[ProcessPickAchievements] ✓ Awarded ${pick.pickType} achievement to user ${submission.userId}`
-        )
-      } else if (result.error) {
-        errors++
-        console.error(
-          `[ProcessPickAchievements] ✗ Failed to award ${pick.pickType} achievement:`,
-          result.error
-        )
-      }
-      // If result.awarded is false but no error, user already has achievement (not an error)
-    }
-
-    // Only award if pick just became correct (changed from null/false to true)
-    if (
-      scoredPick.wasPlayed === true &&
-      scoredPick.previousWasPlayed !== true
-    ) {
-      if (normalizeSongName(pick.song.name) === normalizeSongName("Harpua")) {
-        const result = await awardSongPickAchievement(
-          submission.userId,
-          "JACKPOT",
-          {
-            showDate: submission.show.showDate,
-            venue: submission.show.venue,
-            songName: pick.song.name,
-          }
-        )
-
-        if (result.awarded) {
-          awarded++
-          console.log(
-            `[ProcessPickAchievements] ✓ Awarded JACKPOT achievement to user ${submission.userId}`
-          )
-        } else if (result.error) {
-          errors++
-          console.error(
-            `[ProcessPickAchievements] ✗ Failed to award JACKPOT achievement:`,
-            result.error
-          )
-        }
-        // If result.awarded is false but no error, user already has achievement (not an error)
-      }
-    }
+/**
+ * Give an achievement to each of these players who doesn't have it yet. The
+ * achievement's own row is created, or refreshed from its definition, first.
+ */
+export async function grantAchievement(
+  achievement: AchievementSlug | AchievementDefinition,
+  grants: AchievementGrant[]
+): Promise<GrantResult> {
+  const def: AchievementDefinition =
+    typeof achievement === "string"
+      ? ACHIEVEMENT_DEFINITIONS[achievement]
+      : achievement
+  const fields = {
+    name: def.name,
+    description: def.description,
+    icon: def.icon,
+    category: def.category,
+    ...(def.metadata && {
+      metadata: def.metadata as Prisma.InputJsonValue,
+    }),
   }
 
-  return { awarded, errors }
+  const row = await withRetry(
+    () =>
+      prisma.achievement.upsert({
+        where: { slug: def.slug },
+        update: fields,
+        create: { slug: def.slug, ...fields },
+      }),
+    { operationName: `upsert achievement ${def.slug}` }
+  )
+
+  if (grants.length === 0) {
+    return { achievement: def.name, awarded: 0, skipped: 0 }
+  }
+
+  const { count: awarded } = await withRetry(
+    () =>
+      prisma.userAchievement.createMany({
+        data: grants.map(({ userId, metadata }) => ({
+          userId,
+          achievementId: row.id,
+          metadata: metadata ?? {},
+        })),
+        skipDuplicates: true,
+      }),
+    { operationName: `award ${def.slug} to ${grants.length} user(s)` }
+  )
+
+  return { achievement: def.name, awarded, skipped: grants.length - awarded }
+}
+
+/**
+ * Give one player an achievement for something they just did. Never throws:
+ * a failure is logged, and the daily award-achievements cron catches it up
+ * for achievements it has a rule for (see PLAYER_RULES).
+ */
+export async function earnAchievement(
+  userId: string,
+  achievement: AchievementSlug,
+  metadata?: Prisma.InputJsonValue
+): Promise<boolean> {
+  try {
+    const { awarded } = await grantAchievement(achievement, [
+      { userId, metadata },
+    ])
+    return awarded > 0
+  } catch (error) {
+    console.error(
+      `[EarnAchievement] Error awarding ${achievement} to user ${userId}:`,
+      error
+    )
+    return false
+  }
+}
+
+/** Achievements earned by something on the player's account. */
+export type PlayerAchievement = "ICCULUS" | "SAMPLE_IN_A_JAR" | "DONUT_DEVOTEE"
+
+/** Which players have earned each player achievement. */
+export const PLAYER_RULES: Record<PlayerAchievement, Prisma.UserWhereInput> = {
+  // Email reminders or push notifications turned on
+  ICCULUS: {
+    OR: [{ emailPickReminders: true }, { pushSubscriptions: { some: {} } }],
+  },
+  // Voted in any site poll
+  SAMPLE_IN_A_JAR: { pollVotes: { some: {} } },
+  // Best Donut Catch score reached the threshold
+  DONUT_DEVOTEE: {
+    easterEggScore: { score: { gte: DONUT_DEVOTEE_THRESHOLD } },
+  },
+}
+
+/** Award every player achievement to everyone its rule says has earned it. */
+export async function awardPlayerAchievements(): Promise<GrantResult[]> {
+  const results: GrantResult[] = []
+  for (const [achievement, where] of Object.entries(PLAYER_RULES) as [
+    PlayerAchievement,
+    Prisma.UserWhereInput,
+  ][]) {
+    const users = await withRetry(
+      () => prisma.user.findMany({ where, select: { id: true } }),
+      { operationName: `find users earning ${achievement}` }
+    )
+    results.push(
+      await grantAchievement(
+        achievement,
+        users.map((user) => ({ userId: user.id }))
+      )
+    )
+  }
+  return results
+}
+
+/** Achievements earned by a single pick at a show. */
+export type ShowPickAchievement =
+  "PERFECT_OPENER" | "PERFECT_CLOSER" | "JACKPOT"
+
+/** Which picks earn each show-pick achievement. */
+export const SHOW_PICK_RULES: Record<
+  ShowPickAchievement,
+  Prisma.PickWhereInput
+> = {
+  // Landed in its slot: an opener pick played elsewhere only earns 1 point
+  PERFECT_OPENER: slotHitWhere("OPENER"),
+  PERFECT_CLOSER: slotHitWhere("ENCORE"),
+  // Harpua played anywhere in the show, matched by its catalog song (the
+  // slug comes from phish.net) rather than by name
+  JACKPOT: { wasPlayed: true, song: { slug: "harpua" } },
+}
+
+const NOT_AT_TEST_VENUE: Prisma.PickWhereInput = {
+  submission: {
+    show: { NOT: { venue: { contains: TEST_VENUE_MARKER } } },
+  },
+}
+
+/**
+ * Award every show-pick achievement its rule says a player has earned, from
+ * one show's picks or (with no show) from every show. A player's metadata
+ * records the earliest show among the picks checked: the show being scored
+ * for an inline award, the player's first qualifying show from the cron.
+ */
+export async function awardShowPickAchievements(
+  showId?: string
+): Promise<GrantResult[]> {
+  const results: GrantResult[] = []
+
+  for (const [achievement, rule] of Object.entries(SHOW_PICK_RULES) as [
+    ShowPickAchievement,
+    Prisma.PickWhereInput,
+  ][]) {
+    const picks = await withRetry(
+      () =>
+        prisma.pick.findMany({
+          where: {
+            AND: [
+              rule,
+              NOT_AT_TEST_VENUE,
+              ...(showId ? [{ submission: { showId } }] : []),
+            ],
+          },
+          // Earliest show first; ties within a show broken by set, then id
+          orderBy: [
+            { submission: { show: { showDate: "asc" } } },
+            { openerSet: "asc" },
+            { id: "asc" },
+          ],
+          select: {
+            song: { select: { name: true } },
+            submission: {
+              select: {
+                userId: true,
+                show: { select: { showDate: true, venue: true } },
+              },
+            },
+          },
+        }),
+      { operationName: `find picks earning ${achievement}` }
+    )
+
+    const grants = new Map<string, AchievementGrant>()
+    for (const { song, submission } of picks) {
+      if (grants.has(submission.userId)) continue
+      grants.set(submission.userId, {
+        userId: submission.userId,
+        metadata: {
+          showDate: submission.show.showDate.toISOString(),
+          venue: submission.show.venue,
+          songName: song.name,
+        },
+      })
+    }
+
+    results.push(await grantAchievement(achievement, [...grants.values()]))
+  }
+
+  return results
 }
 
 /**
@@ -263,116 +237,47 @@ export function sanitizeTourName(tourName: string): string {
     .replace(/^-|-$/g, "")
 }
 
+const PLACEMENTS = {
+  1: {
+    suffix: "champion",
+    title: "Champion",
+    description: "1st place",
+    icon: "🥇",
+  },
+  2: {
+    suffix: "runner-up",
+    title: "Runner-Up",
+    description: "2nd place",
+    icon: "🥈",
+  },
+  3: {
+    suffix: "third-place",
+    title: "Third Place",
+    description: "3rd place",
+    icon: "🥉",
+  },
+} as const
+
 /**
  * Get placement suffix for achievement slug
  */
 export function getPlacementSuffix(placement: 1 | 2 | 3): string {
-  const suffixes = {
-    1: "champion",
-    2: "runner-up",
-    3: "third-place",
-  }
-  return suffixes[placement]
+  return PLACEMENTS[placement].suffix
 }
 
-/**
- * Award a tour placement achievement to a user
- * This is idempotent - safe to call multiple times
- */
-export async function awardTourPlacementAchievement(
-  userId: string,
-  tourId: string,
-  tourName: string,
-  placement: 1 | 2 | 3,
-  metadata?: {
-    totalPoints?: number
-    showsPlayed?: number
-  }
-): Promise<{ awarded: boolean; error?: string }> {
-  try {
-    // Generate unique slug for this tour placement
-    const slug = `${sanitizeTourName(tourName)}-${getPlacementSuffix(placement)}`
-
-    // Define achievement properties based on placement
-    const placementData = {
-      1: {
-        name: `${tourName} Champion`,
-        description: `1st place in ${tourName}`,
-        icon: "🥇",
-      },
-      2: {
-        name: `${tourName} Runner-Up`,
-        description: `2nd place in ${tourName}`,
-        icon: "🥈",
-      },
-      3: {
-        name: `${tourName} Third Place`,
-        description: `3rd place in ${tourName}`,
-        icon: "🥉",
-      },
-    }
-
-    const achievementData = placementData[placement]
-
-    // 1. Get or create the achievement record
-    const achievement = await prisma.achievement.upsert({
-      where: { slug },
-      update: {
-        name: achievementData.name,
-        description: achievementData.description,
-        icon: achievementData.icon,
-        category: "RANKING",
-        metadata: {
-          tourId,
-          tourName,
-          placement,
-        },
-      },
-      create: {
-        slug,
-        name: achievementData.name,
-        description: achievementData.description,
-        icon: achievementData.icon,
-        category: "RANKING",
-        metadata: {
-          tourId,
-          tourName,
-          placement,
-        },
-      },
-    })
-
-    // 2. Check if user already has this achievement
-    const existing = await prisma.userAchievement.findUnique({
-      where: {
-        userId_achievementId: {
-          userId,
-          achievementId: achievement.id,
-        },
-      },
-    })
-
-    if (existing) {
-      // User already has this achievement
-      return { awarded: false }
-    }
-
-    // 3. Award the achievement
-    await prisma.userAchievement.create({
-      data: {
-        userId,
-        achievementId: achievement.id,
-        metadata: metadata || {},
-      },
-    })
-
-    return { awarded: true }
-  } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : String(error)
-    console.error(
-      `[AwardTourPlacementAchievement] Error awarding placement ${placement} achievement:`,
-      errorMessage
-    )
-    return { awarded: false, error: errorMessage }
+/** The achievement for a podium rank in a tour, one per tour and rank. */
+export function tourPlacementAchievement(
+  tour: { id: string; name: string },
+  placement: 1 | 2 | 3
+): AchievementDefinition {
+  const tourName = tour.name
+  const { suffix, title, description, icon } = PLACEMENTS[placement]
+  return {
+    slug: `${sanitizeTourName(tourName)}-${suffix}`,
+    name: `${tourName} ${title}`,
+    description: `${description} in ${tourName}`,
+    icon,
+    category: "RANKING",
+    metadata: { tourId: tour.id, tourName, placement },
   }
 }

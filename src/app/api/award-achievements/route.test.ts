@@ -4,17 +4,18 @@ vi.mock("@/lib/prisma", async () => {
   const { createPrismaMock } = await import("@/test-utils/prisma-mock")
   return { prisma: createPrismaMock() }
 })
-vi.mock("@/lib/cron-helpers", () => ({ shouldRunCronJobs: vi.fn() }))
 vi.mock("@sentry/nextjs", async () => {
   const { createSentryMock } = await import("@/test-utils/sentry-mock")
   return createSentryMock()
 })
-vi.mock("@/lib/streaks", () => ({ getStreaksForAllUsers: vi.fn() }))
+vi.mock("@/lib/streaks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/streaks")>()),
+  getStreaksForAllUsers: vi.fn(),
+}))
 
 import { prisma } from "@/lib/prisma"
 import * as Sentry from "@sentry/nextjs"
 import { resetSentryMock, type SentryMock } from "@/test-utils/sentry-mock"
-import { shouldRunCronJobs } from "@/lib/cron-helpers"
 import { getStreaksForAllUsers } from "@/lib/streaks"
 import { resetPrismaMock, type PrismaMock } from "@/test-utils/prisma-mock"
 import { makeRequest } from "@/test-utils/request"
@@ -22,7 +23,6 @@ import { GET, POST } from "./route"
 
 const db = prisma as unknown as PrismaMock
 const sentry = Sentry as unknown as SentryMock
-const cronMock = vi.mocked(shouldRunCronJobs)
 const streaksMock = vi.mocked(getStreaksForAllUsers)
 
 const authed = () =>
@@ -31,24 +31,27 @@ const authed = () =>
     headers: { authorization: "Bearer secret" },
   })
 
-function pick(userId: string, username: string, song = "Tweezer") {
+function pick(userId: string, song = "Tweezer") {
   return {
     submission: {
-      user: { id: userId, username },
+      userId,
       show: { showDate: new Date("2025-07-04T00:00:00Z"), venue: "MSG" },
     },
     song: { name: song },
   }
 }
 
-const uniqueViolation = () =>
-  Object.assign(new Error("Unique constraint failed"), { code: "P2002" })
+// Results come back in this order: the three show-pick achievements,
+// ICCULUS, SAMPLE_IN_A_JAR, DONUT_DEVOTEE, then the four streak milestones
+const SHOW_PICKS = [0, 3]
+const ICCULUS = 3
+const SAMPLE_IN_A_JAR = 4
+const DONUT_DEVOTEE = 5
+const STREAKS = [6, 10]
 
 beforeEach(() => {
   resetPrismaMock(db)
   resetSentryMock(sentry)
-  cronMock.mockReset()
-  cronMock.mockResolvedValue({ shouldRun: true })
   streaksMock.mockReset()
   streaksMock.mockResolvedValue(new Map())
   db.achievement.upsert.mockImplementation(
@@ -59,6 +62,9 @@ beforeEach(() => {
   )
   db.user.findMany.mockResolvedValue([])
   db.pick.findMany.mockResolvedValue([])
+  db.userAchievement.createMany.mockImplementation(
+    async (args: { data: unknown[] }) => ({ count: args.data.length })
+  )
   vi.stubEnv("CRON_SECRET", "secret")
   vi.stubEnv("VERCEL_ENV", "production")
   vi.spyOn(console, "log").mockImplementation(() => {})
@@ -87,8 +93,7 @@ describe("/api/award-achievements auth", () => {
 })
 
 describe("/api/award-achievements", () => {
-  it("runs the tour-independent awards and skips the rest when no tour is active", async () => {
-    cronMock.mockResolvedValue({ shouldRun: false, reason: "No active tours" })
+  it("checks every achievement, even when no tour is active", async () => {
     db.user.findMany
       .mockResolvedValueOnce([{ id: "u1" }, { id: "u2" }]) // notifications
       .mockResolvedValueOnce([]) // poll voters
@@ -96,16 +101,29 @@ describe("/api/award-achievements", () => {
 
     const json = await (await POST(authed())).json()
 
-    expect(json.tourAchievementsSkipped).toBe(true)
-    expect(json.results[0]).toMatchObject({ awarded: 1, skipped: 1, total: 2 })
-    expect(json.results[1]).toMatchObject({ awarded: 0, skipped: 0 })
-    // Four streak milestones, none earned
-    expect(json.results).toHaveLength(6)
-    expect(db.pick.findMany).not.toHaveBeenCalled()
+    expect(json.success).toBe(true)
+    expect(json.results).toHaveLength(10)
+    expect(
+      json.results
+        .slice(...SHOW_PICKS)
+        .map((r: { achievement: string }) => r.achievement)
+    ).toEqual(["Perfect Opener", "Perfect Closer", "Jackpot"])
+    expect(db.pick.findMany).toHaveBeenCalledTimes(3)
+    expect(json.results[ICCULUS]).toEqual({
+      achievement: "Helping Friendly Book",
+      awarded: 1,
+      skipped: 1,
+    })
+    expect(json.results[SAMPLE_IN_A_JAR]).toMatchObject({
+      awarded: 0,
+      skipped: 0,
+    })
+    expect(json.results[DONUT_DEVOTEE]).toMatchObject({
+      achievement: "Donut Devotee",
+    })
   })
 
   it("awards streak milestones by best streak", async () => {
-    cronMock.mockResolvedValue({ shouldRun: false })
     streaksMock.mockResolvedValue(
       new Map([
         ["u1", { current: 0, best: 12 }],
@@ -113,70 +131,42 @@ describe("/api/award-achievements", () => {
         ["u3", { current: 1, best: 1 }],
       ])
     )
-    db.userAchievement.createMany.mockImplementation(
-      async (args: { data: unknown[] }) => ({ count: args.data.length })
-    )
 
     const json = await (await POST(authed())).json()
-    const streaks = json.results.slice(2)
+    const streaks = json.results.slice(...STREAKS)
     expect(streaks.map((r: { awarded: number }) => r.awarded)).toEqual([
       2, 1, 0, 0,
     ])
   })
 
-  it("awards opener, closer, and jackpot from correct picks, skipping duplicates", async () => {
+  it("awards show-pick achievements once per player across all shows", async () => {
     db.pick.findMany
-      // Openers: u1 twice (deduped), u2 already has it
-      .mockResolvedValueOnce([
-        pick("u1", "alice"),
-        pick("u1", "alice"),
-        pick("u2", "bob"),
-      ])
-      // Encores: none
-      .mockResolvedValueOnce([])
-      // Harpua: u1 awarded, u3 hits an unexpected error
-      .mockResolvedValueOnce([
-        pick("u1", "alice", "Harpua"),
-        pick("u3", "carol", "Harpua"),
-      ])
-    db.userAchievement.create
-      .mockResolvedValueOnce({})
-      .mockRejectedValueOnce(uniqueViolation())
-      .mockResolvedValueOnce({})
-      .mockRejectedValueOnce(new Error("weird"))
+      .mockResolvedValueOnce([pick("u1"), pick("u1"), pick("u2")]) // openers
+      .mockResolvedValueOnce([]) // encores
+      .mockResolvedValueOnce([pick("u1", "Harpua")]) // jackpot
+    db.userAchievement.createMany
+      .mockResolvedValueOnce({ count: 1 }) // u2 already had Perfect Opener
+      .mockResolvedValueOnce({ count: 1 })
 
     const json = await (await GET(authed())).json()
-    const [opener, closer, jackpot] = json.results.slice(-3)
+    const [opener, closer, jackpot] = json.results.slice(...SHOW_PICKS)
 
-    expect(json.success).toBe(true)
-    expect(opener).toMatchObject({
+    expect(opener).toEqual({
       achievement: "Perfect Opener",
       awarded: 1,
       skipped: 1,
-      total: 2,
     })
     expect(closer).toMatchObject({ awarded: 0, skipped: 0 })
-    expect(jackpot).toMatchObject({ awarded: 1, skipped: 0, total: 1 })
-    expect(db.userAchievement.create.mock.calls[0][0].data.metadata).toEqual({
-      firstCorrectShow: "2025-07-04T00:00:00.000Z",
-      venue: "MSG",
-      songName: "Tweezer",
+    expect(jackpot).toMatchObject({ awarded: 1, skipped: 0 })
+    expect(db.userAchievement.createMany.mock.calls[0][0].data[0]).toEqual({
+      userId: "u1",
+      achievementId: "perfect-opener",
+      metadata: {
+        showDate: "2025-07-04T00:00:00.000Z",
+        venue: "MSG",
+        songName: "Tweezer",
+      },
     })
-  })
-
-  it("counts duplicate jackpots as skipped and logs unexpected opener errors", async () => {
-    db.pick.findMany
-      .mockResolvedValueOnce([pick("u1", "alice")])
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([pick("u2", "bob", "Harpua")])
-    db.userAchievement.create
-      .mockRejectedValueOnce(new Error("weird"))
-      .mockRejectedValueOnce(uniqueViolation())
-
-    const json = await (await POST(authed())).json()
-    const [opener, , jackpot] = json.results.slice(-3)
-    expect(opener).toMatchObject({ awarded: 0, skipped: 0 })
-    expect(jackpot).toMatchObject({ awarded: 0, skipped: 1 })
   })
 
   it("returns 500 with details when something throws", async () => {
@@ -187,7 +177,7 @@ describe("/api/award-achievements", () => {
   })
 
   it("stringifies non-Error failures", async () => {
-    cronMock.mockRejectedValue("weird")
+    streaksMock.mockRejectedValue("weird")
     expect((await (await POST(authed())).json()).details).toBe("weird")
   })
 })
@@ -200,7 +190,6 @@ describe("/api/award-achievements cron monitor", () => {
   })
 
   it("checks in ok when there is nothing to do", async () => {
-    cronMock.mockResolvedValue({ shouldRun: false, reason: "No active tours" })
     expect((await GET(authed())).status).toBe(200)
     expect(sentry.checkIns).toEqual([
       { slug: "fantasyphish-award-achievements", status: "ok" },

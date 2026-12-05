@@ -204,7 +204,7 @@ If something goes wrong:
 To add new achievements in the future:
 
 1. **Update** `src/lib/achievements.ts` with new definition
-2. **Run the award script** or create a new one for specific criteria
+2. **Award it** with `grantAchievement()` from `src/lib/achievement-awards.ts`: from a script for one-off criteria, from the daily `/api/award-achievements` cron for anything that can be backfilled, or add a rule to `SHOW_PICK_RULES` for one earned by a pick at a show
 3. **No database migration needed** - achievements table already exists
 
 Example for tour winners:
