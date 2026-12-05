@@ -240,6 +240,8 @@ describe("setlistView", () => {
       { id: "p2", pickType: "OPENER", openerSet: 2, song: { name: "Ghost" } },
       // Same song as p1: the song keeps the first pick that matched it
       { id: "p3", pickType: "REGULAR", song: { name: "Tweezer" } },
+      // Not played: marks no song
+      { id: "p4", pickType: "REGULAR", song: { name: "Harpua" } },
     ])
     expect(view).toEqual({
       setlistNotes: "Fun & games",
