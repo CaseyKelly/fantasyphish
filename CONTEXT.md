@@ -47,3 +47,13 @@ _Avoid_: Top three, winners
 **Champion**:
 A player ranked 1 in a tour's standings. A tour can have more than one.
 _Avoid_: Winner, gold
+
+### Achievements
+
+**Achievement**:
+A badge a player earns once and keeps for good. Nothing ever takes one away, not even resetting the show it came from. Shows at test venues never earn one.
+_Avoid_: Award, trophy, unlock
+
+**Earned**:
+The moment a player first qualifies for an achievement. Qualifying again later changes nothing.
+_Avoid_: Unlocked, awarded (for the player's side)
