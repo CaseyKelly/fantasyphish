@@ -1,11 +1,9 @@
 import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
-import { isShowLocked } from "@/lib/show-lock"
 import { z } from "zod"
-import { PickType } from "@prisma/client"
 import { withRetry } from "@/lib/db-retry"
-import { validatePicks } from "@/lib/pick-rules"
+import { checkPicks, savePicks } from "@/lib/submissions"
 import { submitPicksSchema } from "./schema"
 
 // GET - Get user's submission for a show
@@ -65,13 +63,8 @@ export async function POST(request: NextRequest) {
     const body = await request.json()
     const { showId, picks } = submitPicksSchema.parse(body)
 
-    // Get the show with tour information
     const show = await withRetry(
-      () =>
-        prisma.show.findUnique({
-          where: { id: showId },
-          include: { tour: true },
-        }),
+      () => prisma.show.findUnique({ where: { id: showId } }),
       { operationName: "find show for picks" }
     )
 
@@ -79,108 +72,29 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Show not found" }, { status: 404 })
     }
 
-    // Validate pick composition (one opener per set, 1 encore, the rest regular)
-    const pickError = validatePicks(picks, show.setCount)
-    if (pickError) {
-      return NextResponse.json({ error: pickError }, { status: 400 })
-    }
-
-    if (await isShowLocked(show)) {
+    const check = await checkPicks(show, picks)
+    if (check.status === "locked") {
       return NextResponse.json(
         { error: "Picks for this show are locked." },
         { status: 400 }
       )
     }
-
-    // Check if user already has a submission for this show
-    const existingSubmission = await withRetry(
-      () =>
-        prisma.submission.findUnique({
-          where: {
-            userId_showId: {
-              userId: session.user.id,
-              showId,
-            },
-          },
-        }),
-      { operationName: "find existing submission" }
-    )
-
-    if (existingSubmission) {
-      // Update existing submission
-      await withRetry(
-        () =>
-          prisma.pick.deleteMany({
-            where: { submissionId: existingSubmission.id },
-          }),
-        { operationName: "delete existing picks" }
-      )
-
-      await withRetry(
-        () =>
-          prisma.pick.createMany({
-            data: picks.map((pick) => ({
-              submissionId: existingSubmission.id,
-              songId: pick.songId,
-              pickType: pick.pickType as PickType,
-              openerSet:
-                pick.pickType === "OPENER" ? (pick.openerSet ?? 1) : null,
-            })),
-          }),
-        { operationName: "create picks" }
-      )
-
-      const updatedSubmission = await withRetry(
-        () =>
-          prisma.submission.findUnique({
-            where: { id: existingSubmission.id },
-            include: {
-              picks: {
-                include: { song: true },
-              },
-              show: true,
-            },
-          }),
-        { operationName: "find updated submission" }
-      )
-
-      return NextResponse.json({
-        success: true,
-        submission: updatedSubmission,
-        message: "Picks updated successfully!",
-      })
+    if (check.status === "invalid") {
+      return NextResponse.json({ error: check.error }, { status: 400 })
     }
 
-    // Create new submission
-    const submission = await withRetry(
-      () =>
-        prisma.submission.create({
-          data: {
-            userId: session.user.id,
-            showId,
-            picks: {
-              create: picks.map((pick) => ({
-                songId: pick.songId,
-                pickType: pick.pickType as PickType,
-                openerSet:
-                  pick.pickType === "OPENER" ? (pick.openerSet ?? 1) : null,
-              })),
-            },
-          },
-          include: {
-            picks: {
-              include: { song: true },
-            },
-            show: true,
-          },
-        }),
-      { operationName: "create submission" }
+    const { submission, created } = await savePicks(
+      session.user.id,
+      showId,
+      picks
     )
 
     return NextResponse.json({
       success: true,
       submission,
-      message: "Picks submitted successfully!",
+      message: created
+        ? "Picks submitted successfully!"
+        : "Picks updated successfully!",
     })
   } catch (error) {
     console.error("Error submitting picks:", error)

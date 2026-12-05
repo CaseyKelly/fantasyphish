@@ -149,13 +149,36 @@ describe("POST /api/picks", () => {
     const res = await post({ showId: "show-1", picks: validPicks() })
     expect(res.status).toBe(400)
     expect((await res.json()).error).toContain("locked")
-    expect(db.submission.create).not.toHaveBeenCalled()
+    expect(db.submission.upsert).not.toHaveBeenCalled()
+  })
+
+  it("says a locked show is locked even when the picks break the rules", async () => {
+    db.show.findUnique.mockResolvedValue({
+      ...show,
+      lockTime: new Date("2025-07-04T23:00:00Z"),
+    })
+    const res = await post({
+      showId: "show-1",
+      picks: validPicks().slice(0, 3),
+    })
+    expect((await res.json()).error).toContain("locked")
+  })
+
+  it("rejects a song that isn't in the catalog", async () => {
+    db.show.findUnique.mockResolvedValue(show)
+    db.song.count.mockResolvedValue(12)
+    const res = await post({ showId: "show-1", picks: validPicks() })
+    expect(res.status).toBe(400)
+    expect((await res.json()).error).toBe("Unknown song")
+    expect(db.submission.upsert).not.toHaveBeenCalled()
   })
 
   it("creates a new submission without touching the show", async () => {
     db.show.findUnique.mockResolvedValue(show)
+    db.song.count.mockResolvedValue(13)
     db.submission.findUnique.mockResolvedValue(null)
-    db.submission.create.mockResolvedValue({ id: "sub-new" })
+    db.submission.upsert.mockResolvedValue({ id: "sub-new" })
+    db.submission.findUniqueOrThrow.mockResolvedValue({ id: "sub-new" })
 
     const res = await post({ showId: "show-1", picks: validPicks() })
     const json = await res.json()
@@ -166,16 +189,18 @@ describe("POST /api/picks", () => {
       message: "Picks submitted successfully!",
     })
     expect(db.show.update).not.toHaveBeenCalled()
-    expect(
-      db.submission.create.mock.calls[0][0].data.picks.create
-    ).toHaveLength(13)
+    expect(db.pick.createMany.mock.calls[0][0].data).toHaveLength(13)
   })
 
   it("replaces picks on an existing submission", async () => {
     db.show.findUnique.mockResolvedValue(show)
-    db.submission.findUnique
-      .mockResolvedValueOnce({ id: "sub-1" })
-      .mockResolvedValueOnce({ id: "sub-1", picks: [] })
+    db.song.count.mockResolvedValue(13)
+    db.submission.findUnique.mockResolvedValue({ id: "sub-1" })
+    db.submission.upsert.mockResolvedValue({ id: "sub-1" })
+    db.submission.findUniqueOrThrow.mockResolvedValue({
+      id: "sub-1",
+      picks: [],
+    })
 
     const json = await (
       await post({ showId: "show-1", picks: validPicks() })

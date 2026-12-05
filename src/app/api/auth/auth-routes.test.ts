@@ -224,7 +224,9 @@ describe("POST /api/auth/register", () => {
     db.user.findUnique.mockResolvedValue(null)
     db.user.findMany.mockResolvedValue([])
     db.user.create.mockResolvedValue({ id: "u1", email: "new@b.com" })
-    db.submission.create.mockResolvedValue({ id: "sub-1" })
+    db.song.count.mockResolvedValue(13)
+    db.submission.upsert.mockResolvedValue({ id: "sub-1" })
+    db.submission.findUniqueOrThrow.mockResolvedValue({ id: "sub-1" })
     // picks() is a one-set submission: one opener, one encore, 11 regular
     db.show.findUnique.mockResolvedValue(upcomingShow)
     verifyEmailMock.mockResolvedValue({ success: false, error: "quota" })
@@ -234,9 +236,12 @@ describe("POST /api/auth/register", () => {
     ).json()
 
     expect(json.message).toContain("Your picks have been saved")
-    expect(
-      db.submission.create.mock.calls[0][0].data.picks.create
-    ).toHaveLength(13)
+    // Saved for the new account, in the same transaction that created it
+    expect(db.submission.upsert.mock.calls[0][0].create).toEqual({
+      userId: "u1",
+      showId: "s1",
+    })
+    expect(db.pick.createMany.mock.calls[0][0].data).toHaveLength(13)
   })
 
   it("creates the account without the picks once the show has locked", async () => {
@@ -255,7 +260,7 @@ describe("POST /api/auth/register", () => {
     expect(json.picksLocked).toBe(true)
     expect(json.message).toContain("already locked")
     expect(db.user.create).toHaveBeenCalled()
-    expect(db.submission.create).not.toHaveBeenCalled()
+    expect(db.submission.upsert).not.toHaveBeenCalled()
   })
 
   it("rejects guest picks that don't match the show's set count", async () => {

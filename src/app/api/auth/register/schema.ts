@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { picksSchema } from "@/lib/pick-rules"
 
 export const registerSchema = z.object({
   email: z.string().email("Invalid email address"),
@@ -12,13 +13,5 @@ export const registerSchema = z.object({
     ),
   password: z.string().min(8, "Password must be at least 8 characters"),
   showId: z.string().optional(),
-  picks: z
-    .array(
-      z.object({
-        songId: z.string(),
-        pickType: z.enum(["OPENER", "ENCORE", "REGULAR"]),
-        openerSet: z.number().int().min(1).max(3).nullable().optional(),
-      })
-    )
-    .optional(),
+  picks: picksSchema.optional(),
 })

@@ -4,9 +4,7 @@ import { randomBytes } from "crypto"
 import { prisma } from "@/lib/prisma"
 import { sendVerificationEmail } from "@/lib/email"
 import { z } from "zod"
-import { PickType } from "@prisma/client"
-import { validatePicks } from "@/lib/pick-rules"
-import { isShowLocked } from "@/lib/show-lock"
+import { checkPicks, savePicks } from "@/lib/submissions"
 import {
   RATE_LIMITS,
   checkRateLimit,
@@ -67,11 +65,11 @@ export async function POST(request: NextRequest) {
       if (!show) {
         return NextResponse.json({ error: "Show not found" }, { status: 404 })
       }
-      picksLocked = await isShowLocked(show)
-      const pickError = picksLocked ? null : validatePicks(picks, show.setCount)
-      if (pickError) {
-        return NextResponse.json({ error: pickError }, { status: 400 })
+      const check = await checkPicks(show, picks)
+      if (check.status === "invalid") {
+        return NextResponse.json({ error: check.error }, { status: 400 })
       }
+      picksLocked = check.status === "locked"
     }
 
     // Hash password
@@ -95,27 +93,9 @@ export async function POST(request: NextRequest) {
 
       let submission = null
 
-      // If picks are provided, create submission
+      // If picks are provided, save them with the new account
       if (showId && picks && !picksLocked) {
-        submission = await tx.submission.create({
-          data: {
-            userId: user.id,
-            showId,
-            picks: {
-              create: picks.map((pick) => ({
-                songId: pick.songId,
-                pickType: pick.pickType as PickType,
-                openerSet:
-                  pick.pickType === "OPENER" ? (pick.openerSet ?? 1) : null,
-              })),
-            },
-          },
-          include: {
-            picks: {
-              include: { song: true },
-            },
-          },
-        })
+        submission = (await savePicks(user.id, showId, picks, tx)).submission
       }
 
       return { user, submission }
