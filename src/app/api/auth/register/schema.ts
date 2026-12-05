@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { picksSchema } from "@/lib/pick-rules"
+import { picksSchema } from "@/lib/submissions"
 
 export const registerSchema = z.object({
   email: z.string().email("Invalid email address"),

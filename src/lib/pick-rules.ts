@@ -2,8 +2,6 @@
 // Shared by the picker UI and the server-side submission validation, so
 // keep this file free of server-only imports.
 
-import { z } from "zod"
-
 export const TOTAL_PICKS = 13
 export const MIN_SET_COUNT = 1
 export const MAX_SET_COUNT = 3
@@ -15,22 +13,15 @@ export const POINTS = {
   REGULAR: 1,
 } as const
 
-export type PickTypeName = "OPENER" | "ENCORE" | "REGULAR"
+export const PICK_TYPES = ["OPENER", "ENCORE", "REGULAR"] as const
+
+export type PickTypeName = (typeof PICK_TYPES)[number]
 
 export interface PickInput {
   songId: string
   pickType: PickTypeName
   openerSet?: number | null
 }
-
-/** The shape of the picks a request sends; `validatePicks()` checks the rules. */
-export const picksSchema = z.array(
-  z.object({
-    songId: z.string(),
-    pickType: z.enum(["OPENER", "ENCORE", "REGULAR"]),
-    openerSet: z.number().int().min(1).max(3).nullable().optional(),
-  })
-)
 
 export function isValidSetCount(setCount: number): boolean {
   return (

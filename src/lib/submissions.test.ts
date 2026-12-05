@@ -10,7 +10,8 @@ import { prisma } from "@/lib/prisma"
 import { getSetlist } from "@/lib/phishnet"
 import { resetPrismaMock, type PrismaMock } from "@/test-utils/prisma-mock"
 import type { PickInput } from "@/lib/pick-rules"
-import { checkPicks, savePicks } from "./submissions"
+import { Prisma } from "@prisma/client"
+import { checkPicks, savePicks, writePicks } from "./submissions"
 
 const db = prisma as unknown as PrismaMock
 
@@ -116,13 +117,32 @@ describe("savePicks", () => {
     expect(db.pick.createMany.mock.calls[0][0].data[0].openerSet).toBe(2)
   })
 
-  it("uses a transaction it's given instead of opening one", async () => {
-    db.submission.findUnique.mockResolvedValue(null)
+  it("writes inside a transaction it's given instead of opening one", async () => {
+    const submission = await writePicks(db as never, "u1", "show-1", picks())
 
-    await savePicks("u1", "show-1", picks(), db as never)
-
+    expect(submission).toEqual({ id: "sub-1" })
     expect(db.$transaction).not.toHaveBeenCalled()
+    expect(db.submission.findUnique).not.toHaveBeenCalled()
     expect(db.pick.createMany).toHaveBeenCalled()
+  })
+
+  it("tries again when another first save created the submission first", async () => {
+    db.submission.findUnique
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: "sub-1" })
+    db.submission.upsert
+      .mockRejectedValueOnce(
+        new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
+          code: "P2002",
+          clientVersion: "test",
+        })
+      )
+      .mockResolvedValueOnce({ id: "sub-1" })
+
+    const result = await savePicks("u1", "show-1", picks())
+
+    expect(result).toEqual({ submission: { id: "sub-1" }, created: false })
+    expect(db.$transaction).toHaveBeenCalledTimes(2)
   })
 
   it("fails whole when writing the picks fails", async () => {

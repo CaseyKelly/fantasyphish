@@ -4,7 +4,7 @@ import { randomBytes } from "crypto"
 import { prisma } from "@/lib/prisma"
 import { sendVerificationEmail } from "@/lib/email"
 import { z } from "zod"
-import { checkPicks, savePicks } from "@/lib/submissions"
+import { checkPicks, writePicks } from "@/lib/submissions"
 import {
   RATE_LIMITS,
   checkRateLimit,
@@ -95,7 +95,7 @@ export async function POST(request: NextRequest) {
 
       // If picks are provided, save them with the new account
       if (showId && picks && !picksLocked) {
-        submission = (await savePicks(user.id, showId, picks, tx)).submission
+        submission = await writePicks(tx, user.id, showId, picks)
       }
 
       return { user, submission }

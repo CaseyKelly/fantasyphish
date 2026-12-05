@@ -1,12 +1,34 @@
 import { Prisma } from "@prisma/client"
+import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { withRetry } from "@/lib/db-retry"
-import { validatePicks, type PickInput } from "@/lib/pick-rules"
+import {
+  MAX_SET_COUNT,
+  MIN_SET_COUNT,
+  PICK_TYPES,
+  validatePicks,
+  type PickInput,
+} from "@/lib/pick-rules"
 import { isShowLocked, type LockableShow } from "@/lib/show-lock"
 
 // The only way a player's picks are saved (terms are defined in CONTEXT.md).
 // Both /api/picks and guest registration check picks with checkPicks() and
 // save them with savePicks().
+
+/** The shape of the picks a request sends; `checkPicks()` checks the rules. */
+export const picksSchema = z.array(
+  z.object({
+    songId: z.string(),
+    pickType: z.enum(PICK_TYPES),
+    openerSet: z
+      .number()
+      .int()
+      .min(MIN_SET_COUNT)
+      .max(MAX_SET_COUNT)
+      .nullable()
+      .optional(),
+  })
+)
 
 export type PickCheck =
   { status: "ok" } | { status: "locked" } | { status: "invalid"; error: string }
@@ -39,7 +61,8 @@ export async function checkPicks(
   return { status: "ok" }
 }
 
-const submissionInclude = {
+/** A submission with its picks' songs and its show, as `savePicks()` returns it. */
+export const submissionInclude = {
   picks: { include: { song: true } },
   show: true,
 } satisfies Prisma.SubmissionInclude
@@ -48,33 +71,60 @@ export type SavedSubmission = Prisma.SubmissionGetPayload<{
   include: typeof submissionInclude
 }>
 
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === "P2002"
+  )
+}
+
 /**
- * Save a player's picks for a show, replacing any they saved before, all or
- * nothing. Pass `tx` to save inside a transaction already open (guest
- * registration creates the player in the same one). Check the picks with
- * `checkPicks()` first.
+ * Save a player's picks for a show in its own transaction, replacing any
+ * they saved before, all or nothing. `created` says whether this was their
+ * first save. Check the picks with `checkPicks()` first.
  */
 export async function savePicks(
   userId: string,
   showId: string,
-  picks: PickInput[],
-  tx?: Prisma.TransactionClient
+  picks: PickInput[]
 ): Promise<{ submission: SavedSubmission; created: boolean }> {
-  if (!tx) {
-    return withRetry(
-      () => prisma.$transaction((tx) => savePicks(userId, showId, picks, tx)),
+  const save = () =>
+    withRetry(
+      () =>
+        prisma.$transaction(async (tx) => {
+          const existing = await tx.submission.findUnique({
+            where: { userId_showId: { userId, showId } },
+            select: { id: true },
+          })
+          const submission = await writePicks(tx, userId, showId, picks)
+          return { submission, created: !existing }
+        }),
       { operationName: "save picks" }
     )
-  }
 
-  const where = { userId_showId: { userId, showId } }
-  const existing = await tx.submission.findUnique({
-    where,
-    select: { id: true },
-  })
-  // An upsert, so two first saves at once both land on one submission
+  try {
+    return await save()
+  } catch (error) {
+    // Two first saves at once can both try to create the submission. The
+    // loser's transaction rolls back; trying again finds the winner's and
+    // replaces its picks.
+    if (!isUniqueViolation(error)) throw error
+    return save()
+  }
+}
+
+/**
+ * `savePicks()` inside a transaction already open (guest registration
+ * creates the player in the same one).
+ */
+export async function writePicks(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  showId: string,
+  picks: PickInput[]
+): Promise<SavedSubmission> {
   const { id } = await tx.submission.upsert({
-    where,
+    where: { userId_showId: { userId, showId } },
     create: { userId, showId },
     update: {},
     select: { id: true },
@@ -91,9 +141,8 @@ export async function savePicks(
     })),
   })
 
-  const submission = await tx.submission.findUniqueOrThrow({
+  return tx.submission.findUniqueOrThrow({
     where: { id },
     include: submissionInclude,
   })
-  return { submission, created: !existing }
 }

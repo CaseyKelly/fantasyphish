@@ -3,7 +3,7 @@ import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { z } from "zod"
 import { withRetry } from "@/lib/db-retry"
-import { checkPicks, savePicks } from "@/lib/submissions"
+import { checkPicks, savePicks, submissionInclude } from "@/lib/submissions"
 import { submitPicksSchema } from "./schema"
 
 // GET - Get user's submission for a show
@@ -30,14 +30,7 @@ export async function GET(request: NextRequest) {
               showId,
             },
           },
-          include: {
-            picks: {
-              include: {
-                song: true,
-              },
-            },
-            show: true,
-          },
+          include: submissionInclude,
         }),
       { operationName: "find submission" }
     )
