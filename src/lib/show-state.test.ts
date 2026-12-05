@@ -3,7 +3,6 @@ import {
   ENCORE_FINAL_DELAY_MS,
   NO_ENCORE_FINAL_DELAY_MS,
   finalAt,
-  finalDelayMs,
   hasEncore,
   isPastSetlistWait,
   isReadyToFinalize,
@@ -33,12 +32,18 @@ describe("hasEncore", () => {
     expect(hasEncore(setlist(["Tweezer", "1"], ["Harpua", "e"]))).toBe(true)
     expect(hasEncore(setlist(["Harpua", "E"]))).toBe(true)
   })
+
+  it("reads a saved setlist and ignores anything without a song list", () => {
+    expect(hasEncore({ songs: [{ set: "e" }] })).toBe(true)
+    expect(hasEncore({})).toBe(false)
+    expect(hasEncore("not a setlist")).toBe(false)
+  })
 })
 
-describe("finalDelayMs / finalAt", () => {
+describe("finalAt", () => {
   it("waits an hour after an encore and three hours without one", () => {
-    expect(finalDelayMs(true)).toBe(60 * 60 * 1000)
-    expect(finalDelayMs(false)).toBe(3 * 60 * 60 * 1000)
+    expect(ENCORE_FINAL_DELAY_MS).toBe(60 * 60 * 1000)
+    expect(NO_ENCORE_FINAL_DELAY_MS).toBe(3 * 60 * 60 * 1000)
   })
 
   it("has no final time before the first song", () => {

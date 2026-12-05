@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client"
-import type { PhishNetSetlist } from "@/lib/phishnet"
+import type { PhishNetSetlist, PhishNetSetlistSong } from "@/lib/phishnet"
 
 // When a show becomes Final, worked out from its setlist and when that
 // setlist last changed (terms are defined in CONTEXT.md). Nothing here touches
@@ -20,13 +20,22 @@ interface FinalTiming {
   hasEncore: boolean
 }
 
+/**
+ * The songs in a setlist, whether a fresh phish.net response or the saved
+ * `Show.setlistJson` (empty for no setlist or anything without a song list).
+ */
+function songsIn(setlist: unknown): PhishNetSetlistSong[] {
+  const songs = (setlist as { songs?: unknown } | null)?.songs
+  return Array.isArray(songs) ? songs : []
+}
+
 /** Whether any song in the setlist is in the encore. */
-export function hasEncore(setlist: PhishNetSetlist | null): boolean {
-  return (setlist?.songs ?? []).some((song) => song.set.toLowerCase() === "e")
+export function hasEncore(setlist: unknown): boolean {
+  return songsIn(setlist).some((song) => song.set.toLowerCase() === "e")
 }
 
 /** How long after its last song a show waits before it becomes final. */
-export function finalDelayMs(hasEncore: boolean): number {
+function finalDelayMs(hasEncore: boolean): number {
   return hasEncore ? ENCORE_FINAL_DELAY_MS : NO_ENCORE_FINAL_DELAY_MS
 }
 
@@ -46,9 +55,9 @@ export function isReadyToFinalize(
 }
 
 function songsOf(setlist: unknown): string {
-  const songs = (setlist as PhishNetSetlist | null)?.songs
-  if (!Array.isArray(songs)) return ""
-  return songs.map((s) => `${s.set}|${s.position}|${s.song}`).join("\n")
+  return songsIn(setlist)
+    .map((s) => `${s.set}|${s.position}|${s.song}`)
+    .join("\n")
 }
 
 /**

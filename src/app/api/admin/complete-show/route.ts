@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Logged from the stored show, not the request body
-    console.log(`[Admin:CompleteShow] Finalizing show ${show.id}`)
+    console.log(`[Admin:FinalizeShow] Finalizing show ${show.id}`)
 
     if (show.isComplete) {
       return NextResponse.json(
@@ -59,11 +59,11 @@ export async function POST(request: NextRequest) {
 
     const result = await scoreShow(show, setlist, {
       finalize: true,
-      logPrefix: "[Admin:CompleteShow]",
+      logPrefix: "[Admin:FinalizeShow]",
     })
 
     console.log(
-      `[Admin:CompleteShow] ✓ Show ${show.id} finalized (${result.submissionsUpdated}/${result.submissionsProcessed} submissions finalized)`
+      `[Admin:FinalizeShow] ✓ Show ${show.id} finalized (${result.submissionsUpdated}/${result.submissionsProcessed} submissions finalized)`
     )
 
     return NextResponse.json({
@@ -71,7 +71,7 @@ export async function POST(request: NextRequest) {
       ...result,
     })
   } catch (error) {
-    console.error("[Admin:CompleteShow] Error finalizing show:", error)
+    console.error("[Admin:FinalizeShow] Error finalizing show:", error)
     return NextResponse.json(
       {
         error:

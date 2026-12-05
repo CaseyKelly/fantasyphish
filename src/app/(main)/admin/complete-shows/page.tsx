@@ -7,7 +7,6 @@ import { prisma } from "@/lib/prisma"
 import { withRetry } from "@/lib/db-retry"
 import { lockTimePassedWhere } from "@/lib/show-lock"
 import { hasEncore } from "@/lib/show-state"
-import type { PhishNetSetlist } from "@/lib/phishnet"
 import CompleteShowsClient from "./CompleteShowsClient"
 
 export const metadata: Metadata = {
@@ -60,7 +59,7 @@ export default async function AdminCompleteShowsPage() {
     showDate: show.showDate.toISOString(),
     lockTime: show.lockTime.toISOString(),
     hasSetlist: show.setlistJson !== null,
-    hasEncore: hasEncore(show.setlistJson as unknown as PhishNetSetlist | null),
+    hasEncore: hasEncore(show.setlistJson),
     lastSongAt: show.lastSongAt?.toISOString() ?? null,
     submissionCount: show._count.submissions,
   }))

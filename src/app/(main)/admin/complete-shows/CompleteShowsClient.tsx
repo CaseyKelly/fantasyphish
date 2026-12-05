@@ -83,7 +83,7 @@ export default function CompleteShowsClient({
   const [completingId, setCompletingId] = useState<string | null>(null)
   const shows = initialShows.filter((s) => !completedIds.has(s.id))
 
-  const handleMarkComplete = async (show: ShowRow) => {
+  const handleFinalize = async (show: ShowRow) => {
     const confirmed = confirm(
       `Finalize ${show.venue} now? Its scores become final immediately instead of after the wait since the last song.`
     )
@@ -153,7 +153,7 @@ export default function CompleteShowsClient({
               </div>
 
               <button
-                onClick={() => handleMarkComplete(show)}
+                onClick={() => handleFinalize(show)}
                 disabled={completingId === show.id}
                 className="inline-flex items-center gap-2 px-4 py-2 bg-blue-500/20 hover:bg-blue-500/30 text-blue-400 hover:text-blue-300 rounded-lg border-2 border-blue-500/30 hover:border-blue-500/50 transition-all disabled:opacity-50 disabled:cursor-not-allowed font-medium"
               >
