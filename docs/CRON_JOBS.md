@@ -9,7 +9,7 @@ FantasyPhish uses four Vercel cron jobs to automate scoring, tour synchronizatio
 1. **Scoring Cron** - Runs every 10 minutes to score shows progressively
 2. **Tour Sync Cron** - Runs daily at 6 AM UTC to sync tour and show data
 3. **Song Stats Sync Cron** - Runs daily at 7 AM UTC (midnight MT) to sync song gap data
-4. **Award Achievements Cron** - Runs daily at 8 AM UTC as a backup to catch missed achievements
+4. **Award Achievements Cron** - Runs daily at 8 AM UTC to award anything earned but not yet given, including new achievements
 
 ## Configuration
 
@@ -320,16 +320,14 @@ npx tsx scripts/sync-song-stats.ts
 
 ### What It Does
 
-This cron serves as a **backup/safety net** for achievement awarding. The primary achievement awarding happens inline during the scoring cron (every 10 minutes). This daily cron catches any achievements that may have been missed.
+A daily safety net: it awards every achievement a player has earned but doesn't have yet. It runs whether or not a tour is active, so it also backfills any newly added achievement. Show-pick achievements are also awarded as each show is scored (see `src/lib/achievement-awards.ts`).
 
-1. Awards **PERFECT_OPENER** achievement to users who correctly guessed an opener
-2. Awards **PERFECT_CLOSER** achievement to users who correctly guessed an encore
+1. **Perfect Opener, Perfect Closer and Jackpot**: `awardShowPickAchievements()` checks every show's picks against `SHOW_PICK_RULES`, the same rules scoring uses. Shows at test venues never count. The metadata records the first show the player earned it at (`showDate`, `venue`, `songName`).
+2. **Helping Friendly Book**: everyone with email reminders or a push subscription.
+3. **Sample in a Jar**: everyone who has voted in a poll.
+4. **Streak milestones**: from each player's best streak.
 
-3. For each achievement type:
-   - Finds all picks where the user correctly guessed the opener/encore (pickType matches and wasPlayed = true)
-   - Awards the achievement to qualifying users
-   - Skips users who already have the achievement (idempotent)
-   - Stores metadata with the first correct show date, venue, and song name
+Every award goes through `grantAchievement()`, which skips players who already have the achievement, so the cron is safe to run any number of times.
 
 ### Response Example
 
@@ -338,40 +336,25 @@ This cron serves as a **backup/safety net** for achievement awarding. The primar
   "success": true,
   "duration": "1234ms",
   "results": [
-    {
-      "achievement": "Perfect Opener",
-      "awarded": 5,
-      "skipped": 142,
-      "total": 147
-    },
-    {
-      "achievement": "Perfect Closer",
-      "awarded": 3,
-      "skipped": 98,
-      "total": 101
-    }
+    { "achievement": "Perfect Opener", "awarded": 5, "skipped": 142 },
+    { "achievement": "Perfect Closer", "awarded": 3, "skipped": 98 },
+    { "achievement": "Jackpot", "awarded": 0, "skipped": 4 }
   ]
 }
 ```
+
+`results` continues with Helping Friendly Book, Sample in a Jar and the four streak milestones.
 
 ### Logging
 
 ```
 [AwardAchievements:POST] ========================================
 [AwardAchievements:POST] Daily backup cron started at 2025-12-31T08:00:00.000Z
-[AwardAchievements:POST] Auth check: cronSecret=SET, authHeader=MISSING, isVercelCron=true
 [AwardAchievements:POST] Authorization successful
-[AwardAchievements:POST] 🎯 Awarding Perfect Opener achievements...
-[AwardAchievements:POST] ✓ Achievement record ready: Perfect Opener
-[AwardAchievements:POST] Found 147 correct opener picks
-[AwardAchievements:POST] Found 147 unique users with correct opener picks
-[AwardAchievements:POST]   ✓ Awarded to johndoe
-[AwardAchievements:POST]   ✓ Awarded to janedoe
-[AwardAchievements:POST] 🎵 Awarding Perfect Closer achievements...
-[AwardAchievements:POST] ✓ Achievement record ready: Perfect Closer
-[AwardAchievements:POST] Found 101 correct encore picks
-[AwardAchievements:POST] Found 101 unique users with correct encore picks
-[AwardAchievements:POST]   ✓ Awarded to johndoe
+[AwardAchievements:POST]   Perfect Opener: awarded 5, skipped 142 already earned
+[AwardAchievements:POST]   Perfect Closer: awarded 3, skipped 98 already earned
+[AwardAchievements:POST]   Jackpot: awarded 0, skipped 4 already earned
+...
 [AwardAchievements:POST] ✓ Complete in 1234ms
 [AwardAchievements:POST] Summary: 8 total awarded, 240 total skipped
 [AwardAchievements:POST] ========================================
@@ -388,13 +371,6 @@ curl -X POST http://localhost:3000/api/award-achievements \
 curl http://localhost:3000/api/award-achievements \
   -H "Authorization: Bearer YOUR_CRON_SECRET"
 ```
-
-### Notes
-
-- This is a **backup** cron - primary achievement awarding happens during scoring
-- Fully idempotent - safe to run multiple times
-- Skips users who already have achievements (P2002 unique constraint)
-- Metadata includes firstCorrectShow (ISO date string), venue, and songName
 
 ## Monitoring
 

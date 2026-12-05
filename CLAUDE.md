@@ -132,7 +132,7 @@ Runs every 10 minutes during active tours (checks `shouldRunCronJobs()`):
 1. Find shows with `lockTime <= now` and `isComplete = false`
 2. Fetch fresh setlist with `{ noCache: true }`
 3. Score all submissions progressively
-4. Award achievements inline via `processPickAchievements()`
+4. Award show-pick achievements via `awardShowPickAchievements(show.id)` (see Achievements)
 5. Set `lastSongAt` whenever the setlist's songs change
 6. Make the show final once it has gone long enough without a new song (see Show State)
 
@@ -148,21 +148,17 @@ A show is **Live** once it has started and isn't final, and **Final** once its r
 - `/api/admin/reset-show` is the only way out of final: it returns the show to locked and not started
 - The module has no server imports, so client components (the admin countdown) use it too
 
-### Achievement System
+### Achievements (`src/lib/achievement-awards.ts`)
 
-Two-part system:
+An achievement is earned once and kept for good (terms are defined in `CONTEXT.md`): nothing takes one away, not even resetting the show it came from. Shows at test venues never earn one. Definitions live in `src/lib/achievements.ts`.
 
-1. **Inline awarding** during scoring cron (`src/lib/achievement-awards.ts`)
-   - Awards PERFECT_OPENER and PERFECT_CLOSER immediately when earned
-   - Called via `processPickAchievements()` in scoring cron
-2. **Backup cron** (`/api/award-achievements`) runs daily at 8 AM UTC
-   - Safety net to catch any missed achievements
-   - Fully idempotent (skips existing awards)
+- `grantAchievement()` - The only way a player gets an achievement. It refreshes the achievement row from its definition, then inserts with `skipDuplicates`, so it is safe to repeat. Takes one player or many
+- `earnAchievement()` - One player earning one achievement for something they just did (poll vote, notifications, Donut Catch). Never throws; a failure is logged and the daily cron catches it up
+- `SHOW_PICK_RULES` - Which picks earn Perfect Opener (opener in its slot), Perfect Closer (encore in its slot) and Jackpot (Harpua, matched by song slug, played anywhere). Both paths below use these rules
+- `awardShowPickAchievements(showId?)` - Awards those from one show's picks (called by `scoreShow()` whenever a submission changes) or from every show (daily cron). The metadata records the first show a player earned it at
+- `tourPlacementAchievement()` - The achievement for a podium rank in a tour, granted by `scripts/complete-tour.ts`
 
-Achievement definitions in `src/lib/achievements.ts`:
-
-- Each has slug, name, description, icon, category, metadata
-- Metadata stores context (show date, venue, song name for picks)
+The daily cron (`/api/award-achievements`) checks every achievement, whether or not a tour is active, so it backfills new achievements and catches inline awards that failed. Streak milestones are awarded only there.
 
 ### Database Schema (Prisma)
 
@@ -227,8 +223,8 @@ Each cron route's handler goes through `runMonitoredCron()` (`src/lib/cron-monit
    - Powers "played X shows ago" UI feature
 
 4. **Award Achievements** (`/api/award-achievements`) - Daily at 8 AM UTC
-   - Backup/safety net for achievement awarding
-   - Awards PERFECT_OPENER and PERFECT_CLOSER
+   - Awards every achievement a player has earned but doesn't have yet (see Achievements)
+   - Runs whether or not a tour is active
    - Fully idempotent
 
 ### Route Structure
@@ -303,10 +299,9 @@ Handles transient connection errors (exponential backoff, 3 retries).
    - 60 minutes after the last song with an encore, 3 hours without one
    - Only `scoreShow()` sets `isComplete`
 
-4. **Inline achievement awarding**
-   - Primary: Award during scoring cron (`processPickAchievements`)
-   - Backup: Daily cron catches missed awards
-   - Both are fully idempotent
+4. **Achievements go through `grantAchievement()`**
+   - Show-pick achievements are awarded as each show is scored, by the same `SHOW_PICK_RULES` the daily cron uses
+   - Never write `UserAchievement` rows directly
 
 5. **Cron jobs only run when tours are active**
    - `shouldRunCronJobs()` checks for ACTIVE or FUTURE tours
@@ -354,7 +349,7 @@ Required for development:
 2. **Completed shows:** Never update shows with `isComplete = true` in sync
 3. **Caching:** Use `noCache: true` when fetching setlists during scoring
 4. **Song matching:** Always normalize song names before comparison
-5. **Achievement idempotency:** Always check if user already has achievement
+5. **Achievement idempotency:** Award only through `grantAchievement()`/`earnAchievement()`, which skip players who already have it
 6. **Database retries:** Wrap all cron job Prisma calls in `withRetry()`
 7. **Finalizing:** Only `scoreShow()` makes a show final, so every pick is settled and every submission scored
 8. **Active tours check:** Cron jobs should check `shouldRunCronJobs()` first

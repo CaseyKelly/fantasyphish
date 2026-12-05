@@ -114,9 +114,9 @@ flowchart LR
 ### Problems that turned out to be interesting
 
 - **"When does the show start?"** Picks lock at 7 PM in the venue's time zone. `src/lib/timezone.ts` maps each venue's state or province to an IANA time zone and works out the exact lock time, daylight saving included. Vercel's scheduled jobs only run on fixed UTC times, so the reminder job is scheduled twice a day and only the run that lands at noon Mountain actually sends.
-- **When is a show over?** The setlist arrives song by song. If a show were marked complete as soon as an encore appeared, a double encore would be scored wrong. So the scoring job tracks when the encore started and how many songs it has. It waits 60 minutes after the last encore song, and restarts that wait whenever a new encore song shows up.
+- **When is a show over?** The setlist arrives song by song. If a show were marked final as soon as an encore appeared, a double encore would be scored wrong. So the scoring job records when the setlist last changed and makes the show final 60 minutes after its last song once there's an encore, or 3 hours after it without one. Any new song restarts the wait.
 - **Matching song names.** "Down with Disease" vs. "Down With Disease" vs. "Down with Disease " all count as the same song. Every comparison goes through one shared normalization function.
-- **Awarding achievements twice, safely.** Achievements are awarded during scoring as soon as they're earned. A daily backup job awards anything that was missed. Both paths are idempotent, so running them twice never awards anything twice.
+- **Awarding achievements twice, safely.** Achievements are awarded during scoring as soon as they're earned, and a daily backup job awards anything that was missed. Both paths check the same rule for each achievement and go through one award function that skips players who already have it, so running them twice never awards anything twice.
 - **Preview deploys never touch production data.** Each pull request gets its own Neon database branch. The build applies migrations to that branch's database, and if the preview's database turns out to be production, it skips migrations instead of applying unmerged ones (`src/lib/migration-url.ts`). A stuck migration lock is recovered automatically during the build.
 - **Retrying database calls.** Database calls in scheduled jobs go through `withRetry()`, which retries temporary connection errors with exponential backoff.
 
@@ -201,7 +201,7 @@ The app is deployed on Vercel. Pushing to `main` deploys production, and every p
 
 Each pull request also gets one automated Claude code review, posted as a PR comment when the PR is opened as non-draft or marked ready for review. To get a fresh review after more pushes, add the `claude-review` label. Details are in `.github/GITHUB_ACTIONS_SETUP.md`.
 
-Scheduled jobs (`vercel.json`). Each one returns early unless at least one tour has status `ACTIVE`; tours that are only upcoming (`FUTURE`) don't turn them on. The one exception is the achievements job: before that check, it backfills the notification, poll and streak achievements, so those still get awarded between tours.
+Scheduled jobs (`vercel.json`). Each one returns early unless at least one tour has status `ACTIVE`; tours that are only upcoming (`FUTURE`) don't turn them on. The one exception is the achievements job, which runs every day so it can backfill new achievements between tours.
 
 | Job                       | Schedule (UTC)                                                           |
 | ------------------------- | ------------------------------------------------------------------------ |

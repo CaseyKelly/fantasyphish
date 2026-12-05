@@ -6,7 +6,7 @@ import {
   type PhishNetSetlist,
 } from "@/lib/phishnet"
 import { scoreSubmissionProgressive } from "@/lib/scoring"
-import { processPickAchievements } from "@/lib/achievement-awards"
+import { awardShowPickAchievements } from "@/lib/achievement-awards"
 import { withRetry } from "@/lib/db-retry"
 import { lockTimePassedWhere } from "@/lib/show-lock"
 import {
@@ -128,17 +128,6 @@ export async function scoreShow(
 
     // Only update if the setlist changed or the show is becoming final
     if (hasNewSongs || setlistChanged || (isFinal && !submission.isScored)) {
-      const picksWithPrevious = scoredPicks.map((scoredPick) => {
-        const existingPick = submission.picks.find(
-          (p) => p.id === scoredPick.id
-        )
-        return {
-          ...scoredPick,
-          previousWasPlayed: existingPick?.wasPlayed ?? null,
-          previousPointsEarned: existingPick?.pointsEarned ?? null,
-        }
-      })
-
       for (const scoredPick of scoredPicks) {
         await withRetry(
           async () =>
@@ -166,36 +155,6 @@ export async function scoreShow(
         { operationName: `update submission ${submission.id}` }
       )
 
-      try {
-        const achievementResult = await processPickAchievements(
-          picksWithPrevious,
-          {
-            userId: submission.userId,
-            show: {
-              showDate: show.showDate,
-              venue: show.venue,
-            },
-            picks: submission.picks,
-          }
-        )
-
-        if (achievementResult.awarded > 0) {
-          console.log(
-            `${logPrefix}   🏆 Awarded ${achievementResult.awarded} achievement(s)`
-          )
-        }
-        if (achievementResult.errors > 0) {
-          console.log(
-            `${logPrefix}   ⚠️  ${achievementResult.errors} achievement error(s)`
-          )
-        }
-      } catch (error) {
-        console.error(
-          `${logPrefix}   ⚠️  Achievement processing error:`,
-          error instanceof Error ? error.message : String(error)
-        )
-      }
-
       submissionsWithChanges++
       console.log(
         `${logPrefix}   ✓ Updated submission ${submission.id}: ${previousSongCount} → ${currentSongCount} songs, ${totalPoints} points`
@@ -212,6 +171,24 @@ export async function scoreShow(
   console.log(
     `${logPrefix}   ✓ Processed ${submissionsProcessed} submission(s) (${submissionsWithChanges} updated)`
   )
+
+  if (submissionsWithChanges > 0) {
+    try {
+      const awarded = (await awardShowPickAchievements(show.id)).reduce(
+        (sum, r) => sum + r.awarded,
+        0
+      )
+      if (awarded > 0) {
+        console.log(`${logPrefix}   🏆 Awarded ${awarded} achievement(s)`)
+      }
+    } catch (error) {
+      // The daily award-achievements cron catches up anything missed here
+      console.error(
+        `${logPrefix}   ⚠️  Achievement processing error:`,
+        error instanceof Error ? error.message : String(error)
+      )
+    }
+  }
 
   if (isFinal) {
     await withRetry(

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { withRetry } from "@/lib/db-retry"
-import { awardSongPickAchievement } from "@/lib/achievement-awards"
+import { earnAchievement } from "@/lib/achievement-awards"
 import { z } from "zod"
 import { submitScoreSchema } from "./schema"
 
@@ -92,12 +92,11 @@ export async function POST(request: NextRequest) {
 
     let achievementAwarded = false
     if (score >= DONUT_DEVOTEE_THRESHOLD) {
-      const result = await awardSongPickAchievement(
+      achievementAwarded = await earnAchievement(
         session.user.id,
         "DONUT_DEVOTEE",
         { score }
       )
-      achievementAwarded = result.awarded
     }
 
     return NextResponse.json({ score, isNewBest: true, achievementAwarded })

@@ -9,12 +9,12 @@ vi.mock("@/lib/prisma", async () => {
 })
 vi.mock("@/lib/auth", () => ({ auth: vi.fn() }))
 vi.mock("@/lib/achievement-awards", () => ({
-  awardSongPickAchievement: vi.fn(async () => ({ awarded: true })),
+  earnAchievement: vi.fn(async () => true),
 }))
 
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
-import { awardSongPickAchievement } from "@/lib/achievement-awards"
+import { earnAchievement } from "@/lib/achievement-awards"
 import { resetPrismaMock, type PrismaMock } from "@/test-utils/prisma-mock"
 import { makeRequest, routeParams, sessionFor } from "@/test-utils/request"
 import { GET as getPoll, POST as votePoll } from "./polls/[slug]/route"
@@ -27,7 +27,7 @@ import {
 
 const db = prisma as unknown as PrismaMock
 const authMock = vi.mocked(auth)
-const awardMock = vi.mocked(awardSongPickAchievement)
+const awardMock = vi.mocked(earnAchievement)
 
 const SLUG = "set2-opener-format"
 

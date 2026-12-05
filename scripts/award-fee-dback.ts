@@ -10,7 +10,6 @@
 import { PrismaClient } from "@prisma/client"
 import { PrismaPg } from "@prisma/adapter-pg"
 import { config } from "dotenv"
-import { ACHIEVEMENT_DEFINITIONS } from "../src/lib/achievements"
 
 // Load environment variables from .env.local
 config({ path: ".env.local" })
@@ -30,28 +29,7 @@ async function main() {
     process.exit(1)
   }
 
-  const achievementDef = ACHIEVEMENT_DEFINITIONS.FEE_DBACK
-
-  // Create or get the achievement record
-  const achievement = await prisma.achievement.upsert({
-    where: { slug: achievementDef.slug },
-    update: {
-      name: achievementDef.name,
-      description: achievementDef.description,
-      icon: achievementDef.icon,
-      category: achievementDef.category,
-    },
-    create: {
-      slug: achievementDef.slug,
-      name: achievementDef.name,
-      description: achievementDef.description,
-      icon: achievementDef.icon,
-      category: achievementDef.category,
-    },
-  })
-
-  console.log(`✓ Achievement record ready: ${achievement.name}`)
-
+  const { grantAchievement } = await import("../src/lib/achievement-awards.js")
   let failed = false
 
   for (const username of usernames) {
@@ -63,31 +41,17 @@ async function main() {
       continue
     }
 
-    try {
-      await prisma.userAchievement.create({
-        data: {
-          userId: user.id,
-          achievementId: achievement.id,
-          metadata: {
-            awardedBy: "script",
-            awardedAt: new Date().toISOString(),
-          },
-        },
-      })
-      console.log(`✨ ${achievement.name} awarded to ${user.username}`)
-    } catch (error: unknown) {
-      if (
-        error &&
-        typeof error === "object" &&
-        "code" in error &&
-        error.code === "P2002"
-      ) {
-        console.log(`✓ ${user.username} already has this achievement`)
-      } else {
-        console.error(`❌ Error awarding to ${user.username}:`, error)
-        failed = true
-      }
-    }
+    const { awarded } = await grantAchievement("FEE_DBACK", [
+      {
+        userId: user.id,
+        metadata: { awardedBy: "script", awardedAt: new Date().toISOString() },
+      },
+    ])
+    console.log(
+      awarded > 0
+        ? `✨ Fee-dback awarded to ${user.username}`
+        : `✓ ${user.username} already has this achievement`
+    )
   }
 
   if (failed) process.exit(1)

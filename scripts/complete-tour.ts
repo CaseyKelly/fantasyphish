@@ -193,7 +193,7 @@ async function main() {
   let achievementsAwarded = 0
 
   // Dynamically import the achievement awards module
-  const { awardTourPlacementAchievement } =
+  const { grantAchievement, tourPlacementAchievement } =
     await import("../src/lib/achievement-awards.js")
 
   const podium = rankedStandings.filter(isOnPodium)
@@ -201,29 +201,32 @@ async function main() {
   for (const standing of podium) {
     const placement = standing.rank as 1 | 2 | 3
 
-    const result = await awardTourPlacementAchievement(
-      standing.userId,
-      tour.id,
-      tour.name,
-      placement,
-      {
-        totalPoints: standing.totalPoints,
-        showsPlayed: standing.showsPlayed,
-      }
-    )
-
-    if (result.awarded) {
-      achievementsAwarded++
-      console.log(
-        `   ✓ Awarded ${getPlacementEmoji(placement)} ${placement}${getOrdinalSuffix(placement)} place achievement to ${standing.username}`
+    try {
+      const { awarded } = await grantAchievement(
+        tourPlacementAchievement(tour, placement),
+        [
+          {
+            userId: standing.userId,
+            metadata: {
+              totalPoints: standing.totalPoints,
+              showsPlayed: standing.showsPlayed,
+            },
+          },
+        ]
       )
-    } else if (result.error) {
+      if (awarded > 0) {
+        achievementsAwarded++
+        console.log(
+          `   ✓ Awarded ${getPlacementEmoji(placement)} ${placement}${getOrdinalSuffix(placement)} place achievement to ${standing.username}`
+        )
+      } else {
+        console.log(`   - ${standing.username} already has this achievement`)
+      }
+    } catch (error) {
       console.error(
         `   ✗ Failed to award achievement to ${standing.username}:`,
-        result.error
+        error instanceof Error ? error.message : String(error)
       )
-    } else {
-      console.log(`   - ${standing.username} already has this achievement`)
     }
   }
 
