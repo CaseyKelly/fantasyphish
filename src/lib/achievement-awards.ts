@@ -95,7 +95,7 @@ export async function earnAchievement(
   } catch (error) {
     console.error(
       `[EarnAchievement] Error awarding ${achievement} to user ${userId}:`,
-      error instanceof Error ? error.message : String(error)
+      error
     )
     return false
   }

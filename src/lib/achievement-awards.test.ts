@@ -145,12 +145,12 @@ describe("earnAchievement", () => {
   })
 
   it("logs a failure instead of throwing", async () => {
-    db.achievement.upsert.mockRejectedValue("down")
+    db.achievement.upsert.mockRejectedValue(new Error("down"))
 
     expect(await earnAchievement("u1", "ICCULUS")).toBe(false)
     expect(console.error).toHaveBeenCalledWith(
       expect.stringContaining("Error awarding ICCULUS to user u1"),
-      "down"
+      expect.objectContaining({ message: "down" })
     )
   })
 })
