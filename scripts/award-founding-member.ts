@@ -30,7 +30,7 @@ async function main() {
   }
 
   const { grantAchievement } = await import("../src/lib/achievement-awards.js")
-  const { awarded } = await grantAchievement("FOUNDING_MEMBER", [
+  const { achievement, awarded } = await grantAchievement("FOUNDING_MEMBER", [
     {
       userId: user.id,
       metadata: { awardedBy: "script", awardedAt: new Date().toISOString() },
@@ -39,7 +39,7 @@ async function main() {
 
   console.log(
     awarded > 0
-      ? `✨ Founding Member awarded to ${user.username}`
+      ? `✨ ${achievement} awarded to ${user.username}`
       : `✓ ${user.username} already has this achievement`
   )
 }

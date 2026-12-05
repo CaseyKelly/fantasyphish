@@ -16,8 +16,10 @@ import {
   grantAchievement,
   earnAchievement,
   awardShowPickAchievements,
+  awardPlayerAchievements,
   tourPlacementAchievement,
   SHOW_PICK_RULES,
+  PLAYER_RULES,
 } from "./achievement-awards"
 
 const db = prisma as unknown as PrismaMock
@@ -184,6 +186,16 @@ describe("awardShowPickAchievements", () => {
     ])
   })
 
+  it("orders picks by show date, then set, then id, so the first is stable", async () => {
+    await awardShowPickAchievements()
+
+    expect(db.pick.findMany.mock.calls[0][0].orderBy).toEqual([
+      { submission: { show: { showDate: "asc" } } },
+      { openerSet: "asc" },
+      { id: "asc" },
+    ])
+  })
+
   it("limits the picks to one show when given", async () => {
     await awardShowPickAchievements("show-1")
 
@@ -237,6 +249,29 @@ describe("awardShowPickAchievements", () => {
       ],
       skipDuplicates: true,
     })
+  })
+})
+
+describe("awardPlayerAchievements", () => {
+  it("grants each player achievement to everyone its rule matches", async () => {
+    db.user.findMany
+      .mockResolvedValueOnce([{ id: "u1" }, { id: "u2" }])
+      .mockResolvedValueOnce([{ id: "u3" }])
+
+    const results = await awardPlayerAchievements()
+
+    expect(db.user.findMany).toHaveBeenNthCalledWith(1, {
+      where: PLAYER_RULES.ICCULUS,
+      select: { id: true },
+    })
+    expect(db.user.findMany).toHaveBeenNthCalledWith(2, {
+      where: PLAYER_RULES.SAMPLE_IN_A_JAR,
+      select: { id: true },
+    })
+    expect(results).toEqual([
+      { achievement: "Helping Friendly Book", awarded: 2, skipped: 0 },
+      { achievement: "Sample in a Jar", awarded: 1, skipped: 0 },
+    ])
   })
 })
 

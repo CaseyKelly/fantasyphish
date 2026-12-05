@@ -41,17 +41,25 @@ async function main() {
       continue
     }
 
-    const { awarded } = await grantAchievement("FEE_DBACK", [
-      {
-        userId: user.id,
-        metadata: { awardedBy: "script", awardedAt: new Date().toISOString() },
-      },
-    ])
-    console.log(
-      awarded > 0
-        ? `✨ Fee-dback awarded to ${user.username}`
-        : `✓ ${user.username} already has this achievement`
-    )
+    try {
+      const { achievement, awarded } = await grantAchievement("FEE_DBACK", [
+        {
+          userId: user.id,
+          metadata: {
+            awardedBy: "script",
+            awardedAt: new Date().toISOString(),
+          },
+        },
+      ])
+      console.log(
+        awarded > 0
+          ? `✨ ${achievement} awarded to ${user.username}`
+          : `✓ ${user.username} already has this achievement`
+      )
+    } catch (error) {
+      console.error(`❌ Error awarding to ${user.username}:`, error)
+      failed = true
+    }
   }
 
   if (failed) process.exit(1)

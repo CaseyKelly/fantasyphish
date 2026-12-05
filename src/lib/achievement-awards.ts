@@ -6,7 +6,7 @@ import {
   type AchievementDefinition,
   type AchievementSlug,
 } from "@/lib/achievements"
-import { POINTS } from "@/lib/pick-rules"
+import { slotHitWhere } from "@/lib/pick-rules"
 import { TEST_VENUE_MARKER } from "@/lib/streaks"
 
 // The only way a player earns an achievement (terms are defined in
@@ -80,7 +80,8 @@ export async function grantAchievement(
 
 /**
  * Give one player an achievement for something they just did. Never throws:
- * a failure is logged and the daily award-achievements cron catches it up.
+ * a failure is logged, and the daily award-achievements cron catches it up
+ * for achievements it has a rule for (see PLAYER_RULES).
  */
 export async function earnAchievement(
   userId: string,
@@ -101,6 +102,40 @@ export async function earnAchievement(
   }
 }
 
+/** Achievements earned by something on the player's account. */
+export type PlayerAchievement = "ICCULUS" | "SAMPLE_IN_A_JAR"
+
+/** Which players have earned each player achievement. */
+export const PLAYER_RULES: Record<PlayerAchievement, Prisma.UserWhereInput> = {
+  // Email reminders or push notifications turned on
+  ICCULUS: {
+    OR: [{ emailPickReminders: true }, { pushSubscriptions: { some: {} } }],
+  },
+  // Voted in any site poll
+  SAMPLE_IN_A_JAR: { pollVotes: { some: {} } },
+}
+
+/** Award every player achievement to everyone its rule says has earned it. */
+export async function awardPlayerAchievements(): Promise<GrantResult[]> {
+  const results: GrantResult[] = []
+  for (const [achievement, where] of Object.entries(PLAYER_RULES) as [
+    PlayerAchievement,
+    Prisma.UserWhereInput,
+  ][]) {
+    const users = await withRetry(
+      () => prisma.user.findMany({ where, select: { id: true } }),
+      { operationName: `find users earning ${achievement}` }
+    )
+    results.push(
+      await grantAchievement(
+        achievement,
+        users.map((user) => ({ userId: user.id }))
+      )
+    )
+  }
+  return results
+}
+
 /** Achievements earned by a single pick at a show. */
 export type ShowPickAchievement =
   "PERFECT_OPENER" | "PERFECT_CLOSER" | "JACKPOT"
@@ -111,9 +146,10 @@ export const SHOW_PICK_RULES: Record<
   Prisma.PickWhereInput
 > = {
   // Landed in its slot: an opener pick played elsewhere only earns 1 point
-  PERFECT_OPENER: { pickType: "OPENER", pointsEarned: { gte: POINTS.OPENER } },
-  PERFECT_CLOSER: { pickType: "ENCORE", pointsEarned: { gte: POINTS.ENCORE } },
-  // Harpua played anywhere in the show
+  PERFECT_OPENER: slotHitWhere("OPENER"),
+  PERFECT_CLOSER: slotHitWhere("ENCORE"),
+  // Harpua played anywhere in the show, matched by its catalog song (the
+  // slug comes from phish.net) rather than by name
   JACKPOT: { wasPlayed: true, song: { slug: "harpua" } },
 }
 
@@ -126,7 +162,8 @@ const NOT_AT_TEST_VENUE: Prisma.PickWhereInput = {
 /**
  * Award every show-pick achievement its rule says a player has earned, from
  * one show's picks or (with no show) from every show. A player's metadata
- * records the first show they earned it at.
+ * records the earliest show among the picks checked: the show being scored
+ * for an inline award, the player's first qualifying show from the cron.
  */
 export async function awardShowPickAchievements(
   showId?: string
@@ -147,7 +184,12 @@ export async function awardShowPickAchievements(
               ...(showId ? [{ submission: { showId } }] : []),
             ],
           },
-          orderBy: { submission: { show: { showDate: "asc" } } },
+          // Earliest show first; ties within a show broken by set, then id
+          orderBy: [
+            { submission: { show: { showDate: "asc" } } },
+            { openerSet: "asc" },
+            { id: "asc" },
+          ],
           select: {
             song: { select: { name: true } },
             submission: {
@@ -190,23 +232,33 @@ export function sanitizeTourName(tourName: string): string {
     .replace(/^-|-$/g, "")
 }
 
+const PLACEMENTS = {
+  1: {
+    suffix: "champion",
+    title: "Champion",
+    description: "1st place",
+    icon: "🥇",
+  },
+  2: {
+    suffix: "runner-up",
+    title: "Runner-Up",
+    description: "2nd place",
+    icon: "🥈",
+  },
+  3: {
+    suffix: "third-place",
+    title: "Third Place",
+    description: "3rd place",
+    icon: "🥉",
+  },
+} as const
+
 /**
  * Get placement suffix for achievement slug
  */
 export function getPlacementSuffix(placement: 1 | 2 | 3): string {
-  const suffixes = {
-    1: "champion",
-    2: "runner-up",
-    3: "third-place",
-  }
-  return suffixes[placement]
+  return PLACEMENTS[placement].suffix
 }
-
-const PLACEMENTS = {
-  1: { title: "Champion", description: "1st place", icon: "🥇" },
-  2: { title: "Runner-Up", description: "2nd place", icon: "🥈" },
-  3: { title: "Third Place", description: "3rd place", icon: "🥉" },
-} as const
 
 /** The achievement for a podium rank in a tour, one per tour and rank. */
 export function tourPlacementAchievement(
@@ -214,9 +266,9 @@ export function tourPlacementAchievement(
   placement: 1 | 2 | 3
 ): AchievementDefinition {
   const tourName = tour.name
-  const { title, description, icon } = PLACEMENTS[placement]
+  const { suffix, title, description, icon } = PLACEMENTS[placement]
   return {
-    slug: `${sanitizeTourName(tourName)}-${getPlacementSuffix(placement)}`,
+    slug: `${sanitizeTourName(tourName)}-${suffix}`,
     name: `${tourName} ${title}`,
     description: `${description} in ${tourName}`,
     icon,

@@ -9,7 +9,7 @@ FantasyPhish uses four Vercel cron jobs to automate scoring, tour synchronizatio
 1. **Scoring Cron** - Runs every 10 minutes to score shows progressively
 2. **Tour Sync Cron** - Runs daily at 6 AM UTC to sync tour and show data
 3. **Song Stats Sync Cron** - Runs daily at 7 AM UTC (midnight MT) to sync song gap data
-4. **Award Achievements Cron** - Runs daily at 8 AM UTC to award anything earned but not yet given, including new achievements
+4. **Award Achievements Cron** - Runs daily at 8 AM UTC to award rule-based achievements earned but not yet given, including new ones
 
 ## Configuration
 
@@ -320,12 +320,11 @@ npx tsx scripts/sync-song-stats.ts
 
 ### What It Does
 
-A daily safety net: it awards every achievement a player has earned but doesn't have yet. It runs whether or not a tour is active, so it also backfills any newly added achievement. Show-pick achievements are also awarded as each show is scored (see `src/lib/achievement-awards.ts`).
+A daily safety net: it awards every rule-based achievement a player has earned but doesn't have yet. It runs whether or not a tour is active, so it also backfills any newly added one. Manual grants (Founding Member, NYE Run, Fee-dback, tour placements) and Donut Devotee have no rule, so it doesn't check them. Show-pick achievements are also awarded as each show is scored (see `src/lib/achievement-awards.ts`).
 
 1. **Perfect Opener, Perfect Closer and Jackpot**: `awardShowPickAchievements()` checks every show's picks against `SHOW_PICK_RULES`, the same rules scoring uses. Shows at test venues never count. The metadata records the first show the player earned it at (`showDate`, `venue`, `songName`).
-2. **Helping Friendly Book**: everyone with email reminders or a push subscription.
-3. **Sample in a Jar**: everyone who has voted in a poll.
-4. **Streak milestones**: from each player's best streak.
+2. **Helping Friendly Book** and **Sample in a Jar**: `awardPlayerAchievements()` applies `PLAYER_RULES` (notifications turned on; voted in a poll).
+3. **Streak milestones**: from each player's best streak.
 
 Every award goes through `grantAchievement()`, which skips players who already have the achievement, so the cron is safe to run any number of times.
 

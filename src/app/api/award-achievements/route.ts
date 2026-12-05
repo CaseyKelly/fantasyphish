@@ -1,6 +1,4 @@
 import { NextResponse } from "next/server"
-import { Prisma } from "@prisma/client"
-import { prisma } from "@/lib/prisma"
 import {
   ACHIEVEMENT_DEFINITIONS,
   STREAK_ACHIEVEMENTS,
@@ -8,21 +6,23 @@ import {
   type AchievementSlug,
 } from "@/lib/achievements"
 import {
+  awardPlayerAchievements,
   awardShowPickAchievements,
   grantAchievement,
   type GrantResult,
 } from "@/lib/achievement-awards"
 import { getStreaksForAllUsers } from "@/lib/streaks"
-import { withRetry } from "@/lib/db-retry"
 import { CRON_MONITORS, runMonitoredCron } from "@/lib/cron-monitor"
 
 // Force dynamic rendering and disable caching
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
 
-// Daily safety net: awards every achievement a player has earned but doesn't
-// have yet, whether an inline award failed or the achievement is new. Show-pick
-// achievements are also awarded inline as each show is scored.
+// Daily safety net: awards every rule-based achievement (show picks, player
+// rules, streak milestones) a player has earned but doesn't have yet, whether
+// an inline award failed or the achievement is new. Runs whether or not a
+// tour is active. Manual grants (Founding Member, NYE Run, Fee-dback, tour
+// placements) and Donut Devotee have no rule here.
 export async function POST(request: Request) {
   const startTime = Date.now()
   console.log(
@@ -47,12 +47,8 @@ async function awardAllAchievements(startTime: number): Promise<NextResponse> {
     const results: GrantResult[] = [
       // Opener, closer and jackpot, by the same rules scoring uses
       ...(await awardShowPickAchievements()),
-      await awardToMatchingUsers("ICCULUS", {
-        OR: [{ emailPickReminders: true }, { pushSubscriptions: { some: {} } }],
-      }),
-      await awardToMatchingUsers("SAMPLE_IN_A_JAR", {
-        pollVotes: { some: {} },
-      }),
+      // Helping Friendly Book and Sample in a Jar
+      ...(await awardPlayerAchievements()),
       ...(await awardStreakAchievements()),
     ]
 
@@ -98,21 +94,6 @@ async function awardAllAchievements(startTime: number): Promise<NextResponse> {
       { status: 500 }
     )
   }
-}
-
-/** Awards an achievement to every user matching `where`. */
-async function awardToMatchingUsers(
-  achievement: AchievementSlug,
-  where: Prisma.UserWhereInput
-): Promise<GrantResult> {
-  const users = await withRetry(
-    () => prisma.user.findMany({ where, select: { id: true } }),
-    { operationName: `find users earning ${achievement}` }
-  )
-  return grantAchievement(
-    achievement,
-    users.map((user) => ({ userId: user.id }))
-  )
 }
 
 /** Awards show-streak milestones from each user's best streak. */
