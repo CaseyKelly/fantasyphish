@@ -42,11 +42,12 @@ function pick(userId: string, song = "Tweezer") {
 }
 
 // Results come back in this order: the three show-pick achievements,
-// ICCULUS, SAMPLE_IN_A_JAR, then the four streak milestones
+// ICCULUS, SAMPLE_IN_A_JAR, DONUT_DEVOTEE, then the four streak milestones
 const SHOW_PICKS = [0, 3]
 const ICCULUS = 3
 const SAMPLE_IN_A_JAR = 4
-const STREAKS = [5, 9]
+const DONUT_DEVOTEE = 5
+const STREAKS = [6, 10]
 
 beforeEach(() => {
   resetPrismaMock(db)
@@ -101,7 +102,7 @@ describe("/api/award-achievements", () => {
     const json = await (await POST(authed())).json()
 
     expect(json.success).toBe(true)
-    expect(json.results).toHaveLength(9)
+    expect(json.results).toHaveLength(10)
     expect(
       json.results
         .slice(...SHOW_PICKS)
@@ -116,6 +117,9 @@ describe("/api/award-achievements", () => {
     expect(json.results[SAMPLE_IN_A_JAR]).toMatchObject({
       awarded: 0,
       skipped: 0,
+    })
+    expect(json.results[DONUT_DEVOTEE]).toMatchObject({
+      achievement: "Donut Devotee",
     })
   })
 

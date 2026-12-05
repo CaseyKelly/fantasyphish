@@ -3,11 +3,11 @@ import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { withRetry } from "@/lib/db-retry"
 import { earnAchievement } from "@/lib/achievement-awards"
+import { DONUT_DEVOTEE_THRESHOLD } from "@/lib/achievements"
 import { z } from "zod"
 import { submitScoreSchema } from "./schema"
 
 const LEADERBOARD_SIZE = 10
-const DONUT_DEVOTEE_THRESHOLD = 20
 
 // GET - Top Donut Catch scores, plus the current user's personal best
 export async function GET() {

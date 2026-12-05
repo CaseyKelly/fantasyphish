@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma"
 import { withRetry } from "@/lib/db-retry"
 import {
   ACHIEVEMENT_DEFINITIONS,
+  DONUT_DEVOTEE_THRESHOLD,
   type AchievementDefinition,
   type AchievementSlug,
 } from "@/lib/achievements"
@@ -103,7 +104,7 @@ export async function earnAchievement(
 }
 
 /** Achievements earned by something on the player's account. */
-export type PlayerAchievement = "ICCULUS" | "SAMPLE_IN_A_JAR"
+export type PlayerAchievement = "ICCULUS" | "SAMPLE_IN_A_JAR" | "DONUT_DEVOTEE"
 
 /** Which players have earned each player achievement. */
 export const PLAYER_RULES: Record<PlayerAchievement, Prisma.UserWhereInput> = {
@@ -113,6 +114,10 @@ export const PLAYER_RULES: Record<PlayerAchievement, Prisma.UserWhereInput> = {
   },
   // Voted in any site poll
   SAMPLE_IN_A_JAR: { pollVotes: { some: {} } },
+  // Best Donut Catch score reached the threshold
+  DONUT_DEVOTEE: {
+    easterEggScore: { score: { gte: DONUT_DEVOTEE_THRESHOLD } },
+  },
 }
 
 /** Award every player achievement to everyone its rule says has earned it. */

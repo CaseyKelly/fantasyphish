@@ -22,7 +22,7 @@ export const runtime = "nodejs"
 // rules, streak milestones) a player has earned but doesn't have yet, whether
 // an inline award failed or the achievement is new. Runs whether or not a
 // tour is active. Manual grants (Founding Member, NYE Run, Fee-dback, tour
-// placements) and Donut Devotee have no rule here.
+// placements) have no rule here.
 export async function POST(request: Request) {
   const startTime = Date.now()
   console.log(
@@ -47,7 +47,7 @@ async function awardAllAchievements(startTime: number): Promise<NextResponse> {
     const results: GrantResult[] = [
       // Opener, closer and jackpot, by the same rules scoring uses
       ...(await awardShowPickAchievements()),
-      // Helping Friendly Book and Sample in a Jar
+      // Helping Friendly Book, Sample in a Jar and Donut Devotee
       ...(await awardPlayerAchievements()),
       ...(await awardStreakAchievements()),
     ]

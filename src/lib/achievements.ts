@@ -139,6 +139,9 @@ export const ACHIEVEMENT_DEFINITIONS = {
 
 export type AchievementSlug = keyof typeof ACHIEVEMENT_DEFINITIONS
 
+/** Donuts caught in one game of Donut Catch to earn Donut Devotee. */
+export const DONUT_DEVOTEE_THRESHOLD = 20
+
 // Show-streak milestones, smallest first. Awarded from a user's best streak,
 // so a broken streak never takes a milestone away.
 export const STREAK_ACHIEVEMENTS = [

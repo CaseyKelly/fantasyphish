@@ -257,6 +257,7 @@ describe("awardPlayerAchievements", () => {
     db.user.findMany
       .mockResolvedValueOnce([{ id: "u1" }, { id: "u2" }])
       .mockResolvedValueOnce([{ id: "u3" }])
+      .mockResolvedValueOnce([])
 
     const results = await awardPlayerAchievements()
 
@@ -268,9 +269,14 @@ describe("awardPlayerAchievements", () => {
       where: PLAYER_RULES.SAMPLE_IN_A_JAR,
       select: { id: true },
     })
+    expect(db.user.findMany).toHaveBeenNthCalledWith(3, {
+      where: { easterEggScore: { score: { gte: 20 } } },
+      select: { id: true },
+    })
     expect(results).toEqual([
       { achievement: "Helping Friendly Book", awarded: 2, skipped: 0 },
       { achievement: "Sample in a Jar", awarded: 1, skipped: 0 },
+      { achievement: "Donut Devotee", awarded: 0, skipped: 0 },
     ])
   })
 })

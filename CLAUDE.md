@@ -154,12 +154,12 @@ An achievement is earned once and kept for good (terms are defined in `CONTEXT.m
 
 - `grantAchievement()` - The only way a player gets an achievement. It refreshes the achievement row from its definition, then inserts with `skipDuplicates`, so it is safe to repeat. Takes one player or many
 - `earnAchievement()` - One player earning one achievement for something they just did (poll vote, notifications, Donut Catch). Never throws; a failure is logged, and the daily cron catches it up for achievements it has a rule for
-- `PLAYER_RULES` / `awardPlayerAchievements()` - Which players have earned Helping Friendly Book (notifications on) and Sample in a Jar (voted in a poll); used by the daily cron
+- `PLAYER_RULES` / `awardPlayerAchievements()` - Which players have earned Helping Friendly Book (notifications on), Sample in a Jar (voted in a poll) and Donut Devotee (best Donut Catch score of `DONUT_DEVOTEE_THRESHOLD` or more); used by the daily cron
 - `SHOW_PICK_RULES` - Which picks earn Perfect Opener (opener in its slot), Perfect Closer (encore in its slot) and Jackpot (Harpua, matched by song slug, played anywhere). Both paths below use these rules
 - `awardShowPickAchievements(showId?)` - Awards those from one show's picks (called by `scoreShow()` whenever a submission changes) or from every show (daily cron). The metadata records the first show a player earned it at
 - `tourPlacementAchievement()` - The achievement for a podium rank in a tour, granted by `scripts/complete-tour.ts`
 
-The daily cron (`/api/award-achievements`) checks every rule-based achievement (show picks, `PLAYER_RULES`, streak milestones) whether or not a tour is active, so it backfills new ones and catches inline awards that failed. Streak milestones are awarded only there. Manual grants (Founding Member, NYE Run, Fee-dback, tour placements) and Donut Devotee have no rule, so the cron doesn't check them.
+The daily cron (`/api/award-achievements`) checks every rule-based achievement (show picks, `PLAYER_RULES`, streak milestones) whether or not a tour is active, so it backfills new ones and catches inline awards that failed. Streak milestones are awarded only there. Manual grants (Founding Member, NYE Run, Fee-dback, tour placements) have no rule, so the cron doesn't check them.
 
 ### Database Schema (Prisma)
 
