@@ -159,8 +159,10 @@ describe("complete shows", () => {
     city: "New York",
     state: "NY",
     showDate: "2025-07-04T00:00:00.000Z",
+    lockTime: "2025-07-04T23:00:00.000Z",
     hasSetlist: true,
-    encoreStartedAt: null,
+    hasEncore: false,
+    lastSongAt: null,
     submissionCount: 1,
     ...overrides,
   })
@@ -174,8 +176,9 @@ describe("complete shows", () => {
         city: "New York",
         state: "NY",
         showDate: new Date("2025-07-04T00:00:00Z"),
-        setlistJson: {},
-        encoreStartedAt: new Date("2025-07-05T03:00:00Z"),
+        lockTime: new Date("2025-07-04T23:00:00Z"),
+        setlistJson: { songs: [{ set: "e" }] },
+        lastSongAt: new Date("2025-07-05T03:00:00Z"),
         _count: { submissions: 2 },
       },
       {
@@ -184,66 +187,85 @@ describe("complete shows", () => {
         city: null,
         state: null,
         showDate: new Date("2025-08-30T00:00:00Z"),
+        lockTime: new Date(Date.now() + 60 * 60 * 1000),
         setlistJson: null,
-        encoreStartedAt: null,
+        lastSongAt: null,
         _count: { submissions: 0 },
       },
     ])
     render(await AdminCompleteShowsPage())
     expect(screen.getByText("MSG • New York, NY")).toBeInTheDocument()
     expect(screen.getByText("July 4, 2025 • 2 submissions")).toBeInTheDocument()
+    expect(screen.getByText("Finalizing…")).toBeInTheDocument()
     expect(screen.getByText("Not started")).toBeInTheDocument()
     expect(
       screen.getByText("August 30, 2025 • 0 submissions")
     ).toBeInTheDocument()
   })
 
-  it("shows grace-period status and ticks every second", () => {
+  it("shows when each show becomes final and ticks every second", () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date("2025-07-05T03:30:00Z"))
     render(
       <CompleteShowsClient
         initialShows={[
-          row({ id: "a", venue: "Live" }),
+          row({ id: "a", venue: "Started" }),
           row({
             id: "b",
             venue: "Encore",
-            encoreStartedAt: "2025-07-05T03:00:00Z",
+            hasEncore: true,
+            lastSongAt: "2025-07-05T03:00:00Z",
           }),
           row({
             id: "c",
             venue: "Done",
-            encoreStartedAt: "2025-07-05T02:00:00Z",
+            hasEncore: true,
+            lastSongAt: "2025-07-05T02:00:00Z",
+          }),
+          row({
+            id: "d",
+            venue: "No encore",
+            lastSongAt: "2025-07-05T03:00:00Z",
+          }),
+          row({
+            id: "e",
+            venue: "Cancelled",
+            hasSetlist: false,
+            lockTime: "2025-07-04T03:00:00Z",
           }),
         ]}
       />
     )
-    expect(screen.getByText("In progress")).toBeInTheDocument()
+    expect(screen.getByText("Live")).toBeInTheDocument()
     expect(
-      screen.getByText("Encore detected — 30m 0s left")
+      screen.getByText("Encore played — final in 30m 0s")
     ).toBeInTheDocument()
     expect(screen.getByText("Finalizing…")).toBeInTheDocument()
+    expect(
+      screen.getByText("Live — final in 2h 30m if no more songs")
+    ).toBeInTheDocument()
+    expect(screen.getByText("No setlist 24h after lock")).toBeInTheDocument()
     act(() => {
       vi.advanceTimersByTime(1000)
     })
     expect(
-      screen.getByText("Encore detected — 29m 59s left")
+      screen.getByText("Encore played — final in 29m 59s")
     ).toBeInTheDocument()
   })
 
-  it("marks a show complete after confirming", async () => {
+  it("finalizes a show after confirming", async () => {
     fetchMock.mockResolvedValue(json({ success: true }))
     render(<CompleteShowsClient initialShows={[row()]} />)
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Mark Complete/ }))
+      fireEvent.click(screen.getByRole("button", { name: /Finalize/ }))
     })
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
       showId: "s1",
     })
-    expect(toast.success).toHaveBeenCalledWith("MSG marked complete")
+    expect(toast.success).toHaveBeenCalledWith("MSG is final")
     expect(refresh).toHaveBeenCalled()
     expect(
-      screen.getByText(/No shows are currently in progress/)
+      screen.getByText(/No locked shows are waiting to become final/)
     ).toBeInTheDocument()
   })
 
@@ -251,7 +273,7 @@ describe("complete shows", () => {
     render(<CompleteShowsClient initialShows={[row()]} />)
     const click = () =>
       act(async () => {
-        fireEvent.click(screen.getByRole("button", { name: /Mark Complete/ }))
+        fireEvent.click(screen.getByRole("button", { name: /Finalize/ }))
       })
     vi.mocked(confirm).mockReturnValueOnce(false)
     await click()
@@ -268,9 +290,9 @@ describe("complete shows", () => {
       "No setlist data available yet"
     )
     await click()
-    expect(toast.error).toHaveBeenLastCalledWith("Failed to complete show")
+    expect(toast.error).toHaveBeenLastCalledWith("Failed to finalize show")
     await click()
-    expect(toast.error).toHaveBeenLastCalledWith("Failed to complete show")
+    expect(toast.error).toHaveBeenLastCalledWith("Failed to finalize show")
   })
 })
 

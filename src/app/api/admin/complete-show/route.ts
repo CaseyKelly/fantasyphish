@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma"
 import { isAdminFeaturesEnabled } from "@/lib/env"
 import { getSetlist } from "@/lib/phishnet"
 import { scoreShow, showWithSubmissionsInclude } from "@/lib/show-scoring"
+import { isShowId } from "@/lib/show-id"
 
 export async function POST(request: NextRequest) {
   try {
@@ -23,11 +24,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 })
     }
 
-    if (typeof showId !== "string" || showId.length === 0) {
+    if (!isShowId(showId)) {
       return NextResponse.json({ error: "showId is required" }, { status: 400 })
     }
-
-    console.log(`[Admin:CompleteShow] Force-completing show ${showId}`)
 
     const show = await prisma.show.findUnique({
       where: { id: showId },
@@ -38,9 +37,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Show not found" }, { status: 404 })
     }
 
+    // Logged from the stored show, not the request body
+    console.log(`[Admin:FinalizeShow] Finalizing show ${show.id}`)
+
     if (show.isComplete) {
       return NextResponse.json(
-        { error: "Show is already complete" },
+        { error: "Show is already final" },
         { status: 400 }
       )
     }
@@ -56,12 +58,12 @@ export async function POST(request: NextRequest) {
     }
 
     const result = await scoreShow(show, setlist, {
-      forceComplete: true,
-      logPrefix: "[Admin:CompleteShow]",
+      finalize: true,
+      logPrefix: "[Admin:FinalizeShow]",
     })
 
     console.log(
-      `[Admin:CompleteShow] ✓ Show ${showId} marked complete (${result.submissionsUpdated}/${result.submissionsProcessed} submissions finalized)`
+      `[Admin:FinalizeShow] ✓ Show ${show.id} finalized (${result.submissionsUpdated}/${result.submissionsProcessed} submissions finalized)`
     )
 
     return NextResponse.json({
@@ -69,11 +71,11 @@ export async function POST(request: NextRequest) {
       ...result,
     })
   } catch (error) {
-    console.error("[Admin:CompleteShow] Error completing show:", error)
+    console.error("[Admin:FinalizeShow] Error finalizing show:", error)
     return NextResponse.json(
       {
         error:
-          error instanceof Error ? error.message : "Failed to complete show",
+          error instanceof Error ? error.message : "Failed to finalize show",
       },
       { status: 500 }
     )

@@ -6,10 +6,11 @@ import { ArrowLeft } from "lucide-react"
 import { prisma } from "@/lib/prisma"
 import { withRetry } from "@/lib/db-retry"
 import { lockTimePassedWhere } from "@/lib/show-lock"
+import { hasEncore } from "@/lib/show-state"
 import CompleteShowsClient from "./CompleteShowsClient"
 
 export const metadata: Metadata = {
-  title: "In-Progress Shows",
+  title: "Finalize Shows",
   robots: {
     index: false,
     follow: false,
@@ -40,9 +41,9 @@ export default async function AdminCompleteShowsPage() {
           city: true,
           state: true,
           showDate: true,
+          lockTime: true,
           setlistJson: true,
-          encoreStartedAt: true,
-          lastEncoreCount: true,
+          lastSongAt: true,
           _count: { select: { submissions: true } },
         },
         orderBy: { showDate: "asc" },
@@ -56,8 +57,10 @@ export default async function AdminCompleteShowsPage() {
     city: show.city,
     state: show.state,
     showDate: show.showDate.toISOString(),
+    lockTime: show.lockTime.toISOString(),
     hasSetlist: show.setlistJson !== null,
-    encoreStartedAt: show.encoreStartedAt?.toISOString() ?? null,
+    hasEncore: hasEncore(show.setlistJson),
+    lastSongAt: show.lastSongAt?.toISOString() ?? null,
     submissionCount: show._count.submissions,
   }))
 
@@ -72,12 +75,13 @@ export default async function AdminCompleteShowsPage() {
           Admin
         </Link>
         <h1 className="mt-2 text-3xl font-bold font-display text-white">
-          In-Progress Shows
+          Finalize Shows
         </h1>
         <p className="mt-1 text-gray-400">
-          Shows currently being tracked by the scoring cron. Mark one complete
-          if you&apos;ve confirmed the encore has ended and don&apos;t want to
-          wait out the grace period.
+          Locked shows that aren&apos;t final yet. A show becomes final an hour
+          after its last song once there&apos;s an encore, or three hours after
+          it without one. Finalize one early if you&apos;ve confirmed it ended.
+          Shows with no setlist a day after lock are no longer checked.
         </p>
       </div>
 

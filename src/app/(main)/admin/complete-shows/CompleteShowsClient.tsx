@@ -7,7 +7,7 @@ import { format, parseISO } from "date-fns"
 import { CheckCircle2 } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { LoadingDonut } from "@/components/LoadingDonut"
-import { GRACE_PERIOD_MS } from "@/lib/scoring-constants"
+import { finalAt, isPastSetlistWait } from "@/lib/show-state"
 
 interface ShowRow {
   id: string
@@ -15,8 +15,10 @@ interface ShowRow {
   city: string | null
   state: string | null
   showDate: string
+  lockTime: string
   hasSetlist: boolean
-  encoreStartedAt: string | null
+  hasEncore: boolean
+  lastSongAt: string | null
   submissionCount: number
 }
 
@@ -33,25 +35,43 @@ function useNow(intervalMs: number) {
   return now
 }
 
+function formatRemaining(ms: number): string {
+  const hours = Math.floor(ms / 3_600_000)
+  const minutes = Math.floor((ms % 3_600_000) / 60_000)
+  const seconds = Math.floor((ms % 60_000) / 1000)
+  return hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m ${seconds}s`
+}
+
 function getStatus(show: ShowRow, now: number) {
   if (!show.hasSetlist) {
+    const lockTime = new Date(show.lockTime)
+    if (isPastSetlistWait({ lockTime, hasSetlist: false }, new Date(now))) {
+      return { label: "No setlist 24h after lock", tone: "text-red-400" }
+    }
     return { label: "Not started", tone: "text-slate-400" }
   }
-  if (!show.encoreStartedAt) {
-    return { label: "In progress", tone: "text-yellow-400" }
+
+  const at = finalAt({
+    lastSongAt: show.lastSongAt ? new Date(show.lastSongAt) : null,
+    hasEncore: show.hasEncore,
+  })
+  if (!at) {
+    return { label: "Live", tone: "text-yellow-400" }
   }
 
-  const elapsedMs = now - new Date(show.encoreStartedAt).getTime()
-  const remainingMs = GRACE_PERIOD_MS - elapsedMs
+  const remainingMs = at.getTime() - now
   if (remainingMs <= 0) {
     return { label: "Finalizing…", tone: "text-green-400" }
   }
-  const remainingMinutes = Math.floor(remainingMs / 60000)
-  const remainingSeconds = Math.floor((remainingMs % 60000) / 1000)
-  return {
-    label: `Encore detected — ${remainingMinutes}m ${remainingSeconds}s left`,
-    tone: "text-cyan-400",
-  }
+  return show.hasEncore
+    ? {
+        label: `Encore played — final in ${formatRemaining(remainingMs)}`,
+        tone: "text-cyan-400",
+      }
+    : {
+        label: `Live — final in ${formatRemaining(remainingMs)} if no more songs`,
+        tone: "text-yellow-400",
+      }
 }
 
 export default function CompleteShowsClient({
@@ -63,9 +83,9 @@ export default function CompleteShowsClient({
   const [completingId, setCompletingId] = useState<string | null>(null)
   const shows = initialShows.filter((s) => !completedIds.has(s.id))
 
-  const handleMarkComplete = async (show: ShowRow) => {
+  const handleFinalize = async (show: ShowRow) => {
     const confirmed = confirm(
-      `Mark ${show.venue} complete now? This finalizes scores immediately instead of waiting for the grace period.`
+      `Finalize ${show.venue} now? Its scores become final immediately instead of after the wait since the last song.`
     )
     if (!confirmed) return
 
@@ -81,15 +101,15 @@ export default function CompleteShowsClient({
       const result = await response.json()
 
       if (!response.ok) {
-        throw new Error(result.error || "Failed to complete show")
+        throw new Error(result.error || "Failed to finalize show")
       }
 
-      toast.success(`${show.venue} marked complete`)
+      toast.success(`${show.venue} is final`)
       setCompletedIds((prev) => new Set(prev).add(show.id))
       router.refresh()
     } catch (err) {
       toast.error(
-        err instanceof Error ? err.message : "Failed to complete show"
+        err instanceof Error ? err.message : "Failed to finalize show"
       )
     } finally {
       setCompletingId(null)
@@ -100,7 +120,7 @@ export default function CompleteShowsClient({
     return (
       <Card className="p-6">
         <p className="text-slate-400">
-          No shows are currently in progress or awaiting the grace period.
+          No locked shows are waiting to become final.
         </p>
       </Card>
     )
@@ -133,19 +153,19 @@ export default function CompleteShowsClient({
               </div>
 
               <button
-                onClick={() => handleMarkComplete(show)}
+                onClick={() => handleFinalize(show)}
                 disabled={completingId === show.id}
                 className="inline-flex items-center gap-2 px-4 py-2 bg-blue-500/20 hover:bg-blue-500/30 text-blue-400 hover:text-blue-300 rounded-lg border-2 border-blue-500/30 hover:border-blue-500/50 transition-all disabled:opacity-50 disabled:cursor-not-allowed font-medium"
               >
                 {completingId === show.id ? (
                   <>
                     <LoadingDonut size="xs" color="currentColor" />
-                    Completing...
+                    Finalizing...
                   </>
                 ) : (
                   <>
                     <CheckCircle2 className="h-4 w-4" />
-                    Mark Complete
+                    Finalize
                   </>
                 )}
               </button>

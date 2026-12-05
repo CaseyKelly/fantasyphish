@@ -47,7 +47,7 @@ test.describe("Admin complete-shows", () => {
     expect(apiResponse.status()).toBe(401)
   })
 
-  test("should let an admin list and act on in-progress shows", async ({
+  test("should let an admin list and act on shows that aren't final", async ({
     page,
     createAdmin,
     prisma,
@@ -92,12 +92,12 @@ test.describe("Admin complete-shows", () => {
 
       await page.getByRole("link", { name: "Admin" }).first().click()
       await expect(page).toHaveURL(/\/admin$/, { timeout: 10000 })
-      await page.getByRole("link", { name: "Complete Shows" }).click()
+      await page.getByRole("link", { name: "Finalize Shows" }).click()
       await expect(page).toHaveURL(/\/admin\/complete-shows/, {
         timeout: 10000,
       })
       await expect(
-        page.getByRole("heading", { name: "In-Progress Shows" })
+        page.getByRole("heading", { name: "Finalize Shows" })
       ).toBeVisible()
 
       // A show with no city/state shouldn't render a dangling "•" separator
@@ -117,7 +117,7 @@ test.describe("Admin complete-shows", () => {
       expect(unknownShow.status()).toBe(404)
 
       // The synthetic show's date has no real setlist data available, so
-      // completing it surfaces the "no setlist" error path end-to-end
+      // finalizing it surfaces the "no setlist" error path end-to-end
       // rather than fabricating a fake successful score.
       const noSetlist = await page.request.post("/api/admin/complete-show", {
         data: { showId: show.id },

@@ -64,28 +64,29 @@ Authorization: Bearer <CRON_SECRET>
 
 1. Finds all shows that are:
    - Past their lock time (lockTime <= now)
-   - Not complete (isComplete = false)
-   - Have submissions
+   - Not final (isComplete = false)
+   - Not 24 hours past lock with still no setlist (those are listed on `/admin/complete-shows` instead)
 
 2. For each show:
    - Fetches current setlist from Phish.net API
    - Compares with previous song count
    - Updates scores if new songs detected
-   - Marks show complete 60 minutes after the last encore song appears
-   - Resets the 60-minute timer if additional encore songs are added
+   - Records `lastSongAt` whenever the setlist's songs change
+   - Makes the show final once it has gone long enough without a new song (below)
 
 3. Logs every step for troubleshooting
 
-### Encore Grace Period
+### When a Show Becomes Final
 
-The scoring system implements a 60-minute grace period after encore songs appear:
+Rules live in `src/lib/show-state.ts`:
 
-- **Initial Detection:** When the first encore song is detected, a 60-minute timer starts
-- **Timer Reset:** If additional encore songs are added (2nd encore, 3rd encore, etc.), the timer resets to 60 minutes
-- **Show Complete:** The show is marked complete only after 60 minutes have passed without any new encore songs
-- **Progressive Scoring:** Scores continue to update during the grace period as new songs are added
+- **With an encore:** final 60 minutes after the last song
+- **Without an encore:** final 3 hours after the last song (a show that ends without an encore still finishes)
+- **Timer reset:** any change to the setlist (another encore song, a late correction) restarts the wait
+- **Progressive scoring:** scores keep updating until the show is final
+- **Admin:** "Finalize" on `/admin/complete-shows` makes a show final right away
 
-This ensures that multi-song encores and late additions are properly captured before finalizing scores.
+Becoming final settles every pick and marks every submission scored. This ensures that multi-song encores and late additions are captured before scores are final.
 
 ### Response Example
 
@@ -404,7 +405,7 @@ curl http://localhost:3000/api/award-achievements \
 - `success: true` in response
 - Shows being processed
 - Scores updating as songs are added
-- Shows marked complete when encores appear
+- Shows becoming final after the wait since their last song
 
 **Tour Sync Cron:**
 

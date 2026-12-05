@@ -194,15 +194,6 @@ export async function getShowsByYear(year: number): Promise<PhishNetShow[]> {
   return shows || []
 }
 
-// Helper to check if a show is complete (has encore)
-export function isShowComplete(setlist: PhishNetSetlist | null): boolean {
-  if (!setlist || !setlist.songs || setlist.songs.length === 0) {
-    return false
-  }
-  // Check if there's an encore set
-  return setlist.songs.some((song) => song.set.toLowerCase() === "e")
-}
-
 // Parse setlist into structured format for scoring
 export interface ParsedSetlist {
   opener: string | null

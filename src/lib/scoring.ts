@@ -134,8 +134,7 @@ export function getPickTypePoints(pickType: PickType): number {
 }
 
 /**
- * Score submission progressively (handles incomplete setlists)
- * Returns score and whether the show is complete
+ * Score submission progressively (handles setlists still being posted)
  */
 export function scoreSubmissionProgressive(
   picks: PickToScore[],
@@ -145,16 +144,12 @@ export function scoreSubmissionProgressive(
 ): {
   scoredPicks: ScoredPick[]
   totalPoints: number
-  isComplete: boolean
   currentSongCount: number
   hasNewSongs: boolean
 } {
   const parsed = parseSetlist(setlist)
   const currentSongCount = parsed.allSongs.length
   const hasNewSongs = currentSongCount > previousSongCount
-  const isComplete = setlist.songs.some(
-    (song) => song.set.toLowerCase() === "e"
-  )
 
   // Use existing scoring logic
   const { scoredPicks, totalPoints } = scoreSubmission(picks, setlist, options)
@@ -162,7 +157,6 @@ export function scoreSubmissionProgressive(
   return {
     scoredPicks,
     totalPoints,
-    isComplete,
     currentSongCount,
     hasNewSongs,
   }

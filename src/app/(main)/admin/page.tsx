@@ -51,9 +51,9 @@ export default async function AdminHubPage() {
           },
           {
             href: "/admin/complete-shows",
-            title: "Complete Shows",
+            title: "Finalize Shows",
             description:
-              "Mark a show complete early once you've confirmed the encore ended, instead of waiting out the grace period.",
+              "See which locked shows aren't final yet, and finalize one early once you've confirmed it ended.",
             icon: CheckCircle2,
           },
           {

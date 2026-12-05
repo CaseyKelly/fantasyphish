@@ -13,7 +13,10 @@ vi.mock("@sentry/nextjs", async () => {
   const { createSentryMock } = await import("@/test-utils/sentry-mock")
   return createSentryMock()
 })
-vi.mock("@/lib/show-scoring", () => ({ scoreShow: vi.fn() }))
+vi.mock("@/lib/show-scoring", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/show-scoring")>()),
+  scoreShow: vi.fn(),
+}))
 
 import { prisma } from "@/lib/prisma"
 import * as Sentry from "@sentry/nextjs"
@@ -123,7 +126,7 @@ describe("/api/score", () => {
       .mockResolvedValueOnce(setlist as never)
       .mockResolvedValueOnce(null)
     scoreMock.mockResolvedValue({
-      status: "completed",
+      status: "final",
       songCount: 2,
       submissionsProcessed: 0,
       submissionsUpdated: 0,
@@ -139,8 +142,9 @@ describe("/api/score", () => {
     expect(json.results[0]).toMatchObject({
       showId: "show-1",
       showDate: "2025-07-04",
-      status: "completed",
+      status: "final",
     })
+    expect(db.show.findMany.mock.calls[0][0].where).toHaveProperty("NOT")
     expect(json.results[1]).toMatchObject({
       showId: "show-2",
       status: "no_setlist",
@@ -151,7 +155,7 @@ describe("/api/score", () => {
   it("logs N/A for setlists without an opener or encore", async () => {
     db.show.findMany.mockResolvedValue([show])
     setlistMock.mockResolvedValue({ songs: [] } as never)
-    scoreMock.mockResolvedValue({ status: "in_progress" } as never)
+    scoreMock.mockResolvedValue({ status: "live" } as never)
     await POST(req({ authorization: "Bearer secret" }))
     expect(console.log).toHaveBeenCalledWith(
       expect.stringContaining("Opener: N/A")

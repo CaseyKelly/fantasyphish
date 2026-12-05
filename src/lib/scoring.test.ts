@@ -391,21 +391,6 @@ describe("scoreSubmission set openers", () => {
 })
 
 describe("scoreSubmissionProgressive", () => {
-  it("marks the show complete once an encore-set song appears", () => {
-    const setlist = makeSetlist([
-      makeSong({ song: "Tweezer", set: "1" }),
-      makeSong({ song: "Character Zero", set: "E" }),
-    ])
-    const result = scoreSubmissionProgressive([], setlist)
-    expect(result.isComplete).toBe(true)
-  })
-
-  it("is not complete without any encore-set song", () => {
-    const setlist = makeSetlist([makeSong({ song: "Tweezer", set: "1" })])
-    const result = scoreSubmissionProgressive([], setlist)
-    expect(result.isComplete).toBe(false)
-  })
-
   it("reports hasNewSongs true only once song count exceeds previousSongCount", () => {
     const setlist = makeSetlist([
       makeSong({ song: "Tweezer", set: "1" }),
