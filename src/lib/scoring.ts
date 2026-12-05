@@ -1,12 +1,13 @@
 import { PickType } from "@prisma/client"
-import type { PhishNetSetlist } from "./phishnet"
-import { POINTS, getOpenerSet } from "./pick-rules"
+import type { PhishNetSetlist } from "@/lib/phishnet"
+import { POINTS, getOpenerSet } from "@/lib/pick-rules"
 import {
   matchPick,
   parseSetlist,
+  parseSongsInPlayOrder,
   songsInPlayOrder,
   type ParsedSetlist,
-} from "./setlist-matching"
+} from "@/lib/setlist-matching"
 
 export { POINTS }
 
@@ -45,8 +46,9 @@ export function scoreSubmission(
   setlist: PhishNetSetlist,
   options: { isFinal?: boolean } = {}
 ): { scoredPicks: ScoredPick[]; totalPoints: number } {
-  const parsed = parseSetlist(setlist)
-  const songs = songsInPlayOrder(setlist.songs)
+  // One ordered song list for both where a pick landed and which slots settled
+  const songs = songsInPlayOrder(setlist.songs ?? [])
+  const parsed = parseSongsInPlayOrder(songs)
   const scoredPicks: ScoredPick[] = []
   let totalPoints = 0
 
@@ -59,11 +61,12 @@ export function scoreSubmission(
       // Landing in the slot (opening the picked set, or in the encore) earns
       // the full bonus. Otherwise the pick still counts like a regular pick
       // if the song is played anywhere - a slot pick is never a penalty.
+      const openerSet = getOpenerSet(pick)
       const slotSettled =
         pick.pickType === "OPENER"
-          ? getOpenerSet(pick) in parsed.setOpeners ||
+          ? openerSet in parsed.setOpeners ||
             Boolean(options.isFinal) ||
-            hasShowMovedPastSet(parsed, getOpenerSet(pick))
+            hasShowMovedPastSet(parsed, openerSet)
           : parsed.encoreSongs.length > 0 || Boolean(options.isFinal)
 
       if (match?.inSlot) {

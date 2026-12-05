@@ -1,4 +1,4 @@
-import { PickType, Prisma } from "@prisma/client"
+import type { PickType, Prisma } from "@prisma/client"
 import {
   normalizeSongName,
   stripSetlistHtml,
@@ -58,8 +58,11 @@ export interface ParsedSetlist {
 }
 
 export function parseSetlist(setlist: PhishNetSetlist | null): ParsedSetlist {
-  const songs = songsInPlayOrder(setlist?.songs ?? [])
+  return parseSongsInPlayOrder(songsInPlayOrder(setlist?.songs ?? []))
+}
 
+/** `parseSetlist()` for songs already in play order (see `songsInPlayOrder()`). */
+export function parseSongsInPlayOrder(songs: SetlistSongRef[]): ParsedSetlist {
   const setOpeners: Record<number, string> = {}
   for (const s of songs) {
     const setNumber = Number(s.set)
@@ -98,8 +101,9 @@ function isInSlot(
   const set = songs[index].set
   if (pick.pickType === "ENCORE") return set.toLowerCase() === "e"
   if (pick.pickType !== "OPENER") return false
+  // Set numbers are read the same way parseSetlist() reads them
   return (
-    set === String(getOpenerSet(pick)) &&
+    Number(set) === getOpenerSet(pick) &&
     songs.findIndex((song) => song.set === set) === index
   )
 }
