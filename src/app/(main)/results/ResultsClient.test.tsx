@@ -155,7 +155,7 @@ describe("ResultsClient (results list)", () => {
             submission(
               "b",
               { isScored: false },
-              { isComplete: false, venue: "Test Venue 1", state: null }
+              { isComplete: false, venue: "Pending Venue", state: null }
             ),
             submission(
               "c",
@@ -171,7 +171,6 @@ describe("ResultsClient (results list)", () => {
       />
     )
     expect(screen.getAllByText("MSG").length).toBe(4)
-    expect(screen.getByText("Test")).toBeInTheDocument()
     expect(screen.getByText("LIVE")).toBeInTheDocument()
     expect(screen.getByText("Awaiting results")).toBeInTheDocument()
     expect(screen.getByText(/New York, USA/)).toBeInTheDocument()

@@ -3,11 +3,7 @@ import { withRetry } from "@/lib/db-retry"
 import { sendShowReminderEmail } from "@/lib/email"
 import { sendPushNotification } from "@/lib/push"
 import { lockTimeAheadWhere } from "@/lib/show-lock"
-import {
-  getStreaksForUsers,
-  isTestVenue,
-  STREAK_HIGHLIGHT_MIN,
-} from "@/lib/streaks"
+import { getStreaksForUsers, STREAK_HIGHLIGHT_MIN } from "@/lib/streaks"
 
 export interface ReminderRunResult {
   showsChecked: number
@@ -79,14 +75,10 @@ export async function sendPickReminders(options?: {
 
     result.eligibleUsers += eligibleUsers.length
 
-    // Test-venue shows never affect streaks, so don't warn that missing one
-    // would reset a streak.
-    const streaks = isTestVenue(show.venue)
-      ? new Map()
-      : await getStreaksForUsers(
-          eligibleUsers.map((u) => u.id),
-          now
-        )
+    const streaks = await getStreaksForUsers(
+      eligibleUsers.map((u) => u.id),
+      now
+    )
 
     for (const user of eligibleUsers) {
       const currentStreak = streaks.get(user.id)?.current ?? 0

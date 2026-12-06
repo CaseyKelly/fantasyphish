@@ -322,7 +322,7 @@ npx tsx scripts/sync-song-stats.ts
 
 A daily safety net: it awards every rule-based achievement a player has earned but doesn't have yet. It runs whether or not a tour is active, so it also backfills any newly added one. Manual grants (Founding Member, NYE Run, Fee-dback, tour placements) have no rule, so it doesn't check them. Show-pick achievements are also awarded as each show is scored (see `src/lib/achievement-awards.ts`).
 
-1. **Perfect Opener, Perfect Closer and Jackpot**: `awardShowPickAchievements()` checks every show's picks against `SHOW_PICK_RULES`, the same rules scoring uses. Shows at test venues never count. The metadata records the first show the player earned it at (`showDate`, `venue`, `songName`).
+1. **Perfect Opener, Perfect Closer and Jackpot**: `awardShowPickAchievements()` checks every show's picks against `SHOW_PICK_RULES`, the same rules scoring uses. The metadata records the first show the player earned it at (`showDate`, `venue`, `songName`).
 2. **Helping Friendly Book**, **Sample in a Jar** and **Donut Devotee**: `awardPlayerAchievements()` applies `PLAYER_RULES` (notifications turned on; voted in a poll; best Donut Catch score of 20 or more).
 3. **Streak milestones**: from each player's best streak.
 

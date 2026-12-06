@@ -59,12 +59,6 @@ export async function GET(
       return NextResponse.json({ error: "Show not found" }, { status: 404 })
     }
 
-    // Hide test shows from non-admin users
-    const isTestShow = show.venue.includes("Test Venue")
-    if (isTestShow && !session.user.isAdmin) {
-      return NextResponse.json({ error: "Show not found" }, { status: 404 })
-    }
-
     const submission = show.submissions[0]
 
     if (!submission) {

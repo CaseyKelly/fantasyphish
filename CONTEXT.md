@@ -49,7 +49,7 @@ _Avoid_: Perfect, exact
 ### Standings
 
 **Standings**:
-Everyone who played a tour, ordered by total points. Shows at test venues never count.
+Everyone who played a tour, ordered by total points.
 _Avoid_: Leaderboard (that's the page), results
 
 **Rank**:
@@ -67,7 +67,7 @@ _Avoid_: Winner, gold
 ### Achievements
 
 **Achievement**:
-A badge a player earns once and keeps for good. Nothing ever takes one away, not even resetting the show it came from. Shows at test venues never earn one.
+A badge a player earns once and keeps for good. Nothing ever takes one away, not even resetting the show it came from.
 _Avoid_: Award, trophy, unlock
 
 **Earned**:

@@ -38,10 +38,6 @@ export interface LeaderboardEntry {
   picksByShow: LeaderboardShowPicks[]
 }
 
-const NOT_TEST_VENUE: Prisma.SubmissionWhereInput = {
-  NOT: { show: { venue: { contains: "Test Venue" } } },
-}
-
 export function tourSubmissionWhere(
   tourId?: string
 ): Prisma.SubmissionWhereInput {
@@ -52,14 +48,12 @@ export function tourSubmissionWhere(
           { isScored: true, show: { tourId } },
           { isScored: false, show: { ...lockTimePassedWhere(now), tourId } },
         ],
-        ...NOT_TEST_VENUE,
       }
     : {
         OR: [
           { isScored: true },
           { isScored: false, show: lockTimePassedWhere(now) },
         ],
-        ...NOT_TEST_VENUE,
       }
 }
 
@@ -73,7 +67,6 @@ export function showSubmissionWhere(
       { isScored: true },
       { isScored: false, show: lockTimePassedWhere(now) },
     ],
-    ...NOT_TEST_VENUE,
   }
 }
 

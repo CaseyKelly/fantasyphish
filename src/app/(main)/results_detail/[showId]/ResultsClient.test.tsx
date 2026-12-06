@@ -204,10 +204,9 @@ describe("ResultsClient", () => {
     expect(screen.queryByText("Fee debut")).toBeNull()
   })
 
-  it("shows waiting state before the setlist and flags test shows", async () => {
+  it("shows waiting state before the setlist", async () => {
     const data = results({ setlist: null })
     data.show.isComplete = false
-    data.show.venue = "Test Venue 3"
     data.show.state = ""
     data.submission.totalPoints = 0
     fetchMock.mockResolvedValue(json(data))
@@ -216,7 +215,6 @@ describe("ResultsClient", () => {
     expect(
       screen.getByText("Scores will appear here once the show starts")
     ).toBeInTheDocument()
-    expect(screen.getByText("TEST SHOW")).toBeInTheDocument()
     expect(screen.queryByText("Setlist")).toBeNull()
   })
 

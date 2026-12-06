@@ -8,7 +8,6 @@ import {
   type AchievementSlug,
 } from "@/lib/achievements"
 import { slotHitWhere } from "@/lib/pick-rules"
-import { TEST_VENUE_MARKER } from "@/lib/streaks"
 
 // The only way a player earns an achievement (terms are defined in
 // CONTEXT.md). Every grant is idempotent and nothing here ever takes one away.
@@ -158,12 +157,6 @@ export const SHOW_PICK_RULES: Record<
   JACKPOT: { wasPlayed: true, song: { slug: "harpua" } },
 }
 
-const NOT_AT_TEST_VENUE: Prisma.PickWhereInput = {
-  submission: {
-    show: { NOT: { venue: { contains: TEST_VENUE_MARKER } } },
-  },
-}
-
 /**
  * Award every show-pick achievement its rule says a player has earned, from
  * one show's picks or (with no show) from every show. A player's metadata
@@ -183,11 +176,7 @@ export async function awardShowPickAchievements(
       () =>
         prisma.pick.findMany({
           where: {
-            AND: [
-              rule,
-              NOT_AT_TEST_VENUE,
-              ...(showId ? [{ submission: { showId } }] : []),
-            ],
+            AND: [rule, ...(showId ? [{ submission: { showId } }] : [])],
           },
           // Earliest show first; ties within a show broken by set, then id
           orderBy: [

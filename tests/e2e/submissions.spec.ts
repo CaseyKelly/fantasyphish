@@ -6,7 +6,6 @@ import {
   defaultLockTime,
 } from "./helpers/fixtures"
 import { PRIVATE_VIEWER_EMAIL } from "@/lib/private-access"
-import { excludeTestShows } from "@/lib/test-filters"
 
 if (!PRIVATE_VIEWER_EMAIL) {
   throw new Error(
@@ -160,7 +159,7 @@ test.describe("Submission timestamp formatting", () => {
     // could otherwise outrank a hardcoded future date. Undercut whatever
     // currently exists to guarantee this show is the one the page picks.
     const earliestExisting = await prisma.show.findFirst({
-      where: { isComplete: false, ...excludeTestShows },
+      where: { isComplete: false },
       orderBy: { showDate: "asc" },
     })
     const testDate = earliestExisting

@@ -130,7 +130,10 @@ async function globalSetup() {
   console.log("🧹 Cleaning up test shows from previous runs...")
 
   try {
-    // Delete all shows with "test" in venue or city
+    // Delete e2e fixture shows (venue or city contains "test") so fixtures
+    // with fixed dates can be recreated on a local rerun. The app itself has
+    // no notion of a test show (docs/adr/0001-no-test-shows.md); this name
+    // match is the e2e suite's own cleanup of the database it runs against.
     const result = await prisma.show.deleteMany({
       where: {
         OR: [

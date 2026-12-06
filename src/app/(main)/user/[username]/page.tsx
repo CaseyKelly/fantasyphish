@@ -25,7 +25,7 @@ import {
   lockTimePassedWhere,
 } from "@/lib/show-lock"
 import { auth } from "@/lib/auth"
-import { getStreaksForUsers, TEST_VENUE_MARKER } from "@/lib/streaks"
+import { getStreaksForUsers } from "@/lib/streaks"
 import { computePickBreakdown, type PickTypeStat } from "@/lib/profile-stats"
 
 // How far ahead an unlocked show counts as "tonight" for the keep-your-streak
@@ -123,7 +123,6 @@ async function getUserProfile(username: string) {
                 new Date(now.getTime() + STREAK_PROMPT_WINDOW_MS)
               ),
             ],
-            NOT: { venue: { contains: TEST_VENUE_MARKER } },
           },
           select: { id: true, venue: true },
           orderBy: { lockTime: "asc" },

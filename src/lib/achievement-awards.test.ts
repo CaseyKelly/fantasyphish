@@ -166,7 +166,7 @@ describe("awardShowPickAchievements", () => {
     },
   })
 
-  it("checks every rule against all shows, skipping test venues", async () => {
+  it("checks every rule against all shows", async () => {
     const results = await awardShowPickAchievements()
 
     expect(results.map((r) => r.achievement)).toEqual([
@@ -176,14 +176,7 @@ describe("awardShowPickAchievements", () => {
     ])
     expect(db.pick.findMany).toHaveBeenCalledTimes(3)
     const where = db.pick.findMany.mock.calls[0][0].where
-    expect(where.AND).toEqual([
-      SHOW_PICK_RULES.PERFECT_OPENER,
-      {
-        submission: {
-          show: { NOT: { venue: { contains: "Test Venue" } } },
-        },
-      },
-    ])
+    expect(where.AND).toEqual([SHOW_PICK_RULES.PERFECT_OPENER])
   })
 
   it("orders picks by show date, then set, then id, so the first is stable", async () => {

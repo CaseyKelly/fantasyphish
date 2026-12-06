@@ -12,7 +12,6 @@ import { resetPrismaMock, type PrismaMock } from "@/test-utils/prisma-mock"
 import {
   buildStreakMap,
   computeStreaks,
-  isTestVenue,
   getLockedShowIds,
   getStreaksForUsers,
   getStreaksForAllUsers,
@@ -70,13 +69,6 @@ describe("computeStreaks", () => {
   })
 })
 
-describe("isTestVenue", () => {
-  it("flags test-fixture venues and passes real ones", () => {
-    expect(isTestVenue("Test Venue 42")).toBe(true)
-    expect(isTestVenue("Madison Square Garden")).toBe(false)
-  })
-})
-
 describe("buildStreakMap", () => {
   it("groups submissions per user and zero-fills requested users with none", () => {
     const map = buildStreakMap(
@@ -102,7 +94,7 @@ describe("buildStreakMap", () => {
 })
 
 describe("getLockedShowIds", () => {
-  it("queries locked, non-test shows oldest first", async () => {
+  it("queries locked shows oldest first", async () => {
     const now = new Date("2025-07-04T00:00:00Z")
     db.show.findMany.mockResolvedValue([{ id: "s1" }, { id: "s2" }])
     expect(await getLockedShowIds(now)).toEqual(["s1", "s2"])

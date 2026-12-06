@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { isShowLocked } from "@/lib/show-lock"
 import { auth } from "@/lib/auth"
-import { excludeTestShows } from "@/lib/test-filters"
 import { withRetry } from "@/lib/db-retry"
 
 export async function GET(request: NextRequest) {
@@ -22,7 +21,6 @@ export async function GET(request: NextRequest) {
           prisma.show.findFirst({
             where: {
               isComplete: false,
-              ...excludeTestShows,
             },
             orderBy: { showDate: "asc" },
             include: {
@@ -76,7 +74,6 @@ export async function GET(request: NextRequest) {
       () =>
         prisma.show.findMany({
           where: {
-            ...excludeTestShows,
             OR: [
               // Shows in the last 7 days
               {

@@ -191,7 +191,6 @@ export default function ResultsClient({ showId, isAdmin }: ResultsClientProps) {
   const showDate = parseISO(showDateStr + "T12:00:00.000Z") // Parse at noon UTC to avoid timezone issues
   const isInProgress =
     !show.isComplete && setlist && setlist.songs && setlist.songs.length > 0
-  const isTestShow = show.venue.includes("Test Venue")
 
   // Group picks by type
   const openerPicks = submission.picks
@@ -265,11 +264,6 @@ export default function ResultsClient({ showId, isAdmin }: ResultsClientProps) {
         <p className="text-slate-400">
           {show.venue} • {show.city}
           {show.state && `, ${show.state}`} • {format(showDate, "MMMM d, yyyy")}
-          {isTestShow && (
-            <span className="ml-2 px-2 py-1 bg-purple-500/20 text-purple-400 rounded text-xs">
-              TEST SHOW
-            </span>
-          )}
         </p>
       </div>
 
