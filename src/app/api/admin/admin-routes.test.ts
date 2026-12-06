@@ -14,6 +14,8 @@ vi.mock("@/lib/show-scoring", () => ({
 }))
 vi.mock("@/lib/push", () => ({ sendPushNotification: vi.fn() }))
 vi.mock("@/lib/reminders", () => ({ sendPickReminders: vi.fn() }))
+vi.mock("@/lib/tour-status", () => ({ changeTourStatus: vi.fn() }))
+vi.mock("@/lib/tour-sync", () => ({ syncCurrentAndNextYear: vi.fn() }))
 
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
@@ -21,6 +23,8 @@ import { getSetlist } from "@/lib/phishnet"
 import { scoreShow, resetShow as resetShowLib } from "@/lib/show-scoring"
 import { sendPushNotification } from "@/lib/push"
 import { sendPickReminders } from "@/lib/reminders"
+import { changeTourStatus } from "@/lib/tour-status"
+import { syncCurrentAndNextYear } from "@/lib/tour-sync"
 import { resetPrismaMock, type PrismaMock } from "@/test-utils/prisma-mock"
 import { makeRequest, routeParams, sessionFor } from "@/test-utils/request"
 import { POST as completeShow } from "./complete-show/route"
@@ -31,8 +35,10 @@ import { POST as resetShow } from "./reset-show/route"
 import { POST as setLockOverride } from "./set-show-lock-override/route"
 import { POST as setSetCount } from "./set-show-set-count/route"
 import { POST as stopImpersonate } from "./stop-impersonate/route"
+import { POST as syncTours } from "./sync-tours/route"
 import { POST as testPush } from "./test-push/route"
 import { POST as testReminders } from "./test-reminders/route"
+import { POST as tourStatus } from "./tour-status/route"
 import { GET as listUsers } from "./users/route"
 
 const db = prisma as unknown as PrismaMock
@@ -83,8 +89,13 @@ describe("admin auth gate", () => {
       "set-show-set-count",
       () => setSetCount(post("/x", { showId: "s", setCount: 2 })),
     ],
+    ["sync-tours", () => syncTours()],
     ["test-push", () => testPush()],
     ["test-reminders", () => testReminders(post("/x", {}))],
+    [
+      "tour-status",
+      () => tourStatus(post("/x", { tourId: "t", action: "close" })),
+    ],
   ]
 
   it.each(gated)("%s rejects non-admins", async (_name, call) => {
@@ -698,5 +709,82 @@ describe("GET /api/admin/users", () => {
     expect(db.user.findMany.mock.calls[0][0].where).toEqual({
       id: { not: "admin-1" },
     })
+  })
+})
+
+describe("POST /api/admin/tour-status", () => {
+  const changeMock = vi.mocked(changeTourStatus)
+  const send = (body: unknown) => tourStatus(post("/x", body))
+
+  it("rejects invalid JSON, a missing tourId and unknown actions", async () => {
+    expect((await tourStatus(post("/x", "{bad"))).status).toBe(400)
+    expect((await send({ action: "close" })).status).toBe(400)
+    expect((await send({ tourId: "t", action: "reopen" })).status).toBe(400)
+    expect(changeMock).not.toHaveBeenCalled()
+  })
+
+  it("maps a missing tour to 404 and a blocked step to 409", async () => {
+    changeMock.mockResolvedValueOnce({ status: "not_found" })
+    expect((await send({ tourId: "t", action: "close" })).status).toBe(404)
+
+    changeMock.mockResolvedValueOnce({
+      status: "blocked",
+      reason: "2 shows not final yet",
+    })
+    const res = await send({ tourId: "t", action: "complete" })
+    expect(res.status).toBe(409)
+    expect(await res.json()).toEqual({ error: "2 shows not final yet" })
+  })
+
+  it("returns the changed tour", async () => {
+    changeMock.mockResolvedValue({
+      status: "changed",
+      tour: { id: "t", name: "Summer", status: "COMPLETED" },
+      awarded: 3,
+    })
+    const res = await send({ tourId: "t", action: "complete" })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({
+      success: true,
+      tour: { status: "COMPLETED" },
+      awarded: 3,
+    })
+    expect(changeMock).toHaveBeenCalledWith("t", "complete")
+  })
+
+  it("returns 500 when the change throws", async () => {
+    changeMock.mockRejectedValueOnce(new Error("db down"))
+    const res = await send({ tourId: "t", action: "close" })
+    expect(res.status).toBe(500)
+    expect((await res.json()).error).toBe("db down")
+
+    changeMock.mockRejectedValueOnce("weird")
+    expect(
+      (await (await send({ tourId: "t", action: "close" })).json()).error
+    ).toBe("Failed to change tour status")
+  })
+})
+
+describe("POST /api/admin/sync-tours", () => {
+  const syncMock = vi.mocked(syncCurrentAndNextYear)
+
+  it("runs the same sync as the cron and returns its summary", async () => {
+    syncMock.mockResolvedValue({ totalToursCreated: 1 } as never)
+    const res = await syncTours()
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ success: true, totalToursCreated: 1 })
+    expect(syncMock).toHaveBeenCalledWith(prisma)
+  })
+
+  it("returns 500 when phish.net fails", async () => {
+    syncMock.mockRejectedValueOnce(new Error("phish.net down"))
+    const res = await syncTours()
+    expect(res.status).toBe(500)
+    expect((await res.json()).error).toBe("phish.net down")
+
+    syncMock.mockRejectedValueOnce("weird")
+    expect((await (await syncTours()).json()).error).toBe(
+      "Failed to sync tours"
+    )
   })
 })

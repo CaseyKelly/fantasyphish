@@ -38,12 +38,20 @@ vi.mock("@/lib/admin-usage", () => ({
   getStreakLeaderboard: vi.fn(),
 }))
 
+vi.mock("@/lib/tour-status", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/tour-status")>()),
+  getTourSummaries: vi.fn(),
+  getUpcomingTourWarnings: vi.fn(),
+  getPodium: vi.fn(),
+}))
+
 import { useRouter } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { toast } from "sonner"
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import * as usage from "@/lib/admin-usage"
+import * as tourStatus from "@/lib/tour-status"
 import { resetPrismaMock, type PrismaMock } from "@/test-utils/prisma-mock"
 import AdminHubPage from "./page"
 import AdminCompleteShowsPage from "./complete-shows/page"
@@ -51,6 +59,8 @@ import CompleteShowsClient from "./complete-shows/CompleteShowsClient"
 import AdminImpersonatePage from "./impersonate/page"
 import ImpersonateClient from "./impersonate/ImpersonateClient"
 import AdminShowsPage from "./shows/page"
+import AdminToursPage from "./tours/page"
+import ToursClient, { confirmMessage, type TourRow } from "./tours/ToursClient"
 import { ShowLockOverrideForm } from "./shows/ShowLockOverrideForm"
 import { ShowSetCountForm } from "./shows/ShowSetCountForm"
 import AdminUsagePage from "./usage/page"
@@ -85,6 +95,9 @@ beforeEach(() => {
     vi.fn(() => true)
   )
   vi.spyOn(console, "error").mockImplementation(() => {})
+  vi.mocked(tourStatus.getUpcomingTourWarnings).mockResolvedValue([])
+  vi.mocked(tourStatus.getTourSummaries).mockResolvedValue([])
+  vi.mocked(tourStatus.getPodium).mockResolvedValue([])
 })
 
 afterEach(() => {
@@ -101,6 +114,7 @@ describe("admin page guards", () => {
     ["complete-shows", AdminCompleteShowsPage],
     ["impersonate", AdminImpersonatePage],
     ["shows", AdminShowsPage],
+    ["tours", AdminToursPage],
     ["usage", AdminUsagePage],
   ]
 
@@ -126,6 +140,11 @@ describe("admin page guards", () => {
     const { unmount } = render(await AdminHubPage())
     expect(screen.getByText("Feature Usage")).toBeInTheDocument()
     expect(screen.getByText("Impersonate User")).toBeInTheDocument()
+    expect(screen.getByText("Tours").closest("a")).toHaveAttribute(
+      "href",
+      "/admin/tours"
+    )
+    expect(screen.queryByRole("alert")).toBeNull()
     expect(screen.queryByText("Submissions")).toBeNull()
     unmount()
 
@@ -851,5 +870,282 @@ describe("show set count form", () => {
       screen.getByText(/the set count can no longer change/)
     ).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Save sets" })).toBeNull()
+  })
+})
+
+describe("tours", () => {
+  const summary = (
+    overrides: Partial<tourStatus.TourSummary>
+  ): tourStatus.TourSummary => ({
+    id: "t",
+    name: "Tour",
+    status: "ACTIVE",
+    startDate: new Date("2026-06-01T00:00:00Z"),
+    endDate: new Date("2026-06-30T00:00:00Z"),
+    showCount: 3,
+    finalShowCount: 3,
+    playerCount: 4,
+    ...overrides,
+  })
+
+  const row = (overrides: Partial<TourRow> = {}): TourRow => ({
+    id: "t1",
+    name: "Summer Tour",
+    status: "ACTIVE",
+    startDate: "2026-06-01T00:00:00.000Z",
+    endDate: "2026-06-30T00:00:00.000Z",
+    showCount: 3,
+    finalShowCount: 3,
+    playerCount: 4,
+    action: "complete",
+    blocker: null,
+    podium: [
+      { username: "alice", rank: 1, totalPoints: 40 },
+      { username: "bob", rank: 1, totalPoints: 40 },
+      { username: "cara", rank: 3, totalPoints: 30 },
+    ],
+    ...overrides,
+  })
+
+  it("hub warns about an upcoming tour whose show locks soon", async () => {
+    vi.mocked(tourStatus.getUpcomingTourWarnings).mockResolvedValue([
+      {
+        id: "f",
+        name: "Fall Tour",
+        lockTime: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
+      },
+    ])
+    authMock.mockResolvedValueOnce(admin)
+    render(await AdminHubPage())
+    const alert = screen.getByRole("alert")
+    expect(alert).toHaveTextContent("Fall Tour is still upcoming")
+    expect(alert).toHaveTextContent("locks in 2 days")
+    expect(within(alert).getByText("Go to Tours")).toHaveAttribute(
+      "href",
+      "/admin/tours"
+    )
+  })
+
+  it("lists each tour with its next step, blocked where it can't be taken", async () => {
+    vi.mocked(tourStatus.getTourSummaries).mockResolvedValue([
+      summary({ id: "old", name: "Spring Tour", status: "CLOSED" }),
+      summary({ id: "now", name: "Summer Tour", finalShowCount: 1 }),
+      summary({
+        id: "next",
+        name: "Fall Tour",
+        status: "FUTURE",
+        finalShowCount: 0,
+        playerCount: 0,
+        endDate: null,
+      }),
+    ])
+    vi.mocked(tourStatus.getUpcomingTourWarnings).mockResolvedValue([
+      {
+        id: "next",
+        name: "Fall Tour",
+        lockTime: new Date(Date.now() - 60_000),
+      },
+    ])
+    authMock.mockResolvedValueOnce(admin)
+    render(await AdminToursPage())
+
+    expect(screen.getByRole("alert")).toHaveTextContent("a show locked")
+    // The warning on this page doesn't link to itself
+    expect(screen.queryByText("Go to Tours")).toBeNull()
+
+    expect(screen.getByText("2 shows not final yet")).toBeInTheDocument()
+    expect(screen.getByText("Finalize Shows")).toHaveAttribute(
+      "href",
+      "/admin/complete-shows"
+    )
+    expect(screen.getByRole("button", { name: "Complete" })).toBeDisabled()
+    expect(
+      screen.getByText("Summer Tour is active; complete it first")
+    ).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Activate" })).toBeDisabled()
+    expect(
+      screen.getByText("1/3 shows final • 4 players", { exact: false })
+    ).toBeInTheDocument()
+    expect(screen.getByText("Spring Tour")).toHaveAttribute(
+      "href",
+      "/leaderboard/old"
+    )
+    // A blocked complete doesn't need its podium
+    expect(tourStatus.getPodium).not.toHaveBeenCalled()
+  })
+
+  it("loads the podium for a tour ready to complete", async () => {
+    vi.mocked(tourStatus.getTourSummaries).mockResolvedValue([
+      summary({ id: "now", playerCount: 1 }),
+    ])
+    vi.mocked(tourStatus.getPodium).mockResolvedValue([
+      {
+        userId: "u",
+        username: "alice",
+        rank: 1,
+        totalPoints: 12,
+        showsPlayed: 3,
+      },
+    ])
+    authMock.mockResolvedValueOnce(admin)
+    render(await AdminToursPage())
+
+    expect(tourStatus.getPodium).toHaveBeenCalledWith("now")
+    expect(screen.getByRole("button", { name: "Complete" })).toBeEnabled()
+    expect(screen.getByText(/1 player$/)).toBeInTheDocument()
+  })
+
+  it("says so when no tour is upcoming or active", () => {
+    render(
+      <ToursClient tours={[]} activeTourName={null} completedTourName={null} />
+    )
+    expect(screen.getByText(/No upcoming or active tours/)).toBeInTheDocument()
+  })
+
+  it("completes a tour after confirming, then refreshes", async () => {
+    fetchMock.mockResolvedValue(
+      json({ success: true, tour: { status: "COMPLETED" } })
+    )
+    render(
+      <ToursClient
+        tours={[row()]}
+        activeTourName="Summer Tour"
+        completedTourName={null}
+      />
+    )
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Complete" }))
+    })
+
+    expect(vi.mocked(confirm).mock.calls[0][0]).toContain("alice (40 pts)")
+    expect(fetchMock).toHaveBeenCalledWith("/api/admin/tour-status", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tourId: "t1", action: "complete" }),
+    })
+    expect(toast.success).toHaveBeenCalledWith("Summer Tour is completed")
+    expect(refresh).toHaveBeenCalled()
+  })
+
+  it("does nothing when the confirm is cancelled", async () => {
+    vi.mocked(confirm).mockReturnValueOnce(false)
+    render(
+      <ToursClient
+        tours={[row({ status: "COMPLETED", action: "close" })]}
+        activeTourName={null}
+        completedTourName="Summer Tour"
+      />
+    )
+    fireEvent.click(screen.getByRole("button", { name: "Close" }))
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it("shows the server's reason when a step fails", async () => {
+    fetchMock.mockResolvedValueOnce(
+      json({ error: "Fall Tour is active; complete it first" }, false)
+    )
+    render(
+      <ToursClient
+        tours={[row({ status: "FUTURE", action: "activate", podium: [] })]}
+        activeTourName={null}
+        completedTourName={null}
+      />
+    )
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Activate" }))
+    })
+    expect(toast.error).toHaveBeenCalledWith(
+      "Fall Tour is active; complete it first"
+    )
+    expect(refresh).not.toHaveBeenCalled()
+
+    fetchMock.mockResolvedValueOnce(json({}, false))
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Activate" }))
+    })
+    expect(toast.error).toHaveBeenLastCalledWith("Failed to change tour status")
+
+    fetchMock.mockRejectedValueOnce("offline")
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Activate" }))
+    })
+    expect(toast.error).toHaveBeenLastCalledWith("Failed to change tour status")
+  })
+
+  it("syncs from phish.net and refreshes", async () => {
+    fetchMock.mockResolvedValueOnce(
+      json({
+        totalToursCreated: 1,
+        totalShowsCreated: 12,
+        totalShowsUpdated: 2,
+      })
+    )
+    render(
+      <ToursClient tours={[]} activeTourName={null} completedTourName={null} />
+    )
+    await act(async () => {
+      fireEvent.click(screen.getByText("Sync from phish.net"))
+    })
+    expect(fetchMock).toHaveBeenCalledWith("/api/admin/sync-tours", {
+      method: "POST",
+    })
+    expect(toast.success).toHaveBeenCalledWith(
+      "Synced: 1 new tours, 12 new shows, 2 shows updated"
+    )
+    expect(refresh).toHaveBeenCalled()
+
+    fetchMock.mockResolvedValueOnce(json({ error: "phish.net down" }, false))
+    await act(async () => {
+      fireEvent.click(screen.getByText("Sync from phish.net"))
+    })
+    expect(toast.error).toHaveBeenCalledWith("phish.net down")
+
+    fetchMock.mockResolvedValueOnce(json({}, false))
+    await act(async () => {
+      fireEvent.click(screen.getByText("Sync from phish.net"))
+    })
+    expect(toast.error).toHaveBeenLastCalledWith("Failed to sync tours")
+
+    fetchMock.mockRejectedValueOnce("offline")
+    await act(async () => {
+      fireEvent.click(screen.getByText("Sync from phish.net"))
+    })
+    expect(toast.error).toHaveBeenLastCalledWith("Failed to sync tours")
+  })
+
+  describe("confirmMessage", () => {
+    const names = { activeTourName: null, completedTourName: null }
+
+    it("activating says when the tour reaches the leaderboard", () => {
+      expect(confirmMessage(row(), "activate", names)).toContain(
+        "It goes on the main leaderboard now."
+      )
+      expect(
+        confirmMessage(row(), "activate", {
+          ...names,
+          completedTourName: "Spring Tour",
+        })
+      ).toContain("once you close Spring Tour")
+    })
+
+    it("completing lists every podium player and their place", () => {
+      const message = confirmMessage(row(), "complete", names)
+      expect(message).toContain("1st: alice (40 pts)")
+      expect(message).toContain("1st: bob (40 pts)")
+      expect(message).toContain("3rd: cara (30 pts)")
+      expect(message).toContain("can't be undone")
+    })
+
+    it("closing says where the leaderboard goes next", () => {
+      expect(
+        confirmMessage(row(), "close", {
+          ...names,
+          activeTourName: "Fall Tour",
+        })
+      ).toContain("moves on to Fall Tour")
+      expect(confirmMessage(row(), "close", names)).toContain(
+        "the main leaderboard will be empty"
+      )
+    })
   })
 })

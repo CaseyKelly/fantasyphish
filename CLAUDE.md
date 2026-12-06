@@ -118,7 +118,7 @@ A show's lock time is its override, else 7 PM in the venue's timezone. A show is
 
 ### Standings (`src/lib/leaderboard.ts`)
 
-The live leaderboard, tour history (`/leaderboard/history`) and `scripts/complete-tour.ts` all rank players the same way (terms are defined in `CONTEXT.md`):
+The live leaderboard, tour history (`/leaderboard/history`) and completing a tour (`changeTourStatus()`) all rank players the same way (terms are defined in `CONTEXT.md`):
 
 - `tourSubmissionWhere()` - What counts: counted submissions (`countedSubmissionWhere()`, see Player Stats), in one tour when given
 - `rankStandings()` - Competition ranking: ties share a rank and the next rank skips (1, 1, 3), no tiebreakers
@@ -165,6 +165,17 @@ Runs every 10 minutes during active tours (checks `shouldRunCronJobs()`):
 
 Shows still without a setlist 24 hours after their lock time are no longer checked (`showsToScoreWhere()`); they stay listed on `/admin/complete-shows` as "No setlist 24h after lock".
 
+### Tour Status (`src/lib/tour-status.ts`)
+
+A tour moves forward only: **Upcoming** (`FUTURE`, synced from phish.net) → **Active** (on the main leaderboard, crons run) → **Completed** (podium awarded, the leaderboard shows final results) → **Closed** (moved to History). Terms are defined in `CONTEXT.md`. Admins move tours on `/admin/tours`; there are no scripts for it.
+
+- `nextTourAction()` - The one step a tour can take next. An active tour that's over and that nobody played is closed straight away (no podium to award)
+- `tourActionBlocker()` - Why that step can't be taken now: only one tour is active at a time, and a tour completes only once every show is final. The page disables the button with this reason and the API returns it as a 409
+- `changeTourStatus()` - The only way a tour's status changes (`/api/admin/tour-status`). Completing awards the podium its placement achievements first, then changes the status, so a failure leaves the tour active to retry
+- `getUpcomingTourWarnings()` - Upcoming tours with a show locking within a week (or in the last day), shown on `/admin` and `/admin/tours` so the next tour gets activated before its shows need scoring
+- Tour status never gates picks; it decides what the leaderboard shows, what History lists, and whether the crons run
+- A completed tour takes the main leaderboard over any active one until it's closed (`getCurrentTour()` in `src/app/(main)/leaderboard/page.tsx`)
+
 ### Show State (`src/lib/show-state.ts`)
 
 A show is **Live** once it has started and isn't final, and **Final** once its results won't change (`Show.isComplete`; terms are defined in `CONTEXT.md`). Nothing stores a status: it is worked out from the setlist and `Show.lastSongAt`.
@@ -184,7 +195,7 @@ An achievement is earned once and kept for good (terms are defined in `CONTEXT.m
 - `PLAYER_RULES` / `awardPlayerAchievements()` - Which players have earned Helping Friendly Book (notifications on), Sample in a Jar (voted in a poll) and Donut Devotee (best Donut Catch score of `DONUT_DEVOTEE_THRESHOLD` or more); used by the daily cron
 - `SHOW_PICK_RULES` - Which picks earn Perfect Opener (opener in its slot), Perfect Closer (encore in its slot) and Jackpot (Harpua, matched by song slug, played anywhere). Both paths below use these rules
 - `awardShowPickAchievements(showId?)` - Awards those from one show's picks (called by `scoreShow()` whenever a submission changes) or from every show (daily cron). The metadata records the first show a player earned it at
-- `tourPlacementAchievement()` - The achievement for a podium rank in a tour, granted by `scripts/complete-tour.ts`
+- `tourPlacementAchievement()` - The achievement for a podium rank in a tour, granted when an admin completes the tour (see Tour Status)
 
 The daily cron (`/api/award-achievements`) checks every rule-based achievement (show picks, `PLAYER_RULES`, streak milestones) whether or not a tour is active, so it backfills new ones and catches inline awards that failed. Streak milestones are awarded only there. Manual grants (Founding Member, NYE Run, Fee-dback, tour placements) have no rule, so the cron doesn't check them.
 
@@ -253,7 +264,8 @@ Each cron route's handler goes through `runMonitoredCron()` (`src/lib/cron-monit
    - Awards achievements inline
 
 2. **Tour Sync** (`/api/sync-tours`) - Daily at 6 AM UTC
-   - Syncs current year + next year shows
+   - Runs whether or not a tour is active, so the next tour shows up as upcoming between tours
+   - Syncs current year + next year shows (`syncCurrentAndNextYear()`, which the `/admin/tours` "Sync from phish.net" button also runs)
    - Creates/updates tours and shows
    - **Never updates shows with `isComplete = true`** (preserves setlists)
    - Sets timezone and calculates lockTime
@@ -289,7 +301,7 @@ src/app/
 │   ├── shows            # Upcoming/recent shows
 │   ├── songs            # All songs with stats
 │   ├── leaderboard      # Tour leaderboard
-│   └── admin/           # Admin endpoints (reset-show, impersonate, set-show-set-count)
+│   └── admin/           # Admin endpoints (reset-show, impersonate, set-show-set-count, tour-status, sync-tours)
 └── page.tsx             # Public landing page
 ```
 
@@ -345,9 +357,10 @@ Handles transient connection errors (exponential backoff, 3 retries).
    - Never write `UserAchievement` rows directly
 
 5. **Cron jobs only run when tours are active**
-   - `shouldRunCronJobs()` checks for ACTIVE or FUTURE tours
+   - `shouldRunCronJobs()` checks for an ACTIVE tour
    - Reduces API calls when Phish is on break
    - Except `/api/award-achievements`, which only reads the database and runs every day so it can backfill new achievements between tours
+   - And `/api/sync-tours`, which runs every day so the next tour arrives as upcoming for an admin to activate
 
 6. **Timezone handling for show dates**
    - Always use `showDate.toISOString().split("T")[0]` for API calls
@@ -395,7 +408,7 @@ Required for development:
 5. **Achievement idempotency:** Award only through `grantAchievement()`/`earnAchievement()`, which skip players who already have it
 6. **Database retries:** Wrap all cron job Prisma calls in `withRetry()`
 7. **Finalizing:** Only `scoreShow()` makes a show final, so every pick is settled and every submission scored
-8. **Active tours check:** Cron jobs should check `shouldRunCronJobs()` first (except `/api/award-achievements`, see note 5)
+8. **Active tours check:** Cron jobs should check `shouldRunCronJobs()` first (except `/api/award-achievements` and `/api/sync-tours`, see note 5)
 9. **Manual Prisma migrate commands need the direct (non-pooled) connection string:** Running `prisma migrate resolve` or `migrate deploy` by hand against a Neon branch's pooled URL can leave an idle backend holding Prisma's advisory lock forever, since pgbouncer's transaction-pooling mode doesn't release session-level locks cleanly — this hangs every future migration on that database until the stuck backend is found (`pg_locks` joined to `pg_stat_activity` where `locktype = 'advisory'`) and terminated with `pg_terminate_backend()`. Always use the direct URL (`neonctl connection-string <branch>`, no `--pooled`) for these commands
 
 ## Agent skills

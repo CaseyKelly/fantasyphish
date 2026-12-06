@@ -34,6 +34,26 @@ _Avoid_: Complete, done, finished
 An admin returning a show to locked and not started. Every pick and total is cleared and scoring starts over from the next setlist fetch. Achievements already earned stay. The only way out of Final.
 _Avoid_: Unfinalize, reopen, rescore
 
+### Tours
+
+**Upcoming**:
+A tour synced from phish.net that isn't on the leaderboard yet.
+_Avoid_: Future, scheduled
+
+**Active**:
+A tour on the main leaderboard. Scoring runs only while at least one tour is active.
+_Avoid_: Open, current, live (that's a show)
+
+**Completed**:
+A tour whose shows are all final and whose podium has been awarded. The main leaderboard shows its final results until it is closed.
+_Avoid_: Finalized, final (that's a show), finished
+
+**Closed**:
+A tour moved to History. The main leaderboard moves on to the next active tour.
+_Avoid_: Archived, ended
+
+A tour only moves forward: Upcoming, Active, Completed, Closed. An active tour nobody played can be closed without being completed.
+
 ### Picks
 
 **Submission**:
