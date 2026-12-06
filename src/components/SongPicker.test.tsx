@@ -346,6 +346,12 @@ describe("SongPicker locked panel", () => {
     expect(screen.queryByText(/Picks lock at/)).toBeNull()
   })
 
+  it("names the tour under the heading when the show has one", () => {
+    const tour = { id: "t", name: "NYE Run", startDate: "", endDate: null }
+    render(<SongPicker show={{ ...show, tour }} songs={songs} />)
+    expect(screen.getByText("NYE Run")).toBeInTheDocument()
+  })
+
   it("heads a final show with a link to its results, not LIVE", () => {
     render(<SongPicker show={final} songs={songs} />)
     expect(screen.getByText("Final Results")).toBeInTheDocument()
