@@ -6,6 +6,7 @@ import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
 import { withRetry } from "@/lib/db-retry"
 import { isPrivateViewerOwner } from "@/lib/private-access"
+import { currentShow } from "@/lib/schedule"
 import { parseUTCDate } from "@/lib/date-utils"
 import { getOpenerLabel, getOpenerSet } from "@/lib/pick-rules"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
@@ -29,16 +30,9 @@ export default async function SubmissionsPage() {
     notFound()
   }
 
-  const nextShow = await withRetry(
-    () =>
-      prisma.show.findFirst({
-        where: { isComplete: false },
-        orderBy: { showDate: "asc" },
-      }),
-    { operationName: "find next show for submissions viewer" }
-  )
+  const show = await currentShow()
 
-  if (!nextShow) {
+  if (!show) {
     return (
       <div className="space-y-4">
         <Link
@@ -59,14 +53,14 @@ export default async function SubmissionsPage() {
   const submissions = await withRetry(
     () =>
       prisma.submission.findMany({
-        where: { showId: nextShow.id },
+        where: { showId: show.id },
         include: {
           user: { select: { username: true } },
           picks: { include: { song: true } },
         },
         orderBy: { createdAt: "asc" },
       }),
-    { operationName: "find submissions for next show" }
+    { operationName: "find submissions for current show" }
   )
 
   return (
@@ -83,10 +77,10 @@ export default async function SubmissionsPage() {
           Submissions
         </h1>
         <p className="text-gray-400 mt-1">
-          {nextShow.venue}
-          {nextShow.city ? `, ${nextShow.city}` : ""}
-          {nextShow.state ? `, ${nextShow.state}` : ""} •{" "}
-          {parseUTCDate(nextShow.showDate, "MMMM d, yyyy")}
+          {show.venue}
+          {show.city ? `, ${show.city}` : ""}
+          {show.state ? `, ${show.state}` : ""} •{" "}
+          {parseUTCDate(show.showDate, "MMMM d, yyyy")}
         </p>
         <p className="text-sm text-gray-500 mt-1">
           {submissions.length} submission{submissions.length === 1 ? "" : "s"}
@@ -121,8 +115,7 @@ export default async function SubmissionsPage() {
                   {openers.map((opener) => (
                     <p key={opener.id} className="text-gray-300">
                       <span className="text-gray-500">
-                        {getOpenerLabel(opener.openerSet, nextShow.setCount)}
-                        :{" "}
+                        {getOpenerLabel(opener.openerSet, show.setCount)}:{" "}
                       </span>
                       {opener.song.name}
                     </p>

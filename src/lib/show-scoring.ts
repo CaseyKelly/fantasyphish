@@ -15,8 +15,8 @@ import {
   hasEncore,
   isReadyToFinalize,
   nextLastSongAt,
-  setlistWaitCutoff,
 } from "@/lib/show-state"
+import { currentShowWhere } from "@/lib/schedule"
 
 const showWithSubmissionsInclude = {
   submissions: {
@@ -52,21 +52,15 @@ export type ScoreShowResult =
   | { status: "not_found" }
 
 /**
- * Shows the scoring cron checks: locked, not final, and not 24 hours past
- * their lock time with no setlist (a show that never started is left for an
- * admin on the in-progress shows page instead of being polled forever).
+ * Shows the scoring cron checks: locked, and could still be the current show
+ * (not final, and not stalled 24 hours past their lock time with no setlist;
+ * a show that never started is left for an admin on the in-progress shows
+ * page instead of being polled forever).
  */
 export function showsToScoreWhere(
   now: Date = new Date()
 ): Prisma.ShowWhereInput {
-  return {
-    ...lockTimePassedWhere(now),
-    isComplete: false,
-    NOT: {
-      setlistJson: { equals: Prisma.AnyNull },
-      lockTime: { lt: setlistWaitCutoff(now) },
-    },
-  }
+  return { ...lockTimePassedWhere(now), ...currentShowWhere(now) }
 }
 
 /** The shows the scoring cron checks (see `showsToScoreWhere()`), ready to score. */

@@ -175,6 +175,17 @@ A show is **Live** once it has started and isn't final, and **Final** once its r
 - `resetShow()` (`/api/admin/reset-show`) is the only way out of final: it returns the show to locked and not started, all or nothing
 - The module has no server imports, so client components (the admin countdown) use it too
 
+### Schedule (`src/lib/schedule.ts`)
+
+Which show and which tour the app is about right now (terms are defined in `CONTEXT.md`). Every page asks here instead of writing its own show or tour query:
+
+- `currentShow(now, { tourId? })` / `currentShowWhere()` - The earliest show that isn't final, live or still open, skipping stalled shows (no setlist 24 hours after lock). `/picks`, the home page's guest picker and `/submissions` use it; `showsToScoreWhere()` builds on the same filter
+- `nextOpenShow(now, { lockWithinMs? })` / `openShowWhere()` - The earliest show not final whose lock time is still ahead (clock only, like `hasLockTimePassed()`). The leaderboard, the profile's streak prompt (`lockWithinMs`) and reminders (with their own "today" date range) use it
+- `currentTour(now)` - The main leaderboard's tour: an ACTIVE tour under way (a show's lock time has passed, so it stays current between show nights), else the most recent COMPLETED tour, else the earliest ACTIVE tour with a show not yet final. Tour status is set by hand with `scripts/activate-tour.ts`, `complete-tour.ts` and `close-tour.ts`
+- `pastTours()` / `hasPastTours()` - CLOSED tours with at least one counted submission, for the history page and the leaderboard's History link
+- `toClientShow()` (`src/lib/client-show.ts`) - A show (with its tour) as the browser gets it: dates as ISO strings, missing places as "", and `isLocked` from `isShowLocked()`. The home page and both pick pages send shows this way
+- Both pick pages load the picker through `loadPicker()` (`src/app/(main)/pick/picker-data.ts`): `/pick/[showId]` for a given show, `/picks` for the current show
+
 ### Achievements (`src/lib/achievement-awards.ts`)
 
 An achievement is earned once and kept for good (terms are defined in `CONTEXT.md`): nothing takes one away, not even resetting the show it came from. Definitions live in `src/lib/achievements.ts`.
@@ -274,7 +285,8 @@ Each cron route's handler goes through `runMonitoredCron()` (`src/lib/cron-monit
 src/app/
 ├── (auth)/              # Unauthenticated pages (login, register, verify)
 ├── (main)/              # Authenticated pages (pick, results, leaderboard)
-│   ├── pick/[showId]/   # Song picker (see Show Lock)
+│   ├── picks/           # The current show's picker (see Schedule)
+│   ├── pick/[showId]/   # Song picker for one show (see Show Lock)
 │   ├── results/         # Show results with live refresh
 │   ├── leaderboard/     # Tour leaderboards
 │   └── profile/         # User profile with achievements
@@ -286,7 +298,6 @@ src/app/
 │   ├── award-achievements # Achievement backup cron
 │   ├── picks            # Submit/fetch picks
 │   ├── results/[showId] # Scored picks and setlist
-│   ├── shows            # Upcoming/recent shows
 │   ├── songs            # All songs with stats
 │   ├── leaderboard      # Tour leaderboard
 │   └── admin/           # Admin endpoints (reset-show, impersonate, set-show-set-count)

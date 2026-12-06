@@ -19,7 +19,7 @@ import { NotificationSettings } from "@/components/NotificationSettings"
 import { notFound } from "next/navigation"
 import { Metadata } from "next"
 import { withRetry } from "@/lib/db-retry"
-import { lockTimeAheadWhere, lockTimePassedWhere } from "@/lib/show-lock"
+import { nextOpenShow } from "@/lib/schedule"
 import { auth } from "@/lib/auth"
 import { getStreaksForUsers } from "@/lib/streaks"
 import {
@@ -113,22 +113,7 @@ async function getUserProfile(username: string) {
 
   const [streaks, nextShow] = await Promise.all([
     getStreaksForUsers([user.id], now),
-    withRetry(
-      () =>
-        prisma.show.findFirst({
-          where: {
-            AND: [
-              lockTimeAheadWhere(now),
-              lockTimePassedWhere(
-                new Date(now.getTime() + STREAK_PROMPT_WINDOW_MS)
-              ),
-            ],
-          },
-          select: { id: true, venue: true },
-          orderBy: { lockTime: "asc" },
-        }),
-      { operationName: "find next show for streak prompt" }
-    ),
+    nextOpenShow(now, { lockWithinMs: STREAK_PROMPT_WINDOW_MS }),
   ])
   const streak = streaks.get(user.id) ?? { current: 0, best: 0 }
   const streakAtRiskShow =

@@ -1,10 +1,5 @@
 import { hash } from "bcryptjs"
-import {
-  test,
-  expect,
-  uniqueUsername,
-  defaultLockTime,
-} from "./helpers/fixtures"
+import { test, expect, uniqueUsername } from "./helpers/fixtures"
 import { PRIVATE_VIEWER_EMAIL } from "@/lib/private-access"
 
 if (!PRIVATE_VIEWER_EMAIL) {
@@ -153,11 +148,13 @@ test.describe("Submission timestamp formatting", () => {
       },
     })
 
-    // The submissions page always picks the earliest incomplete show with no
-    // date bound of its own, and CI runs against a persistent, shared test
-    // database — so a leftover incomplete show from an unrelated past run
-    // could otherwise outrank a hardcoded future date. Undercut whatever
-    // currently exists to guarantee this show is the one the page picks.
+    // The submissions page shows the current show (the earliest one not
+    // final), and CI runs against a persistent, shared test database — so a
+    // leftover incomplete show from an unrelated past run could otherwise
+    // outrank a hardcoded future date. Undercut whatever currently exists to
+    // guarantee this show is the one the page picks. Its lock time is still
+    // ahead, so it isn't stalled (no setlist 24 hours after lock), which the
+    // current show skips.
     const earliestExisting = await prisma.show.findFirst({
       where: { isComplete: false },
       orderBy: { showDate: "asc" },
@@ -171,7 +168,7 @@ test.describe("Submission timestamp formatting", () => {
         city: "Anytown",
         state: "NY",
         showDate: testDate,
-        lockTime: defaultLockTime(testDate, "NY"),
+        lockTime: new Date(Date.now() + 60 * 60 * 1000),
         isComplete: false,
       },
     })

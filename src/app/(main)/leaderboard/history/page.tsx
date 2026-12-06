@@ -1,10 +1,9 @@
-import { prisma } from "@/lib/prisma"
 import { Metadata } from "next"
 import Link from "next/link"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Trophy, Calendar, ArrowRight } from "lucide-react"
 import { parseUTCDate } from "@/lib/date-utils"
-import { withRetry } from "@/lib/db-retry"
+import { pastTours } from "@/lib/schedule"
 import {
   getTourStandings,
   isOnPodium,
@@ -36,48 +35,27 @@ interface PastTour {
 }
 
 async function getPastTours(): Promise<PastTour[]> {
-  const closedTours = await withRetry(
-    () =>
-      prisma.tour.findMany({
-        where: {
-          status: "CLOSED",
-        },
-        orderBy: { endDate: "desc" },
-        include: {
-          shows: {
-            select: {
-              id: true,
-            },
-          },
-        },
-      }),
-    { operationName: "find closed tours" }
-  )
-
   // Standings are recomputed from submissions on every request rather than
   // stored when a tour closes, so a later scoring fix changes a past podium.
-  const pastTours: PastTour[] = []
-  for (const tour of closedTours) {
-    const standings = await getTourStandings(tour.id)
-    pastTours.push({
-      id: tour.id,
-      name: tour.name,
-      startDate: tour.startDate,
-      endDate: tour.endDate,
-      showCount: tour.shows.length,
-      participantCount: standings.length,
-      podium: standings.filter(isOnPodium),
+  const tours = await pastTours()
+  return Promise.all(
+    tours.map(async (tour) => {
+      const standings = await getTourStandings(tour.id)
+      return {
+        id: tour.id,
+        name: tour.name,
+        startDate: tour.startDate,
+        endDate: tour.endDate,
+        showCount: tour._count.shows,
+        participantCount: standings.length,
+        podium: standings.filter(isOnPodium),
+      }
     })
-  }
-
-  return pastTours
+  )
 }
 
 export default async function LeaderboardHistoryPage() {
-  const pastTours = await getPastTours()
-
-  // Only show tours with participants (filter out synced tours with no data)
-  const toursWithData = pastTours.filter((tour) => tour.participantCount > 0)
+  const toursWithData = await getPastTours()
 
   return (
     <div className="space-y-8">
