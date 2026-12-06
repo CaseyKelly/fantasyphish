@@ -37,9 +37,10 @@ permissions:
 jobs:
   review:
     # Fork PRs don't get repo secrets (or an OIDC token), so the action can't
-    # authenticate them - skip rather than fail. Bot-authored PRs (Renovate) are skipped too:
-    # claude-code-action refuses non-human actors and fails the job, and
-    # dependency bumps aren't worth a spec/standards review anyway.
+    # authenticate them - skip rather than fail. Bot-authored PRs (Renovate)
+    # are skipped too: claude-code-action refuses non-human actors and fails
+    # the job, and dependency bumps aren't worth a spec/standards review
+    # anyway.
     # Of the `labeled` events, only the `claude-review` label triggers a review.
     if: >-
       (github.event.action != 'labeled' || github.event.label.name == 'claude-review') &&

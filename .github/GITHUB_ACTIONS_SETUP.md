@@ -88,6 +88,8 @@ Claude subscription token for `claude-code-review.yml`. Reviews run on the repo
 owner's Claude Max subscription, so they count against its usage limits (shared
 with the owner's own Claude Code sessions) instead of prepaid API credits.
 
+- Unlike the other optional secrets, the review job fails without it (no review
+  is posted) rather than degrading quietly
 - Create it with `claude setup-token` (signs in with the Max account and prints
   the token), then save it with
   `gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo CaseyKelly/fantasyphish`
@@ -138,7 +140,7 @@ comment (no baseline on `main` yet) - every PR after that will.
 
 ### Claude Code Review (`claude-code-review.yml`)
 
-Runs on pull requests to `main` (skips drafts and bot-authored PRs such as
+Runs on pull requests to `main` (skips drafts, fork PRs and bot-authored PRs such as
 Renovate's - claude-code-action rejects non-human actors, and dependency bumps
 aren't worth a review). Installs Matt Pocock's `mattpocock-skills` plugin and
 runs its `code-review` skill, which reviews the diff on two axes, Standards and
