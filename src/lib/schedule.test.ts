@@ -93,21 +93,19 @@ describe("nextOpenShow", () => {
 })
 
 describe("currentTour", () => {
-  const live = { id: "t-live" }
+  const underWay = { id: "t-under-way" }
   const completed = { id: "t-completed" }
-  const finished = { id: "t-finished" }
   const upcoming = { id: "t-upcoming" }
 
   it.each([
-    ["an ACTIVE tour with a live show", [live], live],
+    ["an ACTIVE tour under way", [underWay], underWay],
     ["the most recent COMPLETED tour", [null, completed], completed],
-    ["an ACTIVE tour with every show final", [null, null, finished], finished],
     [
       "the earliest ACTIVE tour with a show to come",
-      [null, null, null, upcoming],
+      [null, null, upcoming],
       upcoming,
     ],
-    ["nothing", [null, null, null, null], null],
+    ["nothing", [null, null, null], null],
   ])("falls through to %s", async (_label, results, expected) => {
     for (const result of results) {
       db.tour.findFirst.mockResolvedValueOnce(result)
@@ -119,32 +117,18 @@ describe("currentTour", () => {
   it("asks in that order", async () => {
     db.tour.findFirst.mockResolvedValue(null)
     await currentTour(NOW)
-    const [liveQuery, completedQuery, finishedQuery, upcomingQuery] =
+    const [underWayQuery, completedQuery, upcomingQuery] =
       db.tour.findFirst.mock.calls.map((call) => call[0])
 
-    // A live show: could be current, and its lock time has passed
-    expect(liveQuery).toEqual({
-      where: {
-        status: "ACTIVE",
-        shows: {
-          some: { ...currentShowWhere(NOW), lockTime: { lte: NOW } },
-        },
-      },
-      orderBy: { startDate: "asc" },
+    // Under way: any show's lock time has passed, final or not, so the tour
+    // stays current between show nights (when no show is live) instead of
+    // handing the leaderboard back to an old COMPLETED tour
+    expect(underWayQuery).toEqual({
+      where: { status: "ACTIVE", shows: { some: { lockTime: { lte: NOW } } } },
+      orderBy: { startDate: "desc" },
     })
     expect(completedQuery).toEqual({
       where: { status: "COMPLETED", shows: { some: {} } },
-      orderBy: { endDate: "desc" },
-    })
-    // "every" alone would also match a tour with no shows
-    expect(finishedQuery).toEqual({
-      where: {
-        status: "ACTIVE",
-        AND: [
-          { shows: { some: {} } },
-          { shows: { every: { isComplete: true } } },
-        ],
-      },
       orderBy: { endDate: "desc" },
     })
     expect(upcomingQuery).toEqual({

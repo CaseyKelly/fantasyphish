@@ -62,7 +62,8 @@ vi.mock("@/components/GuestRegistrationModal", () => ({
 import * as Sentry from "@sentry/nextjs"
 import { auth } from "@/lib/auth"
 import { currentShow } from "@/lib/schedule"
-import { HomeClient, type HomeShow } from "./HomeClient"
+import { HomeClient } from "./HomeClient"
+import type { ClientShow } from "@/lib/client-show"
 import LandingPage from "./page"
 import GlobalError from "./global-error"
 import RootLayout, { metadata, viewport } from "./layout"
@@ -73,14 +74,17 @@ function json(body: unknown) {
   return { ok: true, json: async () => body }
 }
 
-let homeShow: HomeShow | null = null
+let homeShow: ClientShow | null = null
 
-function respond(nextShow: HomeShow | null, songs: unknown[] = [{ id: "s" }]) {
+function respond(
+  nextShow: ClientShow | null,
+  songs: unknown[] = [{ id: "s" }]
+) {
   homeShow = nextShow
   fetchMock.mockImplementation(async () => json({ songs }))
 }
 
-const show = (overrides: Record<string, unknown> = {}): HomeShow => ({
+const show = (overrides: Record<string, unknown> = {}): ClientShow => ({
   id: "show-1",
   venue: "MSG",
   city: "New York",
@@ -97,7 +101,7 @@ const show = (overrides: Record<string, unknown> = {}): HomeShow => ({
 })
 
 async function renderHome() {
-  render(<HomeClient nextShow={homeShow} />)
+  render(<HomeClient show={homeShow} />)
   await act(async () => {})
 }
 

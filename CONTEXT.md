@@ -41,7 +41,7 @@ The earliest show that isn't final, live or still open for picks: the show the g
 _Avoid_: Next show (ambiguous), upcoming show
 
 **Next open show**:
-The earliest show whose picks are still open: not final and its lock time hasn't passed. During a live show this is the one after it.
+The earliest show that isn't final and whose lock time is still ahead. Clock only: a show that started early still counts until its lock time. During a live show this is the one after it.
 _Avoid_: Next show (ambiguous), upcoming show
 
 **Stalled**:
@@ -49,7 +49,7 @@ A show with no setlist 24 hours after its lock time, usually cancelled or postpo
 _Avoid_: Cancelled (we can't tell), abandoned
 
 **Current tour**:
-The tour the main leaderboard is about. A tour with a live show first, then the most recent completed tour, whose podium stays up until it's closed. Tour status is set by hand.
+The tour the main leaderboard is about. An active tour that's under way (one of its shows has locked) first, so it stays current between show nights, then the most recent completed tour, whose podium stays up until it's closed, then the next active tour to start. Tour status is set by hand.
 _Avoid_: Active tour (that's a status)
 
 **Past tour**:

@@ -130,7 +130,7 @@ const tour = (
   status,
 })
 
-const nextShow = (status: Parameters<typeof tour>[0] = "ACTIVE") => ({
+const card = (status: Parameters<typeof tour>[0] = "ACTIVE") => ({
   venue: "MSG",
   city: "New York",
   state: "NY",
@@ -143,7 +143,7 @@ const baseProps = {
   showLeaderboard: [] as Entry[],
   currentShow: null,
   currentShowSetlist: null,
-  nextShow: null,
+  tourCard: null,
   currentUserId: null,
   hasPastTours: false,
 }
@@ -166,7 +166,7 @@ describe("LeaderboardClient — tour view", () => {
     render(
       <LeaderboardClient
         {...baseProps}
-        nextShow={nextShow("FUTURE")}
+        tourCard={card("FUTURE")}
         tourLeaderboard={[
           entry("alice", 1, 20, { showStreak: 4 }),
           entry("bob", 2, 15),
@@ -204,7 +204,7 @@ describe("LeaderboardClient — tour view", () => {
     render(
       <LeaderboardClient
         {...baseProps}
-        nextShow={{ ...nextShow("COMPLETED"), tour: tour("COMPLETED", null) }}
+        tourCard={{ ...card("COMPLETED"), tour: tour("COMPLETED", null) }}
         tourLeaderboard={[
           entry("alice", 1, 20),
           entry("bob", 2, 15),
@@ -239,7 +239,7 @@ describe("LeaderboardClient — tour view", () => {
     render(
       <LeaderboardClient
         {...baseProps}
-        nextShow={nextShow("CLOSED")}
+        tourCard={card("CLOSED")}
         tourLeaderboard={[
           entry("alice", 1, 20),
           entry("bob", 2, 15),
@@ -259,7 +259,7 @@ describe("LeaderboardClient — tour view", () => {
     render(
       <LeaderboardClient
         {...baseProps}
-        nextShow={nextShow("FUTURE")}
+        tourCard={card("FUTURE")}
         tourLeaderboard={[
           entry("alice", 1, 20, { picksByShow: many }),
           entry("bob", 2, 1, { picksByShow: [showPicks("b1", 7, 1)] }),
@@ -316,7 +316,7 @@ describe("LeaderboardClient — this show view", () => {
     render(
       <LeaderboardClient
         {...baseProps}
-        nextShow={nextShow()}
+        tourCard={card()}
         currentShow={liveShow}
       />
     )
@@ -344,7 +344,7 @@ describe("LeaderboardClient — this show view", () => {
   })
 
   it("tells you when no show has locked yet", () => {
-    render(<LeaderboardClient {...baseProps} nextShow={nextShow()} />)
+    render(<LeaderboardClient {...baseProps} tourCard={card()} />)
     expect(screen.getByText(/No show has locked yet/)).toBeInTheDocument()
   })
 
@@ -352,7 +352,7 @@ describe("LeaderboardClient — this show view", () => {
     render(
       <LeaderboardClient
         {...baseProps}
-        nextShow={nextShow()}
+        tourCard={card()}
         currentShow={{ ...liveShow, isComplete: true }}
         currentShowSetlist={{
           setlistNotes: "Great show",
@@ -396,7 +396,7 @@ describe("LeaderboardClient — this show view", () => {
     render(
       <LeaderboardClient
         {...baseProps}
-        nextShow={nextShow()}
+        tourCard={card()}
         currentShow={{ ...liveShow, isComplete: true }}
         currentShowSetlist={{ setlistNotes: "", songs: [] }}
         showLeaderboard={[entry("alice", 1, 0, { picksByShow: [] })]}
@@ -449,7 +449,7 @@ describe("leaderboard page", () => {
       tourId: "t-live",
     })
     expect(getCurrentOrLastShow).toHaveBeenCalledWith("t-live")
-    expect(element.props.nextShow).toEqual({
+    expect(element.props.tourCard).toEqual({
       venue: "MSG",
       city: "New York",
       state: "NY",
@@ -467,7 +467,7 @@ describe("leaderboard page", () => {
 
     const element = await LeaderboardPage(params())
 
-    expect(element.props.nextShow).toMatchObject({
+    expect(element.props.tourCard).toMatchObject({
       venue: "",
       city: null,
       showDate: tour.startDate,
@@ -486,7 +486,7 @@ describe("leaderboard page", () => {
 
     const element = await LeaderboardPage(params())
     expect(getCurrentOrLastShow).toHaveBeenLastCalledWith("t-next")
-    expect(element.props.nextShow.id).toBe("next")
+    expect(element.props.tourCard.id).toBe("next")
     expect(element.props.hasPastTours).toBe(true)
     expect(element.props.currentUserId).toBeNull()
     expect(currentShow).not.toHaveBeenCalled()
@@ -525,7 +525,7 @@ describe("leaderboard page", () => {
     })
     expect(element.props.currentShow.venue).toBe("MSG")
     expect(getLeaderboard).toHaveBeenCalledTimes(2)
-    expect(element.props.nextShow).toBeNull()
+    expect(element.props.tourCard).toBeNull()
   })
 
   it("omits the setlist when the current show has none", async () => {

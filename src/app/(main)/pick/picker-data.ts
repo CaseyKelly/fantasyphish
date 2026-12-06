@@ -1,7 +1,6 @@
-import type { Tour } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { withRetry } from "@/lib/db-retry"
-import { isShowLocked } from "@/lib/show-lock"
+import { toClientShow, type ClientShow } from "@/lib/client-show"
 
 /**
  * Everything the song picker needs for one show and one player. Both pick
@@ -9,19 +8,7 @@ import { isShowLocked } from "@/lib/show-lock"
  * the current show.
  */
 export interface PickerData {
-  show: {
-    id: string
-    venue: string
-    city: string
-    state: string
-    showDate: string
-    isComplete: boolean
-    setCount: number
-  }
-  tour: Tour | null
-  timezone: string | null
-  lockTime: string
-  isLocked: boolean
+  show: ClientShow
   existingPicks?: Array<{
     songId: string
     songName: string
@@ -106,19 +93,7 @@ export async function loadPicker(
   const existingSubmission = show.submissions[0]
 
   return {
-    show: {
-      id: show.id,
-      venue: show.venue,
-      city: show.city || "",
-      state: show.state || "",
-      showDate: show.showDate.toISOString(),
-      isComplete: show.isComplete,
-      setCount: show.setCount,
-    },
-    tour: show.tour ?? null,
-    timezone: show.timezone,
-    lockTime: show.lockTime.toISOString(),
-    isLocked: await isShowLocked(show),
+    show: await toClientShow(show),
     existingPicks: existingSubmission?.picks.map((pick) => ({
       songId: pick.songId,
       songName: pick.song.name,

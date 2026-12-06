@@ -7,7 +7,10 @@ import { countedSubmissionWhere } from "@/lib/player-stats"
 
 /**
  * Which show and which tour the app is about right now (terms are defined in
- * `CONTEXT.md`). Every page asks here instead of writing its own query.
+ * `CONTEXT.md`). Every page that needs the current show, the next open show,
+ * the current tour or the past tours asks here instead of writing its own
+ * query. (The leaderboard's last locked show, `getCurrentOrLastShow()`, is a
+ * different question and lives with Standings.)
  */
 
 export type ShowWithTour = Show & { tour: Tour | null }
@@ -39,14 +42,18 @@ export function currentShowWhere(
   return { isComplete: false, ...notStalledWhere(now) }
 }
 
-/** Shows whose picks are still open: not final, lock time ahead. */
+/**
+ * Shows still ahead of their lock time and not final. By the clock only, like
+ * `hasLockTimePassed()`: a show that starts early still counts until its lock
+ * time.
+ */
 export function openShowWhere(now: Date = new Date()): Prisma.ShowWhereInput {
   return { isComplete: false, ...lockTimeAheadWhere(now) }
 }
 
 /**
  * The current show: the earliest show that isn't final (and isn't stalled),
- * live or still open for picks. What /picks, the home page and /submissions
+ * whether it has started or not. What /picks, the home page and /submissions
  * are about. `tourId` limits it to one tour.
  */
 export async function currentShow(
@@ -68,7 +75,8 @@ export async function currentShow(
 }
 
 /**
- * The next open show: the earliest show whose picks are still open.
+ * The next open show: the earliest show whose lock time is still ahead (see
+ * `openShowWhere()`).
  * `lockWithinMs` keeps only one locking that soon (the profile's streak
  * prompt).
  */
@@ -96,10 +104,12 @@ export async function nextOpenShow(
  * (`scripts/activate-tour.ts`, `complete-tour.ts`, `close-tour.ts`), so this
  * goes down a list and takes the first match:
  *
- * 1. An ACTIVE tour with a live show (it's happening now)
- * 2. The most recent COMPLETED tour (its podium stays up until it's closed)
- * 3. An ACTIVE tour whose shows are all final (waiting to be completed)
- * 4. The earliest ACTIVE tour with a show still to come
+ * 1. The most recently started ACTIVE tour that's under way: any of its
+ *    shows' lock times has passed, final or not, so it stays current on the
+ *    days between show nights and after its last show
+ * 2. The most recent COMPLETED tour (its podium stays up until it's closed,
+ *    and until the next tour is under way)
+ * 3. The earliest ACTIVE tour with a show still to come (not under way yet)
  *
  * FUTURE and CLOSED tours are never current.
  */
@@ -108,16 +118,14 @@ export async function currentTour(
 ): Promise<Tour | null> {
   const candidates: Array<[string, () => Promise<Tour | null>]> = [
     [
-      "find live tour",
+      "find active tour under way",
       () =>
         prisma.tour.findFirst({
           where: {
             status: "ACTIVE",
-            shows: {
-              some: { ...currentShowWhere(now), ...lockTimePassedWhere(now) },
-            },
+            shows: { some: lockTimePassedWhere(now) },
           },
-          orderBy: { startDate: "asc" },
+          orderBy: { startDate: "desc" },
         }),
     ],
     [
@@ -125,20 +133,6 @@ export async function currentTour(
       () =>
         prisma.tour.findFirst({
           where: { status: "COMPLETED", shows: { some: {} } },
-          orderBy: { endDate: "desc" },
-        }),
-    ],
-    [
-      "find finished active tour",
-      () =>
-        prisma.tour.findFirst({
-          where: {
-            status: "ACTIVE",
-            AND: [
-              { shows: { some: {} } },
-              { shows: { every: { isComplete: true } } },
-            ],
-          },
           orderBy: { endDate: "desc" },
         }),
     ],

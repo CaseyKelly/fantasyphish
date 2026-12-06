@@ -73,8 +73,8 @@ export default async function PickPage({ params }: PickPageProps) {
         songs={picker.songs}
         existingPicks={picker.existingPicks}
         totalPoints={picker.totalPoints}
-        isLocked={picker.isLocked}
-        lockTime={picker.lockTime}
+        isLocked={picker.show.isLocked}
+        lockTime={picker.show.lockTime}
         userId={session.user.id}
       />
       {!picker.notificationsEnabled && (

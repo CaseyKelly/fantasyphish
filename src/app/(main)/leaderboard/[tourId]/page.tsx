@@ -128,7 +128,7 @@ export default async function TourLeaderboardPage({
             : null
         }
         currentShowSetlist={currentShowSetlist}
-        nextShow={showForDisplay}
+        tourCard={showForDisplay}
         currentUserId={session?.user?.id || null}
         hasPastTours={false}
       />

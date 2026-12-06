@@ -12,6 +12,7 @@ import { getMaxPoints } from "@/lib/pick-rules"
 import { GuestRegistrationModal } from "@/components/GuestRegistrationModal"
 import { LiveBadge } from "@/components/LiveBadge"
 import { useShowLock } from "@/hooks/useShowLock"
+import type { ClientShow } from "@/lib/client-show"
 import {
   getTimezoneAbbr,
   parseUTCDate,
@@ -29,33 +30,11 @@ interface Song {
   lastPlayed: Date | null
 }
 
-interface Tour {
-  id: string
-  name: string
-  startDate: string
-  endDate: string | null
-}
-
-export interface HomeShow {
-  id: string
-  venue: string
-  city: string
-  state: string
-  country: string
-  showDate: string
-  isComplete: boolean
-  lockTime: string
-  isLocked: boolean
-  timezone: string | null
-  setCount: number
-  tour: Tour | null
-}
-
-/** The landing page; `nextShow` is the current show (see `currentShow()`). */
-export function HomeClient({ nextShow }: { nextShow: HomeShow | null }) {
+/** The landing page, with a guest picker for the current show. */
+export function HomeClient({ show }: { show: ClientShow | null }) {
   const [songs, setSongs] = useState<Song[]>([])
   const [loading, setLoading] = useState(true)
-  const isLocked = useShowLock(nextShow)
+  const isLocked = useShowLock(show)
   const [guestPicks, setGuestPicks] = useState<Array<{
     songId: string
     songName: string
@@ -270,7 +249,7 @@ export function HomeClient({ nextShow }: { nextShow: HomeShow | null }) {
                 </div>
               </>
             ) : (
-              nextShow &&
+              show &&
               songs.length > 0 && (
                 <>
                   {/* Header inside container */}
@@ -279,23 +258,23 @@ export function HomeClient({ nextShow }: { nextShow: HomeShow | null }) {
                       {isLocked ? "Show In Progress" : "Make Your Picks"}
                     </h2>
                     {isLocked && <LiveBadge />}
-                    {nextShow.tour && (
+                    {show.tour && (
                       <p className="text-gray-400 text-lg mb-2">
-                        {nextShow.tour.name}
+                        {show.tour.name}
                       </p>
                     )}
                     <p className="text-gray-400 mb-2">
-                      {nextShow.venue} • {nextShow.city}
-                      {nextShow.state && `, ${nextShow.state}`} •{" "}
-                      {parseUTCDate(nextShow.showDate, "MMMM d, yyyy")}
+                      {show.venue} • {show.city}
+                      {show.state && `, ${show.state}`} •{" "}
+                      {parseUTCDate(show.showDate, "MMMM d, yyyy")}
                     </p>
                     {!isLocked && (
                       <p className="text-sm text-gray-500">
                         Picks lock at{" "}
                         {formatLockTime(
-                          nextShow.lockTime,
-                          nextShow.timezone,
-                          nextShow.showDate
+                          show.lockTime,
+                          show.timezone,
+                          show.showDate
                         )}
                       </p>
                     )}
@@ -304,12 +283,12 @@ export function HomeClient({ nextShow }: { nextShow: HomeShow | null }) {
                   {/* Song Picker */}
                   <SongPicker
                     show={{
-                      id: nextShow.id,
-                      venue: nextShow.venue,
-                      city: nextShow.city || "",
-                      state: nextShow.state || "",
-                      showDate: nextShow.showDate,
-                      setCount: nextShow.setCount,
+                      id: show.id,
+                      venue: show.venue,
+                      city: show.city || "",
+                      state: show.state || "",
+                      showDate: show.showDate,
+                      setCount: show.setCount,
                     }}
                     songs={songs}
                     isLocked={isLocked}
@@ -324,9 +303,9 @@ export function HomeClient({ nextShow }: { nextShow: HomeShow | null }) {
       </section>
 
       {/* Guest Registration Modal */}
-      {guestPicks && nextShow && (
+      {guestPicks && show && (
         <GuestRegistrationModal
-          showId={nextShow.id}
+          showId={show.id}
           picks={guestPicks}
           onClose={() => setGuestPicks(null)}
         />

@@ -137,7 +137,12 @@ describe("/picks", () => {
     setlistJson: null,
     isComplete: false,
     setCount: 3,
-    tour: { name: "NYE Run" },
+    tour: {
+      id: "t",
+      name: "NYE Run",
+      startDate: new Date("2030-12-28T00:00:00Z"),
+      endDate: null,
+    },
     submissions: [] as unknown[],
   }
 

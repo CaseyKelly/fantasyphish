@@ -54,7 +54,11 @@ interface LeaderboardEntry {
   picksByShow: ShowPicks[]
 }
 
-interface Show {
+/**
+ * The tour card: the tour the leaderboard is about, and its show still to
+ * come (an empty venue when there is none).
+ */
+interface TourCard {
   venue: string
   city: string | null
   state: string | null
@@ -92,7 +96,7 @@ interface LeaderboardClientProps {
   showLeaderboard: LeaderboardEntry[]
   currentShow: CurrentShowInfo | null
   currentShowSetlist: CurrentShowSetlist | null
-  nextShow: Show | null
+  tourCard: TourCard | null
   currentUserId: string | null
   hasPastTours: boolean
 }
@@ -768,17 +772,17 @@ export default function LeaderboardClient({
   showLeaderboard,
   currentShow,
   currentShowSetlist,
-  nextShow,
+  tourCard,
   currentUserId,
   hasPastTours,
 }: LeaderboardClientProps) {
   const router = useRouter()
-  const isActiveTour = nextShow?.tour?.status === "ACTIVE"
+  const isActiveTour = tourCard?.tour?.status === "ACTIVE"
   // Past tours linked from History are CLOSED rather than COMPLETED; both
   // mean final results, not an upcoming "Next" show
   const isTourFinished =
-    nextShow?.tour?.status === "COMPLETED" ||
-    nextShow?.tour?.status === "CLOSED"
+    tourCard?.tour?.status === "COMPLETED" ||
+    tourCard?.tour?.status === "CLOSED"
   const [view, setView] = useState<View>(isActiveTour ? "show" : "tour")
   const [expandedShow, setExpandedShow] = useState<Set<string>>(new Set())
   const [expandedTour, setExpandedTour] = useState<Set<string>>(new Set())
@@ -971,7 +975,7 @@ export default function LeaderboardClient({
       ) : (
         <>
           {/* Current Tour Info */}
-          {nextShow?.tour && (
+          {tourCard?.tour && (
             <Card
               className={
                 isTourFinished
@@ -1003,15 +1007,15 @@ export default function LeaderboardClient({
                             : "font-semibold text-white"
                         }
                       >
-                        {nextShow.tour.name}
+                        {tourCard.tour.name}
                       </p>
                       <p className="text-sm text-slate-400">
-                        {parseUTCDate(nextShow.tour.startDate, "MMM d, yyyy")}
-                        {nextShow.tour.endDate && (
+                        {parseUTCDate(tourCard.tour.startDate, "MMM d, yyyy")}
+                        {tourCard.tour.endDate && (
                           <>
                             {" "}
                             -{" "}
-                            {parseUTCDate(nextShow.tour.endDate, "MMM d, yyyy")}
+                            {parseUTCDate(tourCard.tour.endDate, "MMM d, yyyy")}
                           </>
                         )}
                       </p>
@@ -1025,12 +1029,12 @@ export default function LeaderboardClient({
                       </span>
                     </div>
                   ) : (
-                    nextShow.venue && (
+                    tourCard.venue && (
                       <div className="flex items-center space-x-2 text-sm text-slate-400">
                         <MapPin className="h-4 w-4" />
                         <span>
-                          Next: {locationLabel(nextShow)} •{" "}
-                          {parseUTCDate(nextShow.showDate, "MMM d")}
+                          Next: {locationLabel(tourCard)} •{" "}
+                          {parseUTCDate(tourCard.showDate, "MMM d")}
                         </span>
                       </div>
                     )

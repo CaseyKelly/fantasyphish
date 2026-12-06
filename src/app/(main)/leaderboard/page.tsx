@@ -2,7 +2,7 @@ import { auth } from "@/lib/auth"
 import { Metadata } from "next"
 import LeaderboardClient from "./LeaderboardClient"
 import {
-  currentShow as currentScheduledShow,
+  currentShow,
   currentTour,
   hasPastTours,
   nextOpenShow,
@@ -53,21 +53,20 @@ export default async function LeaderboardPage({
     "find tour leaderboard users"
   )
 
-  const currentShow = await getCurrentOrLastShow(currentTourId)
-  const currentShowSetlist = setlistView(currentShow?.setlistJson ?? null)
-  const showLeaderboard = currentShow
+  // The show the Show view is about: the tour's latest show past its lock time
+  const lastLockedShow = await getCurrentOrLastShow(currentTourId)
+  const currentShowSetlist = setlistView(lastLockedShow?.setlistJson ?? null)
+  const showLeaderboard = lastLockedShow
     ? await getLeaderboard(
-        showSubmissionWhere(currentShow.id),
+        showSubmissionWhere(lastLockedShow.id),
         "find show leaderboard users"
       )
     : []
 
   // The tour card: the current tour, with its current show as "Next" (none
   // once the tour is finished); else the next open show and its tour
-  const tourShow = tour
-    ? await currentScheduledShow(now, { tourId: tour.id })
-    : null
-  const showForDisplay = tour
+  const tourShow = tour ? await currentShow(now, { tourId: tour.id }) : null
+  const tourCard = tour
     ? {
         venue: tourShow?.venue ?? "",
         city: tourShow?.city ?? null,
@@ -82,18 +81,18 @@ export default async function LeaderboardPage({
       tourLeaderboard={tourLeaderboard}
       showLeaderboard={showLeaderboard}
       currentShow={
-        currentShow
+        lastLockedShow
           ? {
-              showDate: currentShow.showDate,
-              venue: currentShow.venue,
-              city: currentShow.city,
-              state: currentShow.state,
-              isComplete: currentShow.isComplete,
+              showDate: lastLockedShow.showDate,
+              venue: lastLockedShow.venue,
+              city: lastLockedShow.city,
+              state: lastLockedShow.state,
+              isComplete: lastLockedShow.isComplete,
             }
           : null
       }
       currentShowSetlist={currentShowSetlist}
-      nextShow={showForDisplay}
+      tourCard={tourCard}
       currentUserId={session?.user?.id || null}
       hasPastTours={showPastTours}
     />

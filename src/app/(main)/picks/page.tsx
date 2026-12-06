@@ -77,10 +77,6 @@ export default async function PicksPage() {
         songs={picker.songs}
         existingPicks={picker.existingPicks}
         totalPoints={picker.totalPoints}
-        isLocked={picker.isLocked}
-        lockTime={picker.lockTime}
-        timezone={picker.timezone}
-        tourName={picker.tour?.name ?? null}
         userId={session.user.id}
       />
       {!picker.notificationsEnabled && (
