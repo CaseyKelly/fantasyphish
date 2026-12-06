@@ -27,7 +27,7 @@ A show that has started and isn't final yet: its saved setlist has a song. Its s
 _Avoid_: In progress, active
 
 **Show status**:
-Where a show is for players, worked out on the server and handed to every page: open, locked, live or final, in that order. A show only moves forward, apart from a reset.
+Where a show is for players, worked out on the server and handed to every page: open, locked, live or final, in that order. A show moves forward through them, apart from a lock override reopening a locked show before it starts, and a reset.
 _Avoid_: State (that's the code module)
 
 **Final**:

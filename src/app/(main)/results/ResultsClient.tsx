@@ -81,7 +81,6 @@ interface Show {
   state: string | null
   country: string | null
   showDate: Date
-  isComplete: boolean
   status: ShowStatus
   setCount: number
   tour: {
@@ -123,9 +122,9 @@ export default function ResultsClient({
     null
   )
 
-  // Check if any shows are in progress (not complete and have picks)
+  // Keep refreshing while any show with picks isn't final yet
   const hasInProgressShows = submissions.some(
-    (sub) => !sub.show.isComplete && sub.picks.length > 0
+    (sub) => sub.show.status !== "final" && sub.picks.length > 0
   )
 
   // Poll for updates if there are in-progress shows

@@ -192,7 +192,7 @@ export default function ResultsClient({ showId, isAdmin }: ResultsClientProps) {
   // We need to display it as the actual show date, not convert to local timezone
   const showDateStr = show.showDate.split("T")[0] // Extract YYYY-MM-DD from ISO string
   const showDate = parseISO(showDateStr + "T12:00:00.000Z") // Parse at noon UTC to avoid timezone issues
-  const isInProgress = show.status === "live"
+  const isLive = show.status === "live"
 
   // Group picks by type
   const openerPicks = submission.picks
@@ -278,7 +278,7 @@ export default function ResultsClient({ showId, isAdmin }: ResultsClientProps) {
                 <span className="text-green-400 text-xl">✓</span>
                 <span className="text-white font-semibold">Final Score</span>
               </div>
-            ) : isInProgress ? (
+            ) : isLive ? (
               <div className="flex items-center gap-2">
                 <span className="text-yellow-400 text-xl">◐</span>
                 <span className="text-white font-semibold">
@@ -294,9 +294,8 @@ export default function ResultsClient({ showId, isAdmin }: ResultsClientProps) {
               </div>
             )}
             <p className="text-sm text-slate-400 mt-1">
-              {isInProgress &&
-                `Last updated: ${format(lastUpdated, "h:mm:ss a")}`}
-              {!isInProgress &&
+              {isLive && `Last updated: ${format(lastUpdated, "h:mm:ss a")}`}
+              {!isLive &&
                 show.status !== "final" &&
                 "Scores will appear here once the show starts"}
             </p>

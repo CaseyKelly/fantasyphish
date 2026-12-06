@@ -256,8 +256,7 @@ describe("SongPicker (desktop)", () => {
   })
 
   it("removes opener and encore picks and toggles sections", () => {
-    render(<SongPicker show={show} songs={songs} hideHeader />)
-    expect(screen.queryByText("Make Your Picks")).not.toBeInTheDocument()
+    render(<SongPicker show={show} songs={songs} />)
 
     fireEvent.click(songButton(name(0)))
     fireEvent.click(songButton(name(1)))
@@ -337,6 +336,36 @@ describe("SongPicker locked panel", () => {
       "href",
       "/register"
     )
+  })
+
+  it("doesn't say a locked show has started", () => {
+    const { rerender } = render(<SongPicker show={locked} songs={songs} />)
+    expect(
+      screen.getByText(/^Picks are closed for everyone\./)
+    ).toBeInTheDocument()
+    rerender(
+      <SongPicker show={locked} songs={songs} existingPicks={fullPicks()} />
+    )
+    expect(
+      screen.getByText(
+        "Picks can no longer be changed. Scores update live once the show starts."
+      )
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/has started/)).toBeNull()
+  })
+
+  it("says a live show has started, with or without picks", () => {
+    const live = { ...show, status: "live" as const }
+    const { rerender } = render(<SongPicker show={live} songs={songs} />)
+    expect(
+      screen.getByText(/^This show has started, so picks are closed/)
+    ).toBeInTheDocument()
+    rerender(
+      <SongPicker show={live} songs={songs} existingPicks={fullPicks()} />
+    )
+    expect(
+      screen.getByText(/^The show has started and picks can no longer/)
+    ).toBeInTheDocument()
   })
 
   it("heads a live show with the LIVE badge", () => {

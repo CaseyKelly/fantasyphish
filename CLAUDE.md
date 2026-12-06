@@ -181,15 +181,15 @@ A tour moves forward only: **Upcoming** (`FUTURE`, synced from phish.net) → **
 
 A show is **Live** once it has started and isn't final, and **Final** once its results won't change (`Show.isComplete`; terms are defined in `CONTEXT.md`). Nothing stores a status: it is worked out from the setlist and `Show.lastSongAt`.
 
-- `showStatus()` - Where a show is for players: `open`, `locked` (before the first song), `live` (the saved setlist has a song) or `final`. The server works it out and hands it to the browser (`toClientShow()`, `/api/results`, `/results`, the leaderboards); clients render from it and never work out live or final themselves. Polled answers use the clock-only lock so they never call phish.net
-- `laterStatus()` - Merges two answers about a show so a page never moves it backwards (the picker's lock-time flip plus its `/api/results` refresh)
-- `ShowStatusHeading` (`src/components/ShowStatusHeading.tsx`) - The picker heading for each status: "Make Your Picks", "Picks Locked", "Show In Progress" with the LIVE badge, "Final Results" with a link to the results
-
+- `showStatus()` - Where a show is for players: `open`, `locked` (before the first song), `live` (the saved setlist has a song) or `final`. The server works it out and hands it to the browser (`toClientShow()`, `/api/results`, `/results`, the leaderboards); clients render from it and never work out live or final from `isComplete` or the setlist themselves. `clockShowStatus()` (`src/lib/show-lock.ts`) is the same with the clock-only lock, for polled and list pages, so they never call phish.net
+- `laterStatus()` - Merges two answers about a show so a page never moves it backwards (the picker's lock-time flip plus its `/api/results` refresh). A lock override can still reopen a locked show before it starts; pages see that on their next load
 - `isReadyToFinalize()` - Final 60 minutes after the last song once there's an encore (`ENCORE_FINAL_DELAY_MS`), or 3 hours after it without one (`NO_ENCORE_FINAL_DELAY_MS`); any setlist change restarts the wait
 - `nextLastSongAt()` - The `lastSongAt` to store after a fetch: now if the songs differ from the saved setlist
 - `scoreShow()` (`src/lib/show-scoring.ts`) is the only way a show becomes final, from the scoring cron or the admin "Finalize" action (`finalize: true`), so a final show always has every pick settled and every submission scored. Never set `isComplete` anywhere else
 - `resetShow()` (`/api/admin/reset-show`) is the only way out of final: it returns the show to locked and not started, all or nothing
 - The module has no server imports, so client components (the admin countdown) use it too
+
+The picker heading for each status is `ShowStatusHeading` (`src/components/ShowStatusHeading.tsx`): "Make Your Picks", "Picks Locked", "Show In Progress" with the LIVE badge, or "Final Results" with a link to the results. Only a signed-in player with saved picks gets the live and final updates without a reload (the `/api/results` refresh needs a submission).
 
 ### Schedule (`src/lib/schedule.ts`)
 

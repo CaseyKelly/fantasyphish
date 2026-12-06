@@ -93,7 +93,6 @@ interface SongPickerProps {
   existingPicks?: Pick[]
   totalPoints?: number | null
   guestMode?: boolean
-  hideHeader?: boolean
   onGuestSubmit?: (picks: Pick[]) => void
   onSubmitSuccess?: () => void
   userId?: string
@@ -105,7 +104,6 @@ export function SongPicker({
   existingPicks,
   totalPoints,
   guestMode = false,
-  hideHeader = false,
   onGuestSubmit,
   onSubmitSuccess,
   userId,
@@ -730,7 +728,9 @@ export function SongPicker({
             <p className="text-gray-400 mb-6">
               {isFinal
                 ? "This show has wrapped up. Check the results, then make sure you're picked in before the next one!"
-                : "This show has started, so picks are closed for everyone. Check back after the show for results, and don't miss your chance to pick next time!"}
+                : status === "live"
+                  ? "This show has started, so picks are closed for everyone. Check back after the show for results, and don't miss your chance to pick next time!"
+                  : "Picks are closed for everyone. Check back after the show for results, and don't miss your chance to pick next time!"}
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
               {guestMode && (
@@ -824,7 +824,9 @@ export function SongPicker({
           <p className="text-gray-400 mb-6">
             {isFinal
               ? "The show is over — here's how you did!"
-              : "The show has started and picks can no longer be changed. Scores update live as songs are played."}
+              : status === "live"
+                ? "The show has started and picks can no longer be changed. Scores update live as songs are played."
+                : "Picks can no longer be changed. Scores update live once the show starts."}
           </p>
 
           <div className="text-left mb-6 space-y-2">
@@ -1037,7 +1039,7 @@ export function SongPicker({
       {isMobile && renderMobileModal()}
 
       {/* Show Header - only show if not in guest mode and not hidden */}
-      {!guestMode && !hideHeader && (
+      {!guestMode && (
         <div className="text-center">
           <ShowStatusHeading
             status={status}

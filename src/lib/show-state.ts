@@ -93,18 +93,19 @@ export function isPastSetlistWait(
 
 /**
  * Where a show is for players (terms are defined in CONTEXT.md): picks open,
- * locked before the first song, live, or final. In that order; a show only
- * ever moves forward through them, apart from an admin reset.
+ * locked before the first song, live, or final, in that order. A show moves
+ * forward through them, apart from a lock override reopening a locked show
+ * before it starts, and an admin reset.
  */
-export type ShowStatus = "open" | "locked" | "live" | "final"
+const STATUS_ORDER = ["open", "locked", "live", "final"] as const
 
-const STATUS_ORDER: ShowStatus[] = ["open", "locked", "live", "final"]
+export type ShowStatus = (typeof STATUS_ORDER)[number]
 
 /**
  * A show's status from what's saved: final once `isComplete`, live once its
  * saved setlist has a song, else locked or open. `isLocked` is the caller's
- * lock answer (`isShowLocked()` on pages, the clock alone where phish.net
- * mustn't be called).
+ * lock answer: `isShowLocked()` for the picker, or `clockShowStatus()`
+ * (`show-lock.ts`) where phish.net mustn't be called.
  */
 export function showStatus(show: {
   isComplete: boolean
@@ -118,7 +119,8 @@ export function showStatus(show: {
 
 /**
  * The further along of two answers about the same show, so a page that hears
- * a stale or clock-only answer never moves a show backwards.
+ * a stale or clock-only answer never moves a show backwards. (An override that
+ * reopens a show shows up on the next page load.)
  */
 export function laterStatus(a: ShowStatus, b: ShowStatus): ShowStatus {
   return STATUS_ORDER.indexOf(a) >= STATUS_ORDER.indexOf(b) ? a : b

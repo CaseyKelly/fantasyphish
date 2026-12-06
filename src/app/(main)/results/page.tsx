@@ -6,8 +6,7 @@ import { Metadata } from "next"
 import ResultsClient from "./ResultsClient"
 import { withRetry } from "@/lib/db-retry"
 import { playerStats } from "@/lib/player-stats"
-import { hasLockTimePassed } from "@/lib/show-lock"
-import { showStatus } from "@/lib/show-state"
+import { clockShowStatus } from "@/lib/show-lock"
 
 export const metadata: Metadata = {
   title: "Results",
@@ -51,11 +50,8 @@ async function getResults(userId: string) {
       ...submission,
       show: {
         ...submission.show,
-        status: showStatus({
-          isComplete: submission.show.isComplete,
-          isLocked: hasLockTimePassed(submission.show),
-          setlistJson: submission.show.setlistJson,
-        }),
+        // Clock-only lock: never calls phish.net
+        status: clockShowStatus(submission.show),
       },
     })),
     stats: {

@@ -515,6 +515,7 @@ describe("leaderboard page", () => {
       city: "NYC",
       state: "NY",
       isComplete: true,
+      lockTime: new Date("2025-07-04T23:00:00Z"),
       setlistJson: {
         setlistnotes: "<p>Notes &amp; more</p>",
         songs: [

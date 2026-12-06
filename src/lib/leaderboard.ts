@@ -227,6 +227,7 @@ export interface CurrentShowSummary {
   city: string | null
   state: string | null
   isComplete: boolean
+  lockTime: Date
   setlistJson: Prisma.JsonValue
 }
 
@@ -250,6 +251,7 @@ export async function getCurrentOrLastShow(
           city: true,
           state: true,
           isComplete: true,
+          lockTime: true,
           setlistJson: true,
         },
       }),
