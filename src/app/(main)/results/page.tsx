@@ -48,7 +48,7 @@ async function getResults(userId: string) {
     submissions,
     stats: {
       totalSubmissions: submissions.length,
-      scoredSubmissions: stats.showsPlayed,
+      showsPlayed: stats.showsPlayed,
       totalPoints: stats.totalPoints,
       avgPoints: stats.avgPoints,
       correctPicks: stats.correctPicks,

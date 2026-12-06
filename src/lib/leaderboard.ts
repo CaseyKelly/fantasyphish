@@ -101,6 +101,8 @@ export async function getLeaderboard(
 
   const entries = users.map((user) => {
     const currentStreak = streaks.get(user.id)?.current ?? 0
+    // The query already kept only counted submissions; playerStats() checks
+    // again on purpose, so every stat goes through the one counted rule.
     const { totalPoints, showsPlayed, avgPoints } = playerStats(
       user.submissions
     )

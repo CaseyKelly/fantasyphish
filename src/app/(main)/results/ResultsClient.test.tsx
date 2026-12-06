@@ -100,7 +100,7 @@ function submission(
 
 const stats = {
   totalSubmissions: 2,
-  scoredSubmissions: 2,
+  showsPlayed: 2,
   totalPoints: 12,
   avgPoints: 6,
   correctPicks: 4,
@@ -269,7 +269,7 @@ describe("results page", () => {
     expect(element.props.isAdmin).toBe(true)
     expect(element.props.stats).toEqual({
       totalSubmissions: 3,
-      scoredSubmissions: 2,
+      showsPlayed: 2,
       totalPoints: 6,
       avgPoints: 3,
       correctPicks: 2,
