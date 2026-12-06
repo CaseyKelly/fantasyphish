@@ -4,7 +4,6 @@ vi.mock("@/lib/prisma", async () => {
   const { createPrismaMock } = await import("@/test-utils/prisma-mock")
   return { prisma: createPrismaMock() }
 })
-vi.mock("@/lib/cron-helpers", () => ({ shouldRunCronJobs: vi.fn() }))
 vi.mock("@sentry/nextjs", async () => {
   const { createSentryMock } = await import("@/test-utils/sentry-mock")
   return createSentryMock()
@@ -13,14 +12,12 @@ vi.mock("@sentry/nextjs", async () => {
 import { prisma } from "@/lib/prisma"
 import * as Sentry from "@sentry/nextjs"
 import { resetSentryMock, type SentryMock } from "@/test-utils/sentry-mock"
-import { shouldRunCronJobs } from "@/lib/cron-helpers"
 import { resetPrismaMock, type PrismaMock } from "@/test-utils/prisma-mock"
 import { makeRequest } from "@/test-utils/request"
 import { GET, POST } from "./route"
 
 const db = prisma as unknown as PrismaMock
 const sentry = Sentry as unknown as SentryMock
-const cronMock = vi.mocked(shouldRunCronJobs)
 const fetchMock = vi.fn()
 
 function show(overrides: Record<string, unknown> = {}) {
@@ -60,8 +57,6 @@ const req = (
 beforeEach(() => {
   resetPrismaMock(db)
   resetSentryMock(sentry)
-  cronMock.mockReset()
-  cronMock.mockResolvedValue({ shouldRun: true })
   fetchMock.mockReset()
   vi.stubGlobal("fetch", fetchMock)
   vi.stubEnv("CRON_SECRET", "secret")
@@ -91,10 +86,12 @@ describe("/api/sync-tours auth and gating", () => {
     expect((await POST(req({ authorization: "Bearer nope" }))).status).toBe(401)
   })
 
-  it("skips when no tours are active", async () => {
-    cronMock.mockResolvedValue({ shouldRun: false, reason: "No active tours" })
+  it("syncs whether or not a tour is active", async () => {
+    respondWith({})
     const json = await (await GET(req())).json()
-    expect(json).toEqual({ skipped: true, reason: "No active tours" })
+    expect(json).toMatchObject({ success: true, totalTours: 0 })
+    // Between tours this is what brings in the next one, so nothing gates it
+    expect(db.tour.count).not.toHaveBeenCalled()
   })
 })
 
@@ -294,7 +291,7 @@ describe("/api/sync-tours", () => {
     })
     expect((await (await POST(req())).json()).totalShows).toBe(0)
 
-    cronMock.mockRejectedValue("weird")
+    fetchMock.mockRejectedValue("weird")
     expect((await (await POST(req())).json()).error).toBe("Unknown error")
   })
 })
@@ -307,7 +304,7 @@ describe("/api/sync-tours cron monitor", () => {
   })
 
   it("checks in ok when there is nothing to do", async () => {
-    cronMock.mockResolvedValue({ shouldRun: false, reason: "No active tours" })
+    respondWith({})
     expect((await GET(req())).status).toBe(200)
     expect(sentry.checkIns).toEqual([
       { slug: "fantasyphish-sync-tours", status: "ok" },
@@ -315,7 +312,7 @@ describe("/api/sync-tours cron monitor", () => {
   })
 
   it("marks the check-in failed when the job returns a 500", async () => {
-    cronMock.mockRejectedValue(new Error("boom"))
+    fetchMock.mockRejectedValue(new Error("boom"))
     expect((await POST(req())).status).toBe(500)
     expect(sentry.checkIns).toEqual([
       { slug: "fantasyphish-sync-tours", status: "error" },

@@ -10,8 +10,11 @@ import {
   ChevronRight,
   CheckCircle2,
   Users,
+  Map as MapIcon,
 } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
+import { getUpcomingTourWarnings } from "@/lib/tour-status"
+import { UpcomingTourWarnings } from "./UpcomingTourWarnings"
 
 export const metadata: Metadata = {
   title: "Admin",
@@ -34,9 +37,19 @@ export default async function AdminHubPage() {
     notFound()
   }
 
+  const now = new Date()
+  const tourWarnings = admin ? await getUpcomingTourWarnings(now) : []
+
   const tools = [
     ...(admin
       ? [
+          {
+            href: "/admin/tours",
+            title: "Tours",
+            description:
+              "Activate, complete and close tours to switch what the leaderboard shows, and sync new tours from phish.net.",
+            icon: MapIcon,
+          },
           {
             href: "/admin/usage",
             title: "Feature Usage",
@@ -84,6 +97,8 @@ export default async function AdminHubPage() {
         <h1 className="text-3xl font-bold font-display text-white">Admin</h1>
         <p className="mt-1 text-gray-400">Tools and internal views.</p>
       </div>
+
+      <UpcomingTourWarnings warnings={tourWarnings} now={now} linkToTours />
 
       <div className="grid gap-4 sm:grid-cols-2">
         {tools.map((tool) => (

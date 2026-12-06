@@ -100,9 +100,8 @@ export async function nextOpenShow(
 }
 
 /**
- * The tour the main leaderboard is about. Tour status is set by hand
- * (`scripts/activate-tour.ts`, `complete-tour.ts`, `close-tour.ts`), so this
- * goes down a list and takes the first match:
+ * The tour the main leaderboard is about. Tour status is set by hand on
+ * /admin/tours (see tour-status.ts), so this goes down a list and takes the first match:
  *
  * 1. The most recently started ACTIVE tour that's under way: any of its
  *    shows' lock times has passed, final or not, so it stays current on the

@@ -1,6 +1,10 @@
 import type { PrismaClient, Show } from "@prisma/client"
 import { withRetry } from "@/lib/db-retry"
-import { PHISH_ARTIST_ID, type PhishNetShow } from "@/lib/phishnet"
+import {
+  getShowsByYear,
+  PHISH_ARTIST_ID,
+  type PhishNetShow,
+} from "@/lib/phishnet"
 import { computeLockTime } from "@/lib/show-lock"
 import { getTimezoneForLocation } from "@/lib/timezone"
 
@@ -262,5 +266,91 @@ export async function syncPhishNetTours(
     toursCreated,
     toursUpdated,
     showCounts,
+  }
+}
+
+/** What one year's sync did, as the cron and the admin button report it. */
+export interface YearSyncSummary {
+  year: number
+  tours: number
+  shows: number
+  toursCreated: number
+  toursUpdated: number
+  showsCreated: number
+  showsUpdated: number
+  /** Unchanged shows and shows on a custom tour */
+  showsSkipped: number
+  /** Final shows, which sync never touches */
+  showsSkippedComplete: number
+}
+
+export interface TourSyncSummary {
+  years: YearSyncSummary[]
+  totalTours: number
+  totalShows: number
+  totalToursCreated: number
+  totalToursUpdated: number
+  totalShowsCreated: number
+  totalShowsUpdated: number
+  totalShowsSkipped: number
+  totalShowsSkippedComplete: number
+}
+
+async function syncYear(
+  db: Pick<PrismaClient, "show" | "tour">,
+  year: number
+): Promise<YearSyncSummary> {
+  console.log(`[Sync Tours] Fetching shows for year ${year}...`)
+  const allShows = await getShowsByYear(year)
+  console.log(`[Sync Tours] Fetched ${allShows.length} total shows`)
+
+  const { tours, shows, toursCreated, toursUpdated, showCounts } =
+    await syncPhishNetTours(db, allShows)
+
+  const summary: YearSyncSummary = {
+    year,
+    tours,
+    shows,
+    toursCreated,
+    toursUpdated,
+    showsCreated: showCounts.created,
+    showsUpdated: showCounts.updated,
+    showsSkipped: showCounts.unchanged + showCounts.skippedCustomTour,
+    showsSkippedComplete: showCounts.skippedComplete,
+  }
+  console.log(
+    `[Sync Tours] Year ${year} summary: ${toursCreated} tours created, ${toursUpdated} tours updated, ${summary.showsCreated} shows created, ${summary.showsUpdated} shows updated, ${summary.showsSkipped} shows skipped (unchanged), ${summary.showsSkippedComplete} shows skipped (already scored)`
+  )
+  return summary
+}
+
+/**
+ * Syncs this year's and next year's tours and shows from phish.net. The
+ * sync-tours cron and the admin "Sync from phish.net" button both run this.
+ */
+export async function syncCurrentAndNextYear(
+  db: Pick<PrismaClient, "show" | "tour">,
+  now: Date = new Date()
+): Promise<TourSyncSummary> {
+  const currentYear = now.getFullYear()
+  console.log(`[Sync Tours] Syncing years: ${currentYear}, ${currentYear + 1}`)
+
+  const years = [
+    await syncYear(db, currentYear),
+    await syncYear(db, currentYear + 1),
+  ]
+  const total = (key: keyof Omit<YearSyncSummary, "year">): number =>
+    years.reduce((sum, y) => sum + y[key], 0)
+
+  return {
+    years,
+    totalTours: total("tours"),
+    totalShows: total("shows"),
+    totalToursCreated: total("toursCreated"),
+    totalToursUpdated: total("toursUpdated"),
+    totalShowsCreated: total("showsCreated"),
+    totalShowsUpdated: total("showsUpdated"),
+    totalShowsSkipped: total("showsSkipped"),
+    totalShowsSkippedComplete: total("showsSkippedComplete"),
   }
 }
