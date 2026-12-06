@@ -30,6 +30,10 @@ _Avoid_: In progress, active
 A show whose results won't change: every pick is settled and every submission is scored. A show becomes final a while after its last song, or when an admin finalizes it.
 _Avoid_: Complete, done, finished
 
+**Reset**:
+An admin returning a show to locked and not started. Every pick and total is cleared and scoring starts over from the next setlist fetch. Achievements already earned stay. The only way out of Final.
+_Avoid_: Unfinalize, reopen, rescore
+
 ### Picks
 
 **Submission**:

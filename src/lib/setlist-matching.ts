@@ -55,6 +55,8 @@ export interface ParsedSetlist {
   setOpeners: Record<number, string>
   encoreSongs: string[]
   allSongs: string[]
+  /** Every song in play order, for `matchPick()` */
+  songs: SetlistSongRef[]
 }
 
 export function parseSetlist(setlist: PhishNetSetlist | null): ParsedSetlist {
@@ -77,6 +79,7 @@ export function parseSongsInPlayOrder(songs: SetlistSongRef[]): ParsedSetlist {
       .filter((s) => s.set.toLowerCase() === "e")
       .map((s) => s.song),
     allSongs: songs.map((s) => s.song),
+    songs,
   }
 }
 

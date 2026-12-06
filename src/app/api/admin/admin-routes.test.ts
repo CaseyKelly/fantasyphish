@@ -10,7 +10,7 @@ vi.mock("@/lib/auth", () => ({ auth: vi.fn() }))
 vi.mock("@/lib/phishnet", () => ({ getSetlist: vi.fn() }))
 vi.mock("@/lib/show-scoring", () => ({
   scoreShow: vi.fn(),
-  showWithSubmissionsInclude: {},
+  resetShow: vi.fn(),
 }))
 vi.mock("@/lib/push", () => ({ sendPushNotification: vi.fn() }))
 vi.mock("@/lib/reminders", () => ({ sendPickReminders: vi.fn() }))
@@ -18,7 +18,7 @@ vi.mock("@/lib/reminders", () => ({ sendPickReminders: vi.fn() }))
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { getSetlist } from "@/lib/phishnet"
-import { scoreShow } from "@/lib/show-scoring"
+import { scoreShow, resetShow as resetShowLib } from "@/lib/show-scoring"
 import { sendPushNotification } from "@/lib/push"
 import { sendPickReminders } from "@/lib/reminders"
 import { resetPrismaMock, type PrismaMock } from "@/test-utils/prisma-mock"
@@ -112,63 +112,63 @@ describe("admin auth gate", () => {
 })
 
 describe("POST /api/admin/complete-show", () => {
+  const finalize = () => completeShow(post("/x", { showId: "s" }))
+
   it("rejects invalid JSON and missing showId", async () => {
     expect((await completeShow(post("/x", "{bad"))).status).toBe(400)
     expect((await completeShow(post("/x", { showId: "" }))).status).toBe(400)
     expect(
       (await completeShow(post("/x", { showId: "s\nfake log" }))).status
     ).toBe(400)
-    expect(db.show.findUnique).not.toHaveBeenCalled()
+    expect(scoreShow).not.toHaveBeenCalled()
   })
 
   it("404s for unknown shows and rejects final ones", async () => {
-    db.show.findUnique.mockResolvedValueOnce(null)
-    expect((await completeShow(post("/x", { showId: "s" }))).status).toBe(404)
-    db.show.findUnique.mockResolvedValueOnce({ isComplete: true })
-    const res = await completeShow(post("/x", { showId: "s" }))
+    vi.mocked(scoreShow).mockResolvedValueOnce({ status: "not_found" })
+    expect((await finalize()).status).toBe(404)
+    vi.mocked(scoreShow).mockResolvedValueOnce({
+      status: "already_final",
+      showDate: "2025-07-04",
+    })
+    const res = await finalize()
+    expect(res.status).toBe(400)
     expect((await res.json()).error).toBe("Show is already final")
   })
 
   it("requires a setlist", async () => {
-    db.show.findUnique.mockResolvedValue({
-      isComplete: false,
-      showDate: new Date("2025-07-04T00:00:00Z"),
+    vi.mocked(scoreShow).mockResolvedValueOnce({
+      status: "no_setlist",
+      showDate: "2025-07-04",
     })
-    vi.mocked(getSetlist).mockResolvedValue(null)
-    const res = await completeShow(post("/x", { showId: "s" }))
+    const res = await finalize()
     expect((await res.json()).error).toBe("No setlist data available yet")
   })
 
   it("finalizes the show", async () => {
-    const show = {
-      isComplete: false,
-      showDate: new Date("2025-07-04T00:00:00Z"),
-    }
-    db.show.findUnique.mockResolvedValue(show)
-    vi.mocked(getSetlist).mockResolvedValue({ songs: [] } as never)
     vi.mocked(scoreShow).mockResolvedValue({
       status: "final",
       submissionsUpdated: 2,
       submissionsProcessed: 2,
     } as never)
 
-    const json = await (await completeShow(post("/x", { showId: "s" }))).json()
+    const json = await (await finalize()).json()
 
     expect(json).toMatchObject({ success: true, status: "final" })
-    expect(vi.mocked(scoreShow).mock.calls[0][2]).toMatchObject({
-      finalize: true,
-    })
-    expect(getSetlist).toHaveBeenCalledWith("2025-07-04", { noCache: true })
+    expect(vi.mocked(scoreShow).mock.calls[0]).toEqual([
+      "s",
+      expect.objectContaining({ finalize: true }),
+    ])
   })
 
   it("returns the error message on failure", async () => {
-    db.show.findUnique.mockRejectedValueOnce(new Error("db down"))
-    const res = await completeShow(post("/x", { showId: "s" }))
+    vi.mocked(scoreShow).mockRejectedValueOnce(new Error("db down"))
+    const res = await finalize()
     expect(res.status).toBe(500)
     expect((await res.json()).error).toBe("db down")
-    db.show.findUnique.mockRejectedValueOnce("x")
-    const res2 = await completeShow(post("/x", { showId: "s" }))
-    expect((await res2.json()).error).toBe("Failed to finalize show")
+    vi.mocked(scoreShow).mockRejectedValueOnce("x")
+    expect((await (await finalize()).json()).error).toBe(
+      "Failed to finalize show"
+    )
   })
 })
 
@@ -331,40 +331,28 @@ describe("POST /api/admin/reset-show", () => {
   it("requires showId and an existing show", async () => {
     expect((await resetShow(post("/x", {}))).status).toBe(400)
     expect((await resetShow(post("/x", { showId: "s\nx" }))).status).toBe(400)
-    db.show.findUnique.mockResolvedValue(null)
+    expect(resetShowLib).not.toHaveBeenCalled()
+    vi.mocked(resetShowLib).mockResolvedValue(null)
     expect((await resetShow(post("/x", { showId: "s" }))).status).toBe(404)
   })
 
-  it("resets picks, submissions, and the show", async () => {
-    db.show.findUnique.mockResolvedValue({
-      submissions: [{ id: "a" }, { id: "b" }],
-    })
+  it("resets the show", async () => {
+    vi.mocked(resetShowLib).mockResolvedValue({ submissionsReset: 2 })
     const json = await (await resetShow(post("/x", { showId: "s" }))).json()
     expect(json).toEqual({
       success: true,
       message: "Show reset successfully",
       submissionsReset: 2,
     })
-    expect(db.pick.updateMany).toHaveBeenCalledTimes(2)
-    expect(db.submission.update.mock.calls[0][0].data).toEqual({
-      totalPoints: 0,
-      lastSongCount: 0,
-      isScored: false,
-    })
-    expect(db.show.update.mock.calls[0][0].data).toMatchObject({
-      isComplete: false,
-      lastSongAt: null,
-      lastScoredAt: null,
-      fetchedAt: null,
-    })
+    expect(resetShowLib).toHaveBeenCalledWith("s")
   })
 
   it("returns the error message on failure", async () => {
-    db.show.findUnique.mockRejectedValueOnce(new Error("bad"))
+    vi.mocked(resetShowLib).mockRejectedValueOnce(new Error("bad"))
     expect(
       (await (await resetShow(post("/x", { showId: "s" }))).json()).error
     ).toBe("bad")
-    db.show.findUnique.mockRejectedValueOnce(0)
+    vi.mocked(resetShowLib).mockRejectedValueOnce(0)
     expect(
       (await (await resetShow(post("/x", { showId: "s" }))).json()).error
     ).toBe("Reset failed")

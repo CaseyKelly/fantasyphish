@@ -1,8 +1,12 @@
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
-import type { PhishNetSetlist } from "@/lib/phishnet"
-import { parseSetlist, type ParsedSetlist } from "@/lib/setlist-matching"
-import { scoreSubmissionProgressive } from "@/lib/scoring"
+import { getSetlist, type PhishNetSetlist } from "@/lib/phishnet"
+import {
+  formatSetOpeners,
+  parseSetlist,
+  type ParsedSetlist,
+} from "@/lib/setlist-matching"
+import { scoreSubmission } from "@/lib/scoring"
 import { awardShowPickAchievements } from "@/lib/achievement-awards"
 import { withRetry } from "@/lib/db-retry"
 import { lockTimePassedWhere } from "@/lib/show-lock"
@@ -14,7 +18,7 @@ import {
   setlistWaitCutoff,
 } from "@/lib/show-state"
 
-export const showWithSubmissionsInclude = {
+const showWithSubmissionsInclude = {
   submissions: {
     include: {
       picks: {
@@ -28,13 +32,24 @@ export type ShowWithSubmissions = Prisma.ShowGetPayload<{
   include: typeof showWithSubmissionsInclude
 }>
 
-export interface ScoreShowResult {
+export interface ScoredShow {
   status: "final" | "live"
+  showDate: string
   songCount: number
   submissionsProcessed: number
   submissionsUpdated: number
-  setlist: ParsedSetlist
+  setlist: Omit<ParsedSetlist, "songs">
 }
+
+/**
+ * What `scoreShow()` did: scored it (live or final), or nothing because the
+ * show doesn't exist, is already final, or phish.net has no setlist yet.
+ * `showDate` is the show's UTC date (YYYY-MM-DD), the one sent to phish.net.
+ */
+export type ScoreShowResult =
+  | ScoredShow
+  | { status: "already_final" | "no_setlist"; showDate: string }
+  | { status: "not_found" }
 
 /**
  * Shows the scoring cron checks: locked, not final, and not 24 hours past
@@ -54,29 +69,102 @@ export function showsToScoreWhere(
   }
 }
 
+/** The shows the scoring cron checks (see `showsToScoreWhere()`), ready to score. */
+export async function findShowsToScore(
+  now: Date = new Date()
+): Promise<ShowWithSubmissions[]> {
+  return withRetry(
+    () =>
+      prisma.show.findMany({
+        where: showsToScoreWhere(now),
+        include: showWithSubmissionsInclude,
+      }),
+    { operationName: "find shows to score" }
+  )
+}
+
 /**
- * Scores every submission for a show against a freshly-fetched setlist, and
- * makes the show final once it has gone long enough without a new song (see
- * `isReadyToFinalize()`), or right away with `finalize: true` (the admin
- * "Finalize" action). This is the only way a show becomes final, so a final
- * show always has every pick settled and every submission scored.
+ * Fetches a show's setlist fresh from phish.net and scores every submission
+ * against it, and makes the show final once it has gone long enough without
+ * a new song (see `isReadyToFinalize()`), or right away with
+ * `finalize: true` (the admin "Finalize" action). This is the only way a
+ * show becomes final, so a final show always has every pick settled and
+ * every submission scored. Takes a show id, or a show `findShowsToScore()`
+ * already loaded.
  */
 export async function scoreShow(
-  show: ShowWithSubmissions,
-  setlist: PhishNetSetlist,
+  showOrId: string | ShowWithSubmissions,
   options: { finalize?: boolean; logPrefix?: string } = {}
 ): Promise<ScoreShowResult> {
   const logPrefix = options.logPrefix ?? "[ScoreShow]"
+
+  const show =
+    typeof showOrId === "string"
+      ? await withRetry(
+          () =>
+            prisma.show.findUnique({
+              where: { id: showOrId },
+              include: showWithSubmissionsInclude,
+            }),
+          { operationName: `find show ${showOrId}` }
+        )
+      : showOrId
+  if (!show) return { status: "not_found" }
+
+  // The UTC date, so the server's timezone never shifts it a day
+  const showDate = show.showDate.toISOString().split("T")[0]
+  if (show.isComplete) return { status: "already_final", showDate }
+
+  console.log(
+    `${logPrefix} Processing show ${showDate} (${show.venue}, ${show.city})`
+  )
+
+  // Never cached: the setlist grows while the show is on
+  const setlist = await getSetlist(showDate, { noCache: true })
+  if (!setlist) {
+    console.log(`${logPrefix}   No setlist data returned from API`)
+    return { status: "no_setlist", showDate }
+  }
+
+  return scoreAndSaveShow(show, showDate, setlist, {
+    finalize: options.finalize ?? false,
+    logPrefix,
+  })
+}
+
+/**
+ * Scores every submission against the fetched setlist and saves it all: the
+ * setlist and its timing, each submission's picks and total, achievements,
+ * and finally `isComplete` when the show is final.
+ */
+async function scoreAndSaveShow(
+  show: ShowWithSubmissions,
+  showDate: string,
+  setlist: PhishNetSetlist,
+  { finalize, logPrefix }: { finalize: boolean; logPrefix: string }
+): Promise<ScoredShow> {
   const parsedSetlist = parseSetlist(setlist)
   const now = new Date()
+
+  console.log(
+    `${logPrefix}   API Response: ${JSON.stringify(setlist, null, 2)}`
+  )
+  console.log(
+    `${logPrefix}   ✓ Fetched setlist with ${parsedSetlist.allSongs.length} song(s)`
+  )
+  console.log(`${logPrefix}   Songs: ${parsedSetlist.allSongs.join(", ")}`)
+  console.log(`${logPrefix}   Openers: ${formatSetOpeners(parsedSetlist)}`)
+  console.log(
+    `${logPrefix}   Encore: ${parsedSetlist.encoreSongs.length > 0 ? parsedSetlist.encoreSongs.join(", ") : "N/A"}`
+  )
 
   const timing = {
     lastSongAt: nextLastSongAt(show, setlist, now),
     hasEncore: hasEncore(setlist),
   }
-  const isFinal = Boolean(options.finalize) || isReadyToFinalize(timing, now)
+  const isFinal = finalize || isReadyToFinalize(timing, now)
 
-  if (options.finalize) {
+  if (finalize) {
     console.log(`${logPrefix}   ✓ Finalizing show (admin)`)
   } else if (isFinal) {
     console.log(
@@ -115,41 +203,47 @@ export async function scoreShow(
   let submissionsProcessed = 0
   let submissionsWithChanges = 0
 
-  for (const submission of show.submissions) {
-    const previousSongCount = submission.lastSongCount || 0
+  const currentSongCount = parsedSetlist.allSongs.length
 
-    const { scoredPicks, totalPoints, currentSongCount, hasNewSongs } =
-      scoreSubmissionProgressive(submission.picks, setlist, previousSongCount, {
-        isFinal,
-      })
+  for (const submission of show.submissions) {
+    // lastSongCount is each submission's own progress marker: the show's
+    // lastSongAt is saved above before anyone is scored, so a run that dies
+    // partway leaves setlistChanged false next time, and only this tells the
+    // retry which submissions still need the new songs
+    const previousSongCount = submission.lastSongCount || 0
+    const hasNewSongs = currentSongCount > previousSongCount
+
+    const { scoredPicks, totalPoints } = scoreSubmission(
+      submission.picks,
+      parsedSetlist,
+      { isFinal }
+    )
 
     // Only update if the setlist changed or the show is becoming final
     if (hasNewSongs || setlistChanged || (isFinal && !submission.isScored)) {
-      for (const scoredPick of scoredPicks) {
-        await withRetry(
-          async () =>
-            prisma.pick.update({
-              where: { id: scoredPick.id },
+      // Picks and total together, so a reader never sees them disagree
+      await withRetry(
+        () =>
+          prisma.$transaction([
+            ...scoredPicks.map((scoredPick) =>
+              prisma.pick.update({
+                where: { id: scoredPick.id },
+                data: {
+                  wasPlayed: scoredPick.wasPlayed,
+                  pointsEarned: scoredPick.pointsEarned,
+                },
+              })
+            ),
+            prisma.submission.update({
+              where: { id: submission.id },
               data: {
-                wasPlayed: scoredPick.wasPlayed,
-                pointsEarned: scoredPick.pointsEarned,
+                isScored: isFinal,
+                totalPoints,
+                lastSongCount: currentSongCount,
               },
             }),
-          { operationName: `update pick ${scoredPick.id}` }
-        )
-      }
-
-      await withRetry(
-        async () =>
-          prisma.submission.update({
-            where: { id: submission.id },
-            data: {
-              isScored: isFinal,
-              totalPoints,
-              lastSongCount: currentSongCount,
-            },
-          }),
-        { operationName: `update submission ${submission.id}` }
+          ]),
+        { operationName: `score submission ${submission.id}` }
       )
 
       submissionsWithChanges++
@@ -198,11 +292,56 @@ export async function scoreShow(
     )
   }
 
+  // songs is for matching picks only; callers get the names
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { songs, ...setlistSummary } = parsedSetlist
+
   return {
     status: isFinal ? "final" : "live",
-    songCount: parsedSetlist.allSongs.length,
+    showDate,
+    songCount: currentSongCount,
     submissionsProcessed,
     submissionsUpdated: submissionsWithChanges,
-    setlist: parsedSetlist,
+    setlist: setlistSummary,
   }
+}
+
+/**
+ * Returns a show to locked and not started (terms are defined in
+ * `CONTEXT.md`): every pick and total cleared and the saved setlist dropped,
+ * so scoring starts over on the next run. All or nothing. The only way a
+ * final show stops being final. Achievements already earned stay. Returns
+ * null for an unknown show.
+ */
+export async function resetShow(
+  showId: string
+): Promise<{ submissionsReset: number } | null> {
+  const show = await prisma.show.findUnique({
+    where: { id: showId },
+    select: { id: true },
+  })
+  if (!show) return null
+
+  const [, submissions] = await prisma.$transaction([
+    prisma.pick.updateMany({
+      where: { submission: { showId } },
+      data: { wasPlayed: null, pointsEarned: 0 },
+    }),
+    prisma.submission.updateMany({
+      where: { showId },
+      data: { totalPoints: 0, lastSongCount: 0, isScored: false },
+    }),
+    prisma.show.update({
+      where: { id: showId },
+      data: {
+        setlistJson: Prisma.DbNull,
+        lastScoredAt: null,
+        lastSongAt: null,
+        isComplete: false,
+        fetchedAt: null,
+      },
+    }),
+  ])
+
+  return { submissionsReset: submissions.count }
 }
