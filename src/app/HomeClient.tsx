@@ -10,8 +10,8 @@ import { DonutLogo } from "@/components/DonutLogo"
 import { SongPicker } from "@/components/SongPicker"
 import { getMaxPoints } from "@/lib/pick-rules"
 import { GuestRegistrationModal } from "@/components/GuestRegistrationModal"
-import { LiveBadge } from "@/components/LiveBadge"
-import { useShowLock } from "@/hooks/useShowLock"
+import { ShowStatusHeading } from "@/components/ShowStatusHeading"
+import { useShowStatus } from "@/hooks/useShowStatus"
 import type { ClientShow } from "@/lib/client-show"
 import {
   getTimezoneAbbr,
@@ -34,7 +34,7 @@ interface Song {
 export function HomeClient({ show }: { show: ClientShow | null }) {
   const [songs, setSongs] = useState<Song[]>([])
   const [loading, setLoading] = useState(true)
-  const isLocked = useShowLock(show)
+  const status = useShowStatus(show)
   const [guestPicks, setGuestPicks] = useState<Array<{
     songId: string
     songName: string
@@ -254,10 +254,11 @@ export function HomeClient({ show }: { show: ClientShow | null }) {
                 <>
                   {/* Header inside container */}
                   <div className="text-center mb-6">
-                    <h2 className="text-3xl sm:text-4xl font-bold font-display text-white mb-2">
-                      {isLocked ? "Show In Progress" : "Make Your Picks"}
-                    </h2>
-                    {isLocked && <LiveBadge />}
+                    <ShowStatusHeading
+                      status={status}
+                      as="h2"
+                      className="text-3xl sm:text-4xl font-bold font-display text-white mb-2"
+                    />
                     {show.tour && (
                       <p className="text-gray-400 text-lg mb-2">
                         {show.tour.name}
@@ -268,7 +269,7 @@ export function HomeClient({ show }: { show: ClientShow | null }) {
                       {show.state && `, ${show.state}`} •{" "}
                       {parseUTCDate(show.showDate, "MMMM d, yyyy")}
                     </p>
-                    {!isLocked && (
+                    {status === "open" && (
                       <p className="text-sm text-gray-500">
                         Picks lock at{" "}
                         {formatLockTime(
@@ -282,16 +283,8 @@ export function HomeClient({ show }: { show: ClientShow | null }) {
 
                   {/* Song Picker */}
                   <SongPicker
-                    show={{
-                      id: show.id,
-                      venue: show.venue,
-                      city: show.city || "",
-                      state: show.state || "",
-                      showDate: show.showDate,
-                      setCount: show.setCount,
-                    }}
+                    show={show}
                     songs={songs}
-                    isLocked={isLocked}
                     guestMode={true}
                     onGuestSubmit={(picks) => setGuestPicks(picks)}
                   />

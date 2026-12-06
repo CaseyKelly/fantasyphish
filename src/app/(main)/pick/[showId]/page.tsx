@@ -1,7 +1,7 @@
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { notFound, redirect } from "next/navigation"
-import { PickClient } from "./PickClient"
+import { SongPicker } from "@/components/SongPicker"
 import { Metadata } from "next"
 import { withRetry } from "@/lib/db-retry"
 import { loadPicker } from "../picker-data"
@@ -68,13 +68,11 @@ export default async function PickPage({ params }: PickPageProps) {
 
   return (
     <div className="max-w-4xl mx-auto">
-      <PickClient
+      <SongPicker
         show={picker.show}
         songs={picker.songs}
         existingPicks={picker.existingPicks}
         totalPoints={picker.totalPoints}
-        isLocked={picker.show.isLocked}
-        lockTime={picker.show.lockTime}
         userId={session.user.id}
       />
       {!picker.notificationsEnabled && (

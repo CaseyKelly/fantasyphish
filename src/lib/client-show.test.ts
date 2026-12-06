@@ -12,13 +12,14 @@ const show = {
   country: null,
   showDate: new Date("2030-12-30T00:00:00Z"),
   isComplete: false,
+  setlistJson: null,
   lockTime: new Date("2030-12-31T00:00:00Z"),
   timezone: "America/New_York",
   setCount: 3,
 }
 
 describe("toClientShow", () => {
-  it("sends dates as ISO strings, missing places as empty and the lock state", async () => {
+  it("sends dates as ISO strings, missing places as empty and the status", async () => {
     expect(await toClientShow({ ...show, tour: null } as never)).toEqual({
       id: "s1",
       venue: "MSG",
@@ -26,13 +27,29 @@ describe("toClientShow", () => {
       state: "",
       country: "",
       showDate: "2030-12-30T00:00:00.000Z",
-      isComplete: false,
       lockTime: "2030-12-31T00:00:00.000Z",
-      isLocked: true,
+      status: "locked",
       timezone: "America/New_York",
       setCount: 3,
       tour: null,
     })
+  })
+
+  it("is live once the saved setlist has a song, and final once complete", async () => {
+    const setlistJson = { songs: [{ song: "Tweezer", set: "1", position: 1 }] }
+    expect(
+      (await toClientShow({ ...show, setlistJson, tour: null } as never)).status
+    ).toBe("live")
+    expect(
+      (
+        await toClientShow({
+          ...show,
+          setlistJson,
+          isComplete: true,
+          tour: null,
+        } as never)
+      ).status
+    ).toBe("final")
   })
 
   it("keeps the tour's name and dates", async () => {

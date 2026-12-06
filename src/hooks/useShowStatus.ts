@@ -2,17 +2,19 @@
 
 import { useEffect, useState } from "react"
 import { isPastLockTime } from "@/lib/timezone"
+import type { ShowStatus } from "@/lib/show-state"
 
 // setTimeout fires immediately for delays over 2^31 - 1 ms (~24.8 days)
 const MAX_TIMEOUT_MS = 2 ** 31 - 1
 
 /**
- * Whether a show is locked: the server's answer, switching to locked when the
- * lock time passes while the page is open.
+ * A show's status: the server's answer, moving from open to locked when the
+ * lock time passes while the page is open. Only the server knows when a show
+ * goes live or final; pages that poll merge its answer with `laterStatus()`.
  */
-export function useShowLock(
-  show: { isLocked: boolean; lockTime: string } | null
-): boolean {
+export function useShowStatus(
+  show: { status: ShowStatus; lockTime: string } | null
+): ShowStatus {
   const lockTime = show?.lockTime
   const [passedLockTime, setPassedLockTime] = useState<string>()
 
@@ -35,5 +37,8 @@ export function useShowLock(
     return () => clearTimeout(timer)
   }, [lockTime])
 
-  return !!show && (show.isLocked || passedLockTime === show.lockTime)
+  if (!show) return "open"
+  return show.status === "open" && passedLockTime === show.lockTime
+    ? "locked"
+    : show.status
 }

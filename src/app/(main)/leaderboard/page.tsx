@@ -1,4 +1,5 @@
 import { auth } from "@/lib/auth"
+import { showStatus } from "@/lib/show-state"
 import { Metadata } from "next"
 import LeaderboardClient from "./LeaderboardClient"
 import {
@@ -87,7 +88,12 @@ export default async function LeaderboardPage({
               venue: lastLockedShow.venue,
               city: lastLockedShow.city,
               state: lastLockedShow.state,
-              isComplete: lastLockedShow.isComplete,
+              // Lock time has passed, so it's locked, live or final
+              status: showStatus({
+                isComplete: lastLockedShow.isComplete,
+                isLocked: true,
+                setlistJson: lastLockedShow.setlistJson,
+              }),
             }
           : null
       }

@@ -34,11 +34,11 @@ vi.mock("@/lib/schedule", () => ({ currentShow: vi.fn() }))
 vi.mock("@/lib/show-lock", () => ({ isShowLocked: vi.fn(async () => true) }))
 vi.mock("@/components/SongPicker", () => ({
   SongPicker: (props: {
-    isLocked: boolean
+    show: { status: string }
     onGuestSubmit: (p: unknown[]) => void
   }) => (
     <div>
-      <span>picker locked={String(props.isLocked)}</span>
+      <span>picker status={props.show.status}</span>
       <button
         onClick={() =>
           props.onGuestSubmit([
@@ -91,9 +91,8 @@ const show = (overrides: Record<string, unknown> = {}): ClientShow => ({
   state: "NY",
   country: "USA",
   showDate: "2030-07-04T00:00:00.000Z",
-  isComplete: false,
   lockTime: "2030-07-04T23:00:00.000Z",
-  isLocked: false,
+  status: "open",
   timezone: "America/New_York",
   setCount: 2,
   tour: { id: "t", name: "Summer Tour", startDate: "", endDate: null },
@@ -157,7 +156,7 @@ describe("landing page", () => {
     await act(async () => {})
     expect(screen.getByText("Summer Tour")).toBeInTheDocument()
     expect(screen.getByText(/MSG/)).toBeInTheDocument()
-    expect(screen.getByText("picker locked=true")).toBeInTheDocument()
+    expect(screen.getByText("picker status=locked")).toBeInTheDocument()
   })
 })
 
@@ -176,7 +175,7 @@ describe("HomeClient", () => {
     expect(
       screen.getByText("Picks lock at 7 PM ET (4 PM PT) on Jul 4")
     ).toBeInTheDocument()
-    expect(screen.getByText("picker locked=false")).toBeInTheDocument()
+    expect(screen.getByText("picker status=open")).toBeInTheDocument()
   })
 
   it("shows only venue time when the viewer is in the venue timezone", async () => {
@@ -228,13 +227,20 @@ describe("HomeClient", () => {
     ).toBeInTheDocument()
   })
 
-  it("shows a live badge once locked and hides the lock time", async () => {
-    respond(show({ isLocked: true }))
+  it("says picks are locked before the first song, without the lock time", async () => {
+    respond(show({ status: "locked" }))
+    await renderHome()
+    expect(screen.getByText("Picks Locked")).toBeInTheDocument()
+    expect(screen.queryByText("LIVE")).toBeNull()
+    expect(screen.queryByText(/Picks lock at/)).toBeNull()
+    expect(screen.getByText("picker status=locked")).toBeInTheDocument()
+  })
+
+  it("shows a live badge once the show is live", async () => {
+    respond(show({ status: "live" }))
     await renderHome()
     expect(screen.getByText("Show In Progress")).toBeInTheDocument()
     expect(screen.getByText("LIVE")).toBeInTheDocument()
-    expect(screen.queryByText(/Picks lock at/)).toBeNull()
-    expect(screen.getByText("picker locked=true")).toBeInTheDocument()
   })
 
   it("opens and closes the guest registration modal", async () => {

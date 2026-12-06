@@ -23,8 +23,12 @@ A show whose picks are closed, because its lock time has passed or it has starte
 _Avoid_: Started, closed
 
 **Live**:
-A show that has started and isn't final yet. Its scores can still change.
+A show that has started and isn't final yet: its saved setlist has a song. Its scores can still change. A locked show with no song yet is not live.
 _Avoid_: In progress, active
+
+**Show status**:
+Where a show is for players, worked out on the server and handed to every page: open, locked, live or final, in that order. A show only moves forward, apart from a reset.
+_Avoid_: State (that's the code module)
 
 **Final**:
 A show whose results won't change: every pick is settled and every submission is scored. A show becomes final a while after its last song, or when an admin finalizes it.

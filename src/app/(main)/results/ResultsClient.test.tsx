@@ -82,6 +82,7 @@ function submission(
       country: "USA",
       showDate: new Date("2025-07-04T00:00:00Z"),
       isComplete: true,
+      status: "final",
       tour: null,
       ...show,
     },
@@ -155,7 +156,12 @@ describe("ResultsClient (results list)", () => {
             submission(
               "b",
               { isScored: false },
-              { isComplete: false, venue: "Pending Venue", state: null }
+              {
+                isComplete: false,
+                status: "live",
+                venue: "Pending Venue",
+                state: null,
+              }
             ),
             submission(
               "c",

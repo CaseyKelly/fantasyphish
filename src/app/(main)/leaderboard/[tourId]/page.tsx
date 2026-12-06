@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma"
+import { showStatus } from "@/lib/show-state"
 import { auth } from "@/lib/auth"
 import { Metadata } from "next"
 import { notFound } from "next/navigation"
@@ -123,7 +124,12 @@ export default async function TourLeaderboardPage({
                 venue: currentShow.venue,
                 city: currentShow.city,
                 state: currentShow.state,
-                isComplete: currentShow.isComplete,
+                // Lock time has passed, so it's locked, live or final
+                status: showStatus({
+                  isComplete: currentShow.isComplete,
+                  isLocked: true,
+                  setlistJson: currentShow.setlistJson,
+                }),
               }
             : null
         }

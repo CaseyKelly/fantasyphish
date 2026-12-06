@@ -6,6 +6,8 @@ import { Metadata } from "next"
 import ResultsClient from "./ResultsClient"
 import { withRetry } from "@/lib/db-retry"
 import { playerStats } from "@/lib/player-stats"
+import { hasLockTimePassed } from "@/lib/show-lock"
+import { showStatus } from "@/lib/show-state"
 
 export const metadata: Metadata = {
   title: "Results",
@@ -45,7 +47,17 @@ async function getResults(userId: string) {
   const stats = playerStats(submissions)
 
   return {
-    submissions,
+    submissions: submissions.map((submission) => ({
+      ...submission,
+      show: {
+        ...submission.show,
+        status: showStatus({
+          isComplete: submission.show.isComplete,
+          isLocked: hasLockTimePassed(submission.show),
+          setlistJson: submission.show.setlistJson,
+        }),
+      },
+    })),
     stats: {
       totalSubmissions: submissions.length,
       showsPlayed: stats.showsPlayed,

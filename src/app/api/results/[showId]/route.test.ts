@@ -79,6 +79,7 @@ describe("GET /api/results/[showId]", () => {
     expect(json.setlist).toBeNull()
     // 7 PM venue time when none is stored
     expect(json.show.lockTime).toBe("2025-07-04T23:00:00.000Z")
+    expect(json.show.status).toBe("final")
     expect(json.submission).toEqual({
       id: "sub-1",
       totalPoints: 5,
@@ -97,6 +98,24 @@ describe("GET /api/results/[showId]", () => {
     expect(
       db.show.findUnique.mock.calls[0][0].include.submissions.where
     ).toEqual({ userId: "user-1" })
+  })
+
+  it("reports the show's status from the clock and the saved setlist, never phish.net", async () => {
+    const future = new Date(Date.now() + 60 * 60 * 1000)
+    db.show.findUnique.mockResolvedValue({
+      ...baseShow,
+      isComplete: false,
+      lockTime: future,
+    })
+    expect((await (await get()).json()).show.status).toBe("open")
+    db.show.findUnique.mockResolvedValue({ ...baseShow, isComplete: false })
+    expect((await (await get()).json()).show.status).toBe("locked")
+    db.show.findUnique.mockResolvedValue({
+      ...baseShow,
+      isComplete: false,
+      setlistJson: { songs: [{ song: "Tweezer", set: "1", position: 1 }] },
+    })
+    expect((await (await get()).json()).show.status).toBe("live")
   })
 
   it("strips HTML from the stored setlist, marks matched picks, and supports admin submissionId lookups", async () => {

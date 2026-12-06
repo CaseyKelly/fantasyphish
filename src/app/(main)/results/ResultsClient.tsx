@@ -17,6 +17,7 @@ import {
   Trash2,
 } from "lucide-react"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
+import type { ShowStatus } from "@/lib/show-state"
 import { LiveBadge } from "@/components/LiveBadge"
 import { LoadingDonut } from "@/components/LoadingDonut"
 import { useRefetchOnReturn } from "@/hooks/useRefetchOnReturn"
@@ -81,6 +82,7 @@ interface Show {
   country: string | null
   showDate: Date
   isComplete: boolean
+  status: ShowStatus
   setCount: number
   tour: {
     name: string
@@ -312,8 +314,7 @@ export default function ResultsClient({
                           {submission.totalPoints}
                         </p>
                         <div className="flex items-center gap-2 justify-start sm:justify-end">
-                          {!submission.show.isComplete &&
-                          !submission.isScored ? (
+                          {submission.show.status === "live" ? (
                             <LiveBadge />
                           ) : (
                             <p className="text-sm text-slate-400">points</p>

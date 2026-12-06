@@ -6,7 +6,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { DonutLogo } from "@/components/DonutLogo"
 import { loadPicker } from "../pick/picker-data"
 import { ReminderNudge } from "../pick/ReminderNudge"
-import { CurrentPickClient } from "./CurrentPickClient"
+import { SongPicker } from "@/components/SongPicker"
 
 /** The current show's picker (see `currentShow()`), or "opening soon". */
 export default async function PicksPage() {
@@ -71,8 +71,8 @@ export default async function PicksPage() {
   }
 
   return (
-    <>
-      <CurrentPickClient
+    <div className="pb-8">
+      <SongPicker
         show={picker.show}
         songs={picker.songs}
         existingPicks={picker.existingPicks}
@@ -82,6 +82,6 @@ export default async function PicksPage() {
       {!picker.notificationsEnabled && (
         <ReminderNudge username={session.user.username} />
       )}
-    </>
+    </div>
   )
 }

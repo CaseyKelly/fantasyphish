@@ -16,11 +16,13 @@ import {
   ChevronRight,
   Radio,
   ScrollText,
+  Clock,
 } from "lucide-react"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { parseUTCDate } from "@/lib/date-utils"
 import { useRefetchOnReturn } from "@/hooks/useRefetchOnReturn"
 import { getOpenerLabel, getOpenerSet } from "@/lib/pick-rules"
+import type { ShowStatus } from "@/lib/show-state"
 
 interface Pick {
   songName: string
@@ -76,7 +78,7 @@ interface CurrentShowInfo {
   venue: string
   city: string | null
   state: string | null
-  isComplete: boolean
+  status: ShowStatus
 }
 
 interface SetlistSong {
@@ -877,7 +879,7 @@ export default function LeaderboardClient({
           {currentShow ? (
             <Card
               className={
-                currentShow.isComplete
+                currentShow.status !== "live"
                   ? "bg-[#233d4d]/90 border-2 border-[#4a6b7d]/60"
                   : "bg-gradient-to-r from-orange-500/20 to-red-500/20 border-2 border-orange-500/50"
               }
@@ -887,14 +889,14 @@ export default function LeaderboardClient({
                   <div className="flex items-center space-x-4">
                     <div
                       className={
-                        currentShow.isComplete
+                        currentShow.status !== "live"
                           ? "p-2 bg-[#4a6b7d]/30 rounded-lg"
                           : "p-2 bg-orange-500/20 rounded-lg"
                       }
                     >
                       <MapPin
                         className={
-                          currentShow.isComplete
+                          currentShow.status !== "live"
                             ? "h-5 w-5 text-slate-400"
                             : "h-5 w-5 text-orange-500"
                         }
@@ -910,15 +912,22 @@ export default function LeaderboardClient({
                     </div>
                   </div>
                   <div className="flex items-center space-x-2 text-sm">
-                    {currentShow.isComplete ? (
+                    {currentShow.status === "final" ? (
                       <span className="font-semibold text-slate-300">
                         Final Results
                       </span>
-                    ) : (
+                    ) : currentShow.status === "live" ? (
                       <>
                         <Radio className="h-4 w-4 text-orange-400 animate-pulse" />
                         <span className="font-semibold text-orange-400">
                           Live Scoring
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <Clock className="h-4 w-4 text-slate-400" />
+                        <span className="font-semibold text-slate-300">
+                          Waiting for setlist
                         </span>
                       </>
                     )}
@@ -941,7 +950,7 @@ export default function LeaderboardClient({
               ? showLeaderboard.length >= 3 && (
                   <Podium entries={showLeaderboard} />
                 )
-              : !currentShow.isComplete && <WaitingForScores />)}
+              : currentShow.status !== "final" && <WaitingForScores />)}
 
           {currentUserShowEntry && (
             <YourRankCard

@@ -70,6 +70,7 @@ import UserProfilePage, {
   generateMetadata as userMetadata,
 } from "./user/[username]/page"
 import SubmissionsPage from "./submissions/page"
+import ResultsPage from "./results/page"
 
 const db = prisma as unknown as PrismaMock
 const authMock = vi.mocked(auth)
@@ -169,28 +170,21 @@ describe("/picks", () => {
     const props = pickerProps()
     expect(props.show).toMatchObject({ id: "s1", setCount: 3 })
     expect(props.songs).toEqual([{ id: "song-1", name: "Tweezer" }])
-    expect(props.isLocked).toBe(false)
-    expect(props.hideHeader).toBe(true)
-    expect(screen.getByText("Make Your Picks")).toBeInTheDocument()
-    expect(screen.getByText("NYE Run")).toBeInTheDocument()
-    expect(
-      screen.getByText(
-        (_, el) =>
-          el?.tagName === "P" && el.textContent!.startsWith("Picks lock at")
-      ).textContent
-    ).toBe("Picks lock at 7 PM ET on Dec 30")
+    expect(props.show.status).toBe("open")
+    expect(props.show.tour.name).toBe("NYE Run")
     expect(screen.getByText("your profile")).toHaveAttribute(
       "href",
       "/user/alice"
     )
   })
 
-  it("shows a live show as in progress", async () => {
+  it("hands over a live show as live", async () => {
     authMock.mockResolvedValue(session())
     const live = {
       ...show,
       tour: null,
       lockTime: new Date(Date.now() - 60_000),
+      setlistJson: { songs: [{ song: "Tweezer", set: "1", position: 1 }] },
     }
     db.show.findFirst.mockResolvedValue(live)
     db.show.findUnique.mockResolvedValue(live)
@@ -202,9 +196,7 @@ describe("/picks", () => {
 
     render(await PicksPage())
 
-    expect(screen.getByText("Show In Progress")).toBeInTheDocument()
-    expect(screen.queryByText(/Picks lock at/)).toBeNull()
-    expect(pickerProps().isLocked).toBe(true)
+    expect(pickerProps().show.status).toBe("live")
     expect(screen.queryByText("your profile")).toBeNull()
   })
 
@@ -289,7 +281,7 @@ describe("/pick/[showId]", () => {
     render(await PickPage(routeParams({ showId: "s1" })))
 
     const props = pickerProps()
-    expect(props.isLocked).toBe(true)
+    expect(props.show.status).toBe("locked")
     expect(props.totalPoints).toBe(4)
     expect(props.existingPicks).toEqual([
       {
@@ -573,5 +565,50 @@ describe("/submissions", () => {
     render(await SubmissionsPage())
     expect(screen.getByText("0 submissions")).toBeInTheDocument()
     expect(screen.getByText("No picks submitted yet.")).toBeInTheDocument()
+  })
+})
+
+describe("/results", () => {
+  it("requires a session", async () => {
+    authMock.mockResolvedValue(null as never)
+    await expect(ResultsPage()).rejects.toThrow("REDIRECT:/login")
+  })
+
+  it("hands each submission's show over with its status", async () => {
+    authMock.mockResolvedValue(session())
+    const show = (overrides: Record<string, unknown>) => ({
+      showDate: new Date("2025-07-04T00:00:00Z"),
+      lockTime: new Date("2025-07-04T23:00:00Z"),
+      isComplete: false,
+      setlistJson: null,
+      ...overrides,
+    })
+    db.submission.findMany.mockResolvedValue([
+      {
+        isScored: true,
+        totalPoints: 7,
+        picks: [],
+        show: show({ isComplete: true }),
+      },
+      {
+        isScored: false,
+        totalPoints: 1,
+        picks: [],
+        show: show({ setlistJson: { songs: [{ song: "Tweezer", set: "1" }] } }),
+      },
+      { isScored: false, totalPoints: null, picks: [], show: show({}) },
+      {
+        isScored: false,
+        totalPoints: null,
+        picks: [],
+        show: show({ lockTime: new Date(Date.now() + 60_000) }),
+      },
+    ])
+    const element = await ResultsPage()
+    expect(
+      element.props.submissions.map(
+        (s: { show: { status: string } }) => s.show.status
+      )
+    ).toEqual(["final", "live", "locked", "open"])
   })
 })

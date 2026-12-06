@@ -7,6 +7,7 @@ import { LoadingDonut } from "@/components/LoadingDonut"
 import { format, parseISO } from "date-fns"
 import { Trash2, ScrollText, ChevronDown } from "lucide-react"
 import { useRefetchOnReturn } from "@/hooks/useRefetchOnReturn"
+import type { ShowStatus } from "@/lib/show-state"
 import { getOpenerLabel, getOpenerSet, POINTS } from "@/lib/pick-rules"
 
 interface Pick {
@@ -32,7 +33,7 @@ interface Show {
   city: string
   state: string
   showDate: string
-  isComplete: boolean
+  status: ShowStatus
   setCount: number
   lockTime: string
   lastScoredAt: string | null
@@ -146,20 +147,22 @@ export default function ResultsClient({ showId, isAdmin }: ResultsClientProps) {
     load()
   }, [showId, fetchResults])
 
-  // Poll every 60 seconds if show is not complete
+  const isFinal = data?.show.status === "final"
+
+  // Poll every 60 seconds until the show is final
   useEffect(() => {
-    if (!data?.show.isComplete) {
+    if (!isFinal) {
       const interval = setInterval(() => {
         fetchResults()
       }, 60000) // 60 seconds
 
       return () => clearInterval(interval)
     }
-  }, [data?.show.isComplete, showId, fetchResults])
+  }, [isFinal, showId, fetchResults])
 
   // Refetch immediately when the user returns to the tab/app instead of
   // waiting for the next 60s interval tick
-  useRefetchOnReturn(fetchResults, !data?.show.isComplete)
+  useRefetchOnReturn(fetchResults, !isFinal)
 
   if (loading) {
     return (
@@ -189,8 +192,7 @@ export default function ResultsClient({ showId, isAdmin }: ResultsClientProps) {
   // We need to display it as the actual show date, not convert to local timezone
   const showDateStr = show.showDate.split("T")[0] // Extract YYYY-MM-DD from ISO string
   const showDate = parseISO(showDateStr + "T12:00:00.000Z") // Parse at noon UTC to avoid timezone issues
-  const isInProgress =
-    !show.isComplete && setlist && setlist.songs && setlist.songs.length > 0
+  const isInProgress = show.status === "live"
 
   // Group picks by type
   const openerPicks = submission.picks
@@ -271,7 +273,7 @@ export default function ResultsClient({ showId, isAdmin }: ResultsClientProps) {
       <Card className="p-4 border-2 border-[#4a6b7d]/60 border-l-4 border-l-blue-500">
         <div className="flex items-center justify-between">
           <div>
-            {show.isComplete ? (
+            {show.status === "final" ? (
               <div className="flex items-center gap-2">
                 <span className="text-green-400 text-xl">✓</span>
                 <span className="text-white font-semibold">Final Score</span>
@@ -295,7 +297,7 @@ export default function ResultsClient({ showId, isAdmin }: ResultsClientProps) {
               {isInProgress &&
                 `Last updated: ${format(lastUpdated, "h:mm:ss a")}`}
               {!isInProgress &&
-                !show.isComplete &&
+                show.status !== "final" &&
                 "Scores will appear here once the show starts"}
             </p>
           </div>
