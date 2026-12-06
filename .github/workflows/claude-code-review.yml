@@ -7,11 +7,10 @@ name: Claude Code Review
 # rules plus a code-smell baseline) and Spec (does it do what the PR/issue
 # asked for).
 #
-# Authenticates to the Claude API with workload identity federation: the
-# action exchanges this workflow's GitHub OIDC token for a short-lived
-# Anthropic token, so no API key is stored in the repo. The IDs below aren't
-# secrets - the federation rule in the Claude Console decides which repos and
-# workflows may use them. See .github/GITHUB_ACTIONS_SETUP.md.
+# Authenticates with the repo owner's Claude Max subscription through the
+# CLAUDE_CODE_OAUTH_TOKEN secret (made with `claude setup-token`), so reviews
+# count against the subscription's usage limits instead of prepaid API
+# credits. See .github/GITHUB_ACTIONS_SETUP.md.
 
 # Runs once per PR, not on every push: when it's opened as non-draft or
 # marked ready for review. To re-review after more pushes, add the
@@ -31,16 +30,17 @@ permissions:
   pull-requests: write
   # Lets the Spec axis read issues the PR links to.
   issues: read
-  # Required for workload identity federation (and for claude-code-action to
-  # mint its GitHub token) - the OIDC token is what gets exchanged.
+  # claude-code-action exchanges the GitHub OIDC token for the GitHub token it
+  # comments with.
   id-token: write
 
 jobs:
   review:
-    # Fork PRs don't get an OIDC token, so federation can't authenticate them -
-    # skip rather than fail. Bot-authored PRs (Renovate) are skipped too:
-    # claude-code-action refuses non-human actors and fails the job, and
-    # dependency bumps aren't worth a spec/standards review anyway.
+    # Fork PRs don't get repo secrets (or an OIDC token), so the action can't
+    # authenticate them - skip rather than fail. Bot-authored PRs (Renovate)
+    # are skipped too: claude-code-action refuses non-human actors and fails
+    # the job, and dependency bumps aren't worth a spec/standards review
+    # anyway.
     # Of the `labeled` events, only the `claude-review` label triggers a review.
     if: >-
       (github.event.action != 'labeled' || github.event.label.name == 'claude-review') &&
@@ -67,10 +67,7 @@ jobs:
         id: review
         uses: anthropics/claude-code-action@v1
         with:
-          anthropic_federation_rule_id: fdrl_01TmCaWaq9mVwfpiZPfw4yGT
-          anthropic_organization_id: 0bcba049-4ac3-4743-8b46-9a5f1577d730
-          anthropic_service_account_id: svac_01AbVedmnFRZEjUrRLhfGtgi
-          anthropic_workspace_id: wrkspc_01Ey3dq8jZjJ6ztsTw3rLwJT
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           plugin_marketplaces: https://github.com/mattpocock/skills.git
           plugins: mattpocock-skills@mattpocock
           # A bare "/code-review" prompt doesn't work here: in headless mode
