@@ -180,7 +180,7 @@ The daily cron (`/api/award-achievements`) checks every rule-based achievement (
 
 ### No Test Shows
 
-Every show is real and counts everywhere: Standings, stats, streaks, achievements, reminders. There is no test-show flag or venue-name rule, so never add one (see `docs/adr/0001-no-test-shows.md`). To try something out with a fake show, use a Vercel preview deployment, whose Neon database is its own clone of prod. E2e fixtures may still be named "Test Venue …", but that's just a label.
+Every show is real and counts everywhere: Standings, stats, streaks, achievements, reminders. There is no test-show flag or venue-name rule, so never add one (see `docs/adr/0001-no-test-shows.md`). To try something out with a fake show, use a Vercel preview deployment, whose Neon database is its own clone of prod. E2e fixtures may still be named "Test Venue …"; the app never reads that name. Only the e2e suite's cleanup (`tests/global-setup.ts`) does, deleting those fixtures from its own database before each run, so never point the e2e suite at a database whose shows you want to keep.
 
 ### Database Schema (Prisma)
 
