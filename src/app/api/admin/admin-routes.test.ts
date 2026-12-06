@@ -724,11 +724,11 @@ describe("POST /api/admin/tour-status", () => {
   })
 
   it("maps a missing tour to 404 and a blocked step to 409", async () => {
-    changeMock.mockResolvedValueOnce({ status: "not_found" })
+    changeMock.mockResolvedValueOnce({ outcome: "not_found" })
     expect((await send({ tourId: "t", action: "close" })).status).toBe(404)
 
     changeMock.mockResolvedValueOnce({
-      status: "blocked",
+      outcome: "blocked",
       reason: "2 shows not final yet",
     })
     const res = await send({ tourId: "t", action: "complete" })
@@ -738,7 +738,7 @@ describe("POST /api/admin/tour-status", () => {
 
   it("returns the changed tour", async () => {
     changeMock.mockResolvedValue({
-      status: "changed",
+      outcome: "changed",
       tour: { id: "t", name: "Summer", status: "COMPLETED" },
       awarded: 3,
     })

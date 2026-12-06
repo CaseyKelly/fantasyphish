@@ -169,9 +169,10 @@ Shows still without a setlist 24 hours after their lock time are no longer check
 
 A tour moves forward only: **Upcoming** (`FUTURE`, synced from phish.net) → **Active** (becomes the current tour, crons run) → **Completed** (podium awarded, the leaderboard shows final results) → **Closed** (moved to History). Terms are defined in `CONTEXT.md`. Admins move tours on `/admin/tours`; there are no scripts for it.
 
-- `nextTourAction()` - The one step a tour can take next. An active tour that's over and that nobody played is closed straight away (no podium to award)
+- `nextTourAction()` - The one step a tour can take next. An active tour that's over (it has shows, all final) and that nobody played is closed straight away (no podium to award)
 - `tourActionBlocker()` - Why that step can't be taken now: only one tour is active at a time, and a tour completes only once every show is final. The page disables the button with this reason and the API returns it as a 409
-- `changeTourStatus()` - The only way a tour's status changes (`/api/admin/tour-status`). Completing awards the podium its placement achievements first, then changes the status, so a failure leaves the tour active to retry
+- `changeTourStatus()` - The only way a tour's status changes (`/api/admin/tour-status`). Never write `Tour.status` anywhere else. Completing awards the podium its placement achievements first, then changes the status, so a failure leaves the tour active to retry. Activating re-checks for another active tour inside the same serializable transaction as the write, so two admins can't activate two tours at once
+- `getTourOverviews()` - Every tour with its progress, next step and blocker, read the same way `changeTourStatus()` reads them; `/admin/tours` shows this
 - `getUpcomingTourWarnings()` - Upcoming tours with a show locking within a week (or in the last day), shown on `/admin` and `/admin/tours` so the next tour gets activated before its shows need scoring
 - Tour status never gates picks; it decides what the leaderboard shows, what History lists, and whether the crons run
 - Which tour the main leaderboard shows is `currentTour()` (see Schedule): a completed tour's podium stays up until it's closed or the next active tour is under way
@@ -192,7 +193,7 @@ Which show and which tour the app is about right now (terms are defined in `CONT
 
 - `currentShow(now, { tourId? })` / `currentShowWhere()` - The earliest show that isn't final, live or still open, skipping stalled shows (no setlist 24 hours after lock). `/picks`, the home page's guest picker and `/submissions` use it; `showsToScoreWhere()` builds on the same filter
 - `nextOpenShow(now, { lockWithinMs? })` / `openShowWhere()` - The earliest show not final whose lock time is still ahead (clock only, like `hasLockTimePassed()`). The leaderboard, the profile's streak prompt (`lockWithinMs`) and reminders (with their own "today" date range) use it
-- `currentTour(now)` - The main leaderboard's tour: an ACTIVE tour under way (a show's lock time has passed, so it stays current between show nights), else the most recent COMPLETED tour, else the earliest ACTIVE tour with a show not yet final. Tour status is set by hand on `/admin/tours` (see Tour Status)
+- `currentTour(now)` - The main leaderboard's tour: an ACTIVE tour under way (a show's lock time has passed, so it stays current between show nights), else the most recent COMPLETED tour, else the earliest ACTIVE tour with a show not yet final. Tour status is set by hand on `/admin/tours`, only through `changeTourStatus()` (see Tour Status)
 - `pastTours()` / `hasPastTours()` - CLOSED tours with at least one counted submission, for the history page and the leaderboard's History link
 - `toClientShow()` (`src/lib/client-show.ts`) - A show (with its tour) as the browser gets it: dates as ISO strings, missing places as "", and `isLocked` from `isShowLocked()`. The home page and both pick pages send shows this way
 - Both pick pages load the picker through `loadPicker()` (`src/app/(main)/pick/picker-data.ts`): `/pick/[showId]` for a given show, `/picks` for the current show
@@ -206,7 +207,7 @@ An achievement is earned once and kept for good (terms are defined in `CONTEXT.m
 - `PLAYER_RULES` / `awardPlayerAchievements()` - Which players have earned Helping Friendly Book (notifications on), Sample in a Jar (voted in a poll) and Donut Devotee (best Donut Catch score of `DONUT_DEVOTEE_THRESHOLD` or more); used by the daily cron
 - `SHOW_PICK_RULES` - Which picks earn Perfect Opener (opener in its slot), Perfect Closer (encore in its slot) and Jackpot (Harpua, matched by song slug, played anywhere). Both paths below use these rules
 - `awardShowPickAchievements(showId?)` - Awards those from one show's picks (called by `scoreShow()` whenever a submission changes) or from every show (daily cron). The metadata records the first show a player earned it at
-- `tourPlacementAchievement()` - The achievement for a podium rank in a tour, granted when an admin completes the tour (see Tour Status)
+- `tourPlacementAchievement()` - The achievement for a podium rank in a tour, granted by `changeTourStatus()` when an admin completes the tour (see Tour Status)
 
 The daily cron (`/api/award-achievements`) checks every rule-based achievement (show picks, `PLAYER_RULES`, streak milestones) whether or not a tour is active, so it backfills new ones and catches inline awards that failed. Streak milestones are awarded only there. Manual grants (Founding Member, NYE Run, Fee-dback, tour placements) have no rule, so the cron doesn't check them.
 

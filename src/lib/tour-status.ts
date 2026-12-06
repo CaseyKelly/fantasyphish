@@ -1,4 +1,4 @@
-import type { TourStatus } from "@prisma/client"
+import type { Prisma, TourStatus } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { withRetry } from "@/lib/db-retry"
 import {
@@ -18,10 +18,44 @@ import {
 
 export type TourAction = "activate" | "complete" | "close"
 
-const STATUS_AFTER: Record<TourAction, TourStatus> = {
-  activate: "ACTIVE",
-  complete: "COMPLETED",
-  close: "CLOSED",
+/**
+ * The statuses in order, each with the step that moves a tour on to the
+ * next one, and what to say when a different step is asked for. A step
+ * always lands on the status after the one it's taken from in this list
+ * (see statusAfter()), so closing an active tour nobody played lands on
+ * CLOSED too.
+ */
+const LIFECYCLE: readonly {
+  status: TourStatus
+  next: TourAction | null
+  refusal: string
+}[] = [
+  {
+    status: "FUTURE",
+    next: "activate",
+    refusal: "This tour is upcoming; it can only be activated",
+  },
+  {
+    status: "ACTIVE",
+    next: "complete",
+    refusal: "This tour is active; complete it first",
+  },
+  {
+    status: "COMPLETED",
+    next: "close",
+    refusal: "This tour is completed; it can only be closed",
+  },
+  { status: "CLOSED", next: null, refusal: "This tour is already closed" },
+]
+
+function stage(status: TourStatus) {
+  return LIFECYCLE.find((entry) => entry.status === status)!
+}
+
+/** The status a step moves a tour to. */
+export function statusAfter(action: TourAction): TourStatus {
+  const index = LIFECYCLE.findIndex((entry) => entry.next === action)
+  return LIFECYCLE[index + 1].status
 }
 
 /** How long before an upcoming tour's show locks the admin pages warn. */
@@ -33,6 +67,9 @@ export const UPCOMING_LOCK_WARNING_MS = 7 * 24 * 60 * 60 * 1000
  * can't be acted on.
  */
 export const UPCOMING_LOCK_WARNING_GRACE_MS = 24 * 60 * 60 * 1000
+
+const CHANGED_MEANWHILE =
+  "This tour changed while you were looking; refresh and retry"
 
 /** What the status rules need to know about a tour. */
 export interface TourProgress {
@@ -50,31 +87,26 @@ export interface TourSummary extends TourProgress {
   endDate: Date | null
 }
 
-/**
- * The one step a tour can take next, or null once it's closed. An active
- * tour is completed, unless it's over and nobody played it: then there's no
- * podium to award, so it's closed straight away.
- */
-export function nextTourAction(tour: TourProgress): TourAction | null {
-  switch (tour.status) {
-    case "FUTURE":
-      return "activate"
-    case "ACTIVE":
-      return tour.finalShowCount === tour.showCount && tour.playerCount === 0
-        ? "close"
-        : "complete"
-    case "COMPLETED":
-      return "close"
-    case "CLOSED":
-      return null
-  }
+/** A tour with the step it can take next and why it can't yet, if so. */
+export interface TourOverview extends TourSummary {
+  action: TourAction | null
+  blocker: string | null
 }
 
-const NOT_NEXT: Record<TourStatus, string> = {
-  FUTURE: "This tour is upcoming; it can only be activated",
-  ACTIVE: "This tour is active; complete it first",
-  COMPLETED: "This tour is completed; it can only be closed",
-  CLOSED: "This tour is already closed",
+/**
+ * The one step a tour can take next, or null once it's closed. An active
+ * tour is completed, unless it's over (it has shows and they're all final)
+ * and nobody played it: then there's no podium to award, so it's closed
+ * straight away.
+ */
+export function nextTourAction(tour: TourProgress): TourAction | null {
+  const isOverUnplayed =
+    tour.showCount > 0 &&
+    tour.finalShowCount === tour.showCount &&
+    tour.playerCount === 0
+  return tour.status === "ACTIVE" && isOverUnplayed
+    ? "close"
+    : stage(tour.status).next
 }
 
 /**
@@ -87,18 +119,29 @@ export function tourActionBlocker(
   action: TourAction,
   otherActiveTourName: string | null
 ): string | null {
-  if (nextTourAction(tour) !== action) return NOT_NEXT[tour.status]
+  if (nextTourAction(tour) !== action) return stage(tour.status).refusal
 
   if (action === "activate" && otherActiveTourName) {
     return `${otherActiveTourName} is active; complete it first`
   }
   if (action === "complete") {
+    if (tour.showCount === 0) return "No shows synced for this tour yet"
     const notFinal = tour.showCount - tour.finalShowCount
     if (notFinal > 0) {
       return `${notFinal} show${notFinal === 1 ? "" : "s"} not final yet`
     }
   }
   return null
+}
+
+function otherActiveTourName(
+  tour: { id: string },
+  tours: TourSummary[]
+): string | null {
+  return (
+    tours.find((other) => other.status === "ACTIVE" && other.id !== tour.id)
+      ?.name ?? null
+  )
 }
 
 async function countPlayers(tourId: string): Promise<number> {
@@ -115,37 +158,38 @@ async function countPlayers(tourId: string): Promise<number> {
 }
 
 /**
- * Every tour with its progress, earliest first. Closed tours report no
- * players, since nothing on them can change.
+ * The tours matching `where` with their progress, earliest first: the one
+ * place both the admin page and changeTourStatus() read it from. Closed
+ * tours report no players, since nothing on them can change.
  */
-export async function getTourSummaries(): Promise<TourSummary[]> {
-  const [tours, finalCounts] = await Promise.all([
-    withRetry(
-      () =>
-        prisma.tour.findMany({
-          orderBy: { startDate: "asc" },
-          select: {
-            id: true,
-            name: true,
-            status: true,
-            startDate: true,
-            endDate: true,
-            _count: { select: { shows: true } },
-          },
-        }),
-      { operationName: "find tours for admin" }
-    ),
-    withRetry(
-      () =>
-        prisma.show.groupBy({
-          by: ["tourId"],
-          where: { isComplete: true },
-          _count: { _all: true },
-        }),
-      { operationName: "count final shows per tour" }
-    ),
-  ])
-
+async function loadTourSummaries(
+  where: Prisma.TourWhereInput
+): Promise<TourSummary[]> {
+  const tours = await withRetry(
+    () =>
+      prisma.tour.findMany({
+        where,
+        orderBy: { startDate: "asc" },
+        select: {
+          id: true,
+          name: true,
+          status: true,
+          startDate: true,
+          endDate: true,
+          _count: { select: { shows: true } },
+        },
+      }),
+    { operationName: "find tours with progress" }
+  )
+  const finalCounts = await withRetry(
+    () =>
+      prisma.show.groupBy({
+        by: ["tourId"],
+        where: { isComplete: true, tourId: { in: tours.map((t) => t.id) } },
+        _count: { _all: true },
+      }),
+    { operationName: "count final shows per tour" }
+  )
   const finalByTour = new Map(
     finalCounts.map((row) => [row.tourId, row._count._all])
   )
@@ -162,6 +206,21 @@ export async function getTourSummaries(): Promise<TourSummary[]> {
       playerCount: tour.status === "CLOSED" ? 0 : await countPlayers(tour.id),
     }))
   )
+}
+
+/** Every tour, earliest first, with its next step and what blocks it. */
+export async function getTourOverviews(): Promise<TourOverview[]> {
+  const tours = await loadTourSummaries({})
+  return tours.map((tour) => {
+    const action = nextTourAction(tour)
+    return {
+      ...tour,
+      action,
+      blocker: action
+        ? tourActionBlocker(tour, action, otherActiveTourName(tour, tours))
+        : null,
+    }
+  })
 }
 
 /** The players a tour's completion would award, ranks 1-3 with ties. */
@@ -218,10 +277,10 @@ export async function getUpcomingTourWarnings(
 }
 
 export type TourStatusChange =
-  | { status: "not_found" }
-  | { status: "blocked"; reason: string }
+  | { outcome: "not_found" }
+  | { outcome: "blocked"; reason: string }
   | {
-      status: "changed"
+      outcome: "changed"
       tour: { id: string; name: string; status: TourStatus }
       /** Placement achievements given out (completing only) */
       awarded: number
@@ -251,6 +310,67 @@ async function awardPodium(tour: { id: string; name: string }) {
 }
 
 /**
+ * Postgres refused a serializable transaction that raced another one
+ * (SQLSTATE 40001). Depending on whether it fails on a statement or on
+ * commit, Prisma reports it as P2034 or the pg adapter's own
+ * TransactionWriteConflict, so both are matched, by their fields rather
+ * than `instanceof` (when @prisma/client loads as both ESM and CommonJS,
+ * as under tsx, the error comes from a different copy of the class).
+ */
+function isWriteConflict(error: unknown): boolean {
+  const fields = (value: unknown) =>
+    typeof value === "object" && value !== null
+      ? (value as { code?: unknown; kind?: unknown; originalCode?: unknown })
+      : {}
+  const top = fields(error)
+  const cause = fields((error as { cause?: unknown } | null)?.cause)
+  return (
+    top.code === "P2034" ||
+    cause.kind === "TransactionWriteConflict" ||
+    cause.originalCode === "40001"
+  )
+}
+
+/**
+ * Writes the step, or says why it can't be written. Activating re-checks
+ * for another active tour in the same serializable transaction as the
+ * write, so two admins activating two tours at once can't both succeed:
+ * Postgres aborts one of them. The write only moves the tour from the
+ * status that was checked, so two admins can't both move the same tour.
+ */
+async function writeStep(
+  tour: TourSummary,
+  action: TourAction
+): Promise<string | null> {
+  try {
+    return await withRetry(
+      () =>
+        prisma.$transaction(
+          async (tx) => {
+            if (action === "activate") {
+              const other = await tx.tour.findFirst({
+                where: { status: "ACTIVE", id: { not: tour.id } },
+                select: { name: true },
+              })
+              if (other) return tourActionBlocker(tour, action, other.name)
+            }
+            const { count } = await tx.tour.updateMany({
+              where: { id: tour.id, status: tour.status },
+              data: { status: statusAfter(action) },
+            })
+            return count === 0 ? CHANGED_MEANWHILE : null
+          },
+          { isolationLevel: "Serializable" }
+        ),
+      { operationName: `${action} tour ${tour.id}` }
+    )
+  } catch (error) {
+    if (isWriteConflict(error)) return CHANGED_MEANWHILE
+    throw error
+  }
+}
+
+/**
  * Moves a tour one step forward, the only way a tour's status changes.
  * Checks the rules against the database first (see tourActionBlocker()).
  * Completing awards the podium its placement achievements before the status
@@ -261,71 +381,29 @@ export async function changeTourStatus(
   tourId: string,
   action: TourAction
 ): Promise<TourStatusChange> {
-  const tour = await withRetry(
-    () =>
-      prisma.tour.findUnique({
-        where: { id: tourId },
-        select: {
-          id: true,
-          name: true,
-          status: true,
-          _count: { select: { shows: true } },
-        },
-      }),
-    { operationName: `find tour ${tourId}` }
-  )
-  if (!tour) return { status: "not_found" }
-
-  const [finalShowCount, playerCount, otherActive] = await Promise.all([
-    withRetry(
-      () => prisma.show.count({ where: { tourId, isComplete: true } }),
-      { operationName: `count final shows in tour ${tourId}` }
-    ),
-    countPlayers(tourId),
-    withRetry(
-      () =>
-        prisma.tour.findFirst({
-          where: { status: "ACTIVE", id: { not: tourId } },
-          select: { name: true },
-        }),
-      { operationName: "find other active tour" }
-    ),
-  ])
+  // This tour, and the active one if it's another, read the same way the
+  // admin page reads them
+  const tours = await loadTourSummaries({
+    OR: [{ id: tourId }, { status: "ACTIVE" }],
+  })
+  const tour = tours.find((t) => t.id === tourId)
+  if (!tour) return { outcome: "not_found" }
 
   const reason = tourActionBlocker(
-    {
-      status: tour.status,
-      showCount: tour._count.shows,
-      finalShowCount,
-      playerCount,
-    },
+    tour,
     action,
-    otherActive?.name ?? null
+    otherActiveTourName(tour, tours)
   )
-  if (reason) return { status: "blocked", reason }
+  if (reason) return { outcome: "blocked", reason }
 
   const awarded = action === "complete" ? await awardPodium(tour) : 0
 
-  const nextStatus = STATUS_AFTER[action]
-  // Only from the status checked above, so two admins can't both move it
-  const { count } = await withRetry(
-    () =>
-      prisma.tour.updateMany({
-        where: { id: tourId, status: tour.status },
-        data: { status: nextStatus },
-      }),
-    { operationName: `${action} tour ${tourId}` }
-  )
-  if (count === 0) {
-    return {
-      status: "blocked",
-      reason: "This tour changed while you were looking; refresh and retry",
-    }
-  }
+  const refused = await writeStep(tour, action)
+  if (refused) return { outcome: "blocked", reason: refused }
 
   return {
-    status: "changed",
-    tour: { id: tour.id, name: tour.name, status: nextStatus },
+    outcome: "changed",
+    tour: { id: tour.id, name: tour.name, status: statusAfter(action) },
     awarded,
   }
 }

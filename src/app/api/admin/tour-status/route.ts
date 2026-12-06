@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
     const { tourId, action } = parsed.data
 
     const result = await changeTourStatus(tourId, action)
-    switch (result.status) {
+    switch (result.outcome) {
       case "not_found":
         return NextResponse.json({ error: "Tour not found" }, { status: 404 })
       case "blocked":

@@ -40,7 +40,7 @@ vi.mock("@/lib/admin-usage", () => ({
 
 vi.mock("@/lib/tour-status", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/tour-status")>()),
-  getTourSummaries: vi.fn(),
+  getTourOverviews: vi.fn(),
   getUpcomingTourWarnings: vi.fn(),
   getPodium: vi.fn(),
 }))
@@ -96,7 +96,7 @@ beforeEach(() => {
   )
   vi.spyOn(console, "error").mockImplementation(() => {})
   vi.mocked(tourStatus.getUpcomingTourWarnings).mockResolvedValue([])
-  vi.mocked(tourStatus.getTourSummaries).mockResolvedValue([])
+  vi.mocked(tourStatus.getTourOverviews).mockResolvedValue([])
   vi.mocked(tourStatus.getPodium).mockResolvedValue([])
 })
 
@@ -875,8 +875,8 @@ describe("show set count form", () => {
 
 describe("tours", () => {
   const summary = (
-    overrides: Partial<tourStatus.TourSummary>
-  ): tourStatus.TourSummary => ({
+    overrides: Partial<tourStatus.TourOverview>
+  ): tourStatus.TourOverview => ({
     id: "t",
     name: "Tour",
     status: "ACTIVE",
@@ -885,6 +885,8 @@ describe("tours", () => {
     showCount: 3,
     finalShowCount: 3,
     playerCount: 4,
+    action: "complete",
+    blocker: null,
     ...overrides,
   })
 
@@ -927,9 +929,19 @@ describe("tours", () => {
   })
 
   it("lists each tour with its next step, blocked where it can't be taken", async () => {
-    vi.mocked(tourStatus.getTourSummaries).mockResolvedValue([
-      summary({ id: "old", name: "Spring Tour", status: "CLOSED" }),
-      summary({ id: "now", name: "Summer Tour", finalShowCount: 1 }),
+    vi.mocked(tourStatus.getTourOverviews).mockResolvedValue([
+      summary({
+        id: "old",
+        name: "Spring Tour",
+        status: "CLOSED",
+        action: null,
+      }),
+      summary({
+        id: "now",
+        name: "Summer Tour",
+        finalShowCount: 1,
+        blocker: "2 shows not final yet",
+      }),
       summary({
         id: "next",
         name: "Fall Tour",
@@ -937,6 +949,8 @@ describe("tours", () => {
         finalShowCount: 0,
         playerCount: 0,
         endDate: null,
+        action: "activate",
+        blocker: "Summer Tour is active; complete it first",
       }),
     ])
     vi.mocked(tourStatus.getUpcomingTourWarnings).mockResolvedValue([
@@ -975,7 +989,7 @@ describe("tours", () => {
   })
 
   it("loads the podium for a tour ready to complete", async () => {
-    vi.mocked(tourStatus.getTourSummaries).mockResolvedValue([
+    vi.mocked(tourStatus.getTourOverviews).mockResolvedValue([
       summary({ id: "now", playerCount: 1 }),
     ])
     vi.mocked(tourStatus.getPodium).mockResolvedValue([
@@ -996,14 +1010,20 @@ describe("tours", () => {
   })
 
   it("with no active tour, lets the next tour activate behind the completed one", async () => {
-    vi.mocked(tourStatus.getTourSummaries).mockResolvedValue([
-      summary({ id: "done", name: "Fall Tour", status: "COMPLETED" }),
+    vi.mocked(tourStatus.getTourOverviews).mockResolvedValue([
+      summary({
+        id: "done",
+        name: "Fall Tour",
+        status: "COMPLETED",
+        action: "close",
+      }),
       summary({
         id: "next",
         name: "NYE Run",
         status: "FUTURE",
         finalShowCount: 0,
         playerCount: 0,
+        action: "activate",
       }),
     ])
     authMock.mockResolvedValueOnce(admin)

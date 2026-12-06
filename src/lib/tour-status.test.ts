@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
+import { Prisma } from "@prisma/client"
 
 vi.mock("@/lib/prisma", async () => {
   const { createPrismaMock } = await import("@/test-utils/prisma-mock")
@@ -15,9 +16,10 @@ import { resetPrismaMock, type PrismaMock } from "@/test-utils/prisma-mock"
 import {
   changeTourStatus,
   getPodium,
-  getTourSummaries,
+  getTourOverviews,
   getUpcomingTourWarnings,
   nextTourAction,
+  statusAfter,
   tourActionBlocker,
   type TourProgress,
 } from "./tour-status"
@@ -53,6 +55,32 @@ function stubSubmissions(subs: ReturnType<typeof sub>[]) {
   )
 }
 
+/** A tour row as the progress loader reads it */
+function tourRow(
+  id: string,
+  status: string,
+  { name = id, shows = 3 }: { name?: string; shows?: number } = {}
+) {
+  return {
+    id,
+    name,
+    status,
+    startDate: new Date("2026-06-01"),
+    endDate: null,
+    _count: { shows },
+  }
+}
+
+/** Final show counts per tour, as the progress loader groups them */
+function stubFinal(byTour: Record<string, number>) {
+  db.show.groupBy.mockResolvedValue(
+    Object.entries(byTour).map(([tourId, n]) => ({
+      tourId,
+      _count: { _all: n },
+    }))
+  )
+}
+
 beforeEach(() => {
   resetPrismaMock(db)
   vi.clearAllMocks()
@@ -76,6 +104,23 @@ describe("nextTourAction", () => {
     expect(
       nextTourAction(progress({ playerCount: 0, finalShowCount: 0 }))
     ).toBe("complete")
+  })
+
+  it("never offers close for an active tour with no shows synced yet", () => {
+    // No shows means it hasn't happened, not that it's over
+    expect(
+      nextTourAction(
+        progress({ showCount: 0, finalShowCount: 0, playerCount: 0 })
+      )
+    ).toBe("complete")
+  })
+})
+
+describe("statusAfter", () => {
+  it("lands each step on the next status", () => {
+    expect(statusAfter("activate")).toBe("ACTIVE")
+    expect(statusAfter("complete")).toBe("COMPLETED")
+    expect(statusAfter("close")).toBe("CLOSED")
   })
 })
 
@@ -119,58 +164,63 @@ describe("tourActionBlocker", () => {
       tourActionBlocker(progress({ finalShowCount: 0 }), "complete", null)
     ).toBe("3 shows not final yet")
   })
+
+  it("won't complete a tour with no shows", () => {
+    expect(
+      tourActionBlocker(
+        progress({ showCount: 0, finalShowCount: 0, playerCount: 0 }),
+        "complete",
+        null
+      )
+    ).toBe("No shows synced for this tour yet")
+  })
 })
 
-describe("getTourSummaries", () => {
-  it("adds final show and player counts, skipping players for closed tours", async () => {
-    const tour = (id: string, status: string) => ({
-      id,
-      name: id,
-      status,
-      startDate: new Date("2026-06-01"),
-      endDate: null,
-      _count: { shows: 4 },
-    })
+describe("getTourOverviews", () => {
+  it("adds progress and each tour's next step, skipping players for closed tours", async () => {
     db.tour.findMany.mockResolvedValue([
-      tour("old", "CLOSED"),
-      tour("now", "ACTIVE"),
+      tourRow("old", "CLOSED", { shows: 4 }),
+      tourRow("now", "ACTIVE", { name: "Summer Tour" }),
+      tourRow("next", "FUTURE"),
     ])
-    db.show.groupBy.mockResolvedValue([
-      { tourId: "old", _count: { _all: 4 } },
-      { tourId: "now", _count: { _all: 1 } },
-    ])
+    stubFinal({ old: 4, now: 1 })
     stubSubmissions([sub("a", 1), sub("a", 2), sub("b", 3)])
 
-    const summaries = await getTourSummaries()
+    const overviews = await getTourOverviews()
 
     expect(
-      summaries.map((s) => [s.id, s.finalShowCount, s.playerCount])
+      overviews.map((o) => [
+        o.id,
+        o.finalShowCount,
+        o.playerCount,
+        o.action,
+        o.blocker,
+      ])
     ).toEqual([
-      ["old", 4, 0],
-      ["now", 1, 2],
+      ["old", 4, 0, null, null],
+      ["now", 1, 2, "complete", "2 shows not final yet"],
+      // Only one tour is active at a time
+      ["next", 0, 2, "activate", "Summer Tour is active; complete it first"],
     ])
-    expect(db.submission.findMany).toHaveBeenCalledTimes(1)
+    expect(db.tour.findMany.mock.calls[0][0].where).toEqual({})
+    expect(db.show.groupBy.mock.calls[0][0].where).toEqual({
+      isComplete: true,
+      tourId: { in: ["old", "now", "next"] },
+    })
+    // Closed tours skip the player count
+    expect(db.submission.findMany).toHaveBeenCalledTimes(2)
     expect(db.submission.findMany.mock.calls[0][0].where).toMatchObject({
       AND: [expect.anything(), { show: { tourId: "now" } }],
     })
   })
 
-  it("counts no final shows for a tour missing from the group", async () => {
-    db.tour.findMany.mockResolvedValue([
-      {
-        id: "t",
-        name: "t",
-        status: "FUTURE",
-        startDate: new Date(),
-        endDate: null,
-        _count: { shows: 2 },
-      },
-    ])
-    db.show.groupBy.mockResolvedValue([])
-    stubSubmissions([])
-    expect((await getTourSummaries())[0]).toMatchObject({
-      finalShowCount: 0,
-      playerCount: 0,
+  it("doesn't count a tour as the other active tour for itself", async () => {
+    db.tour.findMany.mockResolvedValue([tourRow("now", "ACTIVE")])
+    stubFinal({ now: 3 })
+    stubSubmissions([sub("a", 1)])
+    expect((await getTourOverviews())[0]).toMatchObject({
+      action: "complete",
+      blocker: null,
     })
   })
 })
@@ -221,66 +271,149 @@ describe("getUpcomingTourWarnings", () => {
 })
 
 describe("changeTourStatus", () => {
-  function stubTour(
+  /** This tour (as t1), and another active tour if given */
+  function stubTours(
     status: string,
     { shows = 3, final = 3, otherActive = null as string | null } = {}
   ) {
-    db.tour.findUnique.mockResolvedValue({
-      id: "t1",
-      name: "Summer Tour 2026",
-      status,
-      _count: { shows },
-    })
-    db.show.count.mockResolvedValue(final)
-    db.tour.findFirst.mockResolvedValue(
-      otherActive ? { name: otherActive } : null
-    )
+    db.tour.findMany.mockResolvedValue([
+      tourRow("t1", status, { name: "Summer Tour 2026", shows }),
+      ...(otherActive ? [tourRow("t2", "ACTIVE", { name: otherActive })] : []),
+    ])
+    stubFinal({ t1: final, t2: 0 })
+    db.tour.findFirst.mockResolvedValue(null)
     db.tour.updateMany.mockResolvedValue({ count: 1 })
   }
 
-  it("reports a missing tour", async () => {
-    db.tour.findUnique.mockResolvedValue(null)
-    expect(await changeTourStatus("nope", "activate")).toEqual({
-      status: "not_found",
+  it("reads this tour and the active one the way the admin page does", async () => {
+    stubTours("FUTURE", { final: 0 })
+    stubSubmissions([])
+    await changeTourStatus("t1", "activate")
+    expect(db.tour.findMany.mock.calls[0][0].where).toEqual({
+      OR: [{ id: "t1" }, { status: "ACTIVE" }],
     })
   })
 
-  it("activates an upcoming tour", async () => {
-    stubTour("FUTURE", { final: 0 })
+  it("reports a missing tour", async () => {
+    db.tour.findMany.mockResolvedValue([])
+    db.show.groupBy.mockResolvedValue([])
+    expect(await changeTourStatus("nope", "activate")).toEqual({
+      outcome: "not_found",
+    })
+  })
+
+  it("activates an upcoming tour in a serializable transaction", async () => {
+    stubTours("FUTURE", { final: 0 })
     stubSubmissions([])
 
     expect(await changeTourStatus("t1", "activate")).toEqual({
-      status: "changed",
+      outcome: "changed",
       tour: { id: "t1", name: "Summer Tour 2026", status: "ACTIVE" },
       awarded: 0,
+    })
+    expect(db.$transaction.mock.calls[0][1]).toEqual({
+      isolationLevel: "Serializable",
+    })
+    // The other-active check runs inside the same transaction as the write
+    expect(db.tour.findFirst.mock.calls[0][0].where).toEqual({
+      status: "ACTIVE",
+      id: { not: "t1" },
     })
     expect(db.tour.updateMany).toHaveBeenCalledWith({
       where: { id: "t1", status: "FUTURE" },
       data: { status: "ACTIVE" },
     })
-    expect(db.tour.findFirst.mock.calls[0][0].where).toEqual({
-      status: "ACTIVE",
-      id: { not: "t1" },
-    })
   })
 
   it("blocks without writing when another tour is active", async () => {
-    stubTour("FUTURE", { otherActive: "Fall Tour" })
+    stubTours("FUTURE", { otherActive: "Fall Tour" })
     stubSubmissions([])
 
     expect(await changeTourStatus("t1", "activate")).toEqual({
-      status: "blocked",
+      outcome: "blocked",
+      reason: "Fall Tour is active; complete it first",
+    })
+    expect(db.$transaction).not.toHaveBeenCalled()
+  })
+
+  it("refuses when another tour became active after the first check", async () => {
+    stubTours("FUTURE", { final: 0 })
+    stubSubmissions([])
+    db.tour.findFirst.mockResolvedValue({ name: "Fall Tour" })
+
+    expect(await changeTourStatus("t1", "activate")).toEqual({
+      outcome: "blocked",
       reason: "Fall Tour is active; complete it first",
     })
     expect(db.tour.updateMany).not.toHaveBeenCalled()
   })
 
+  it("refuses when Postgres aborts a racing activation", async () => {
+    stubTours("FUTURE", { final: 0 })
+    stubSubmissions([])
+    db.$transaction.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError("write conflict", {
+        code: "P2034",
+        clientVersion: "test",
+      })
+    )
+
+    expect(await changeTourStatus("t1", "activate")).toEqual({
+      outcome: "blocked",
+      reason: "This tour changed while you were looking; refresh and retry",
+    })
+  })
+
+  it.each([
+    [
+      "on commit, from the pg adapter",
+      Object.assign(new Error("TransactionWriteConflict"), {
+        cause: { kind: "TransactionWriteConflict" },
+      }),
+    ],
+    [
+      "by SQLSTATE alone",
+      Object.assign(new Error("serialize"), {
+        cause: { originalCode: "40001" },
+      }),
+    ],
+  ])(
+    "treats a write conflict reported %s the same way",
+    async (_how, error) => {
+      stubTours("FUTURE", { final: 0 })
+      stubSubmissions([])
+      db.$transaction.mockRejectedValue(error)
+
+      expect(await changeTourStatus("t1", "activate")).toMatchObject({
+        outcome: "blocked",
+      })
+    }
+  )
+
+  it("rethrows any other database error", async () => {
+    stubTours("FUTURE", { final: 0 })
+    stubSubmissions([])
+    db.$transaction.mockRejectedValueOnce(new Error("disk full"))
+    await expect(changeTourStatus("t1", "activate")).rejects.toThrow(
+      "disk full"
+    )
+    db.$transaction.mockRejectedValueOnce("not an object")
+    await expect(changeTourStatus("t1", "activate")).rejects.toThrow(
+      "not an object"
+    )
+    db.$transaction.mockRejectedValueOnce(new Error("disk full"))
+
+    await expect(changeTourStatus("t1", "activate")).rejects.toThrow(
+      "disk full"
+    )
+  })
+
   it("blocks completing while shows aren't final, awarding nothing", async () => {
-    stubTour("ACTIVE", { final: 1 })
+    stubTours("ACTIVE", { final: 1 })
     stubSubmissions([sub("a", 10)])
 
     expect(await changeTourStatus("t1", "complete")).toEqual({
-      status: "blocked",
+      outcome: "blocked",
       reason: "2 shows not final yet",
     })
     expect(grantMock).not.toHaveBeenCalled()
@@ -288,7 +421,7 @@ describe("changeTourStatus", () => {
   })
 
   it("awards each podium placement, ties included, then completes", async () => {
-    stubTour("ACTIVE")
+    stubTours("ACTIVE")
     stubSubmissions([sub("a", 30), sub("b", 30), sub("c", 10), sub("d", 5)])
     grantMock.mockResolvedValueOnce({
       achievement: "1",
@@ -299,7 +432,7 @@ describe("changeTourStatus", () => {
     const result = await changeTourStatus("t1", "complete")
 
     expect(result).toMatchObject({
-      status: "changed",
+      outcome: "changed",
       tour: { status: "COMPLETED" },
       awarded: 3,
     })
@@ -317,6 +450,8 @@ describe("changeTourStatus", () => {
       metadata: { placement: 3 },
     })
     expect(grantMock.mock.calls[1][1].map((g) => g.userId)).toEqual(["c"])
+    // Only activating needs the other-active re-check
+    expect(db.tour.findFirst).not.toHaveBeenCalled()
     // Awards land before the status changes, so a failed grant can be retried
     expect(grantMock.mock.invocationCallOrder[1]).toBeLessThan(
       db.tour.updateMany.mock.invocationCallOrder[0]
@@ -324,7 +459,7 @@ describe("changeTourStatus", () => {
   })
 
   it("leaves the tour active when an award fails", async () => {
-    stubTour("ACTIVE")
+    stubTours("ACTIVE")
     stubSubmissions([sub("a", 30)])
     grantMock.mockRejectedValue(new Error("db down"))
 
@@ -333,11 +468,11 @@ describe("changeTourStatus", () => {
   })
 
   it("closes a completed tour", async () => {
-    stubTour("COMPLETED")
+    stubTours("COMPLETED")
     stubSubmissions([sub("a", 30)])
 
     expect(await changeTourStatus("t1", "close")).toMatchObject({
-      status: "changed",
+      outcome: "changed",
       tour: { status: "CLOSED" },
       awarded: 0,
     })
@@ -345,26 +480,26 @@ describe("changeTourStatus", () => {
   })
 
   it("closes an active tour nobody played once it's over", async () => {
-    stubTour("ACTIVE")
+    stubTours("ACTIVE")
     stubSubmissions([])
 
     expect(await changeTourStatus("t1", "close")).toMatchObject({
-      status: "changed",
+      outcome: "changed",
       tour: { status: "CLOSED" },
     })
-    expect(db.tour.updateMany.mock.calls[0][0].where).toEqual({
-      id: "t1",
-      status: "ACTIVE",
+    expect(db.tour.updateMany.mock.calls[0][0]).toEqual({
+      where: { id: "t1", status: "ACTIVE" },
+      data: { status: "CLOSED" },
     })
   })
 
   it("reports a tour another admin moved first", async () => {
-    stubTour("COMPLETED")
+    stubTours("COMPLETED")
     stubSubmissions([])
     db.tour.updateMany.mockResolvedValue({ count: 0 })
 
     expect(await changeTourStatus("t1", "close")).toEqual({
-      status: "blocked",
+      outcome: "blocked",
       reason: "This tour changed while you were looking; refresh and retry",
     })
   })

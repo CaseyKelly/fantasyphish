@@ -6,10 +6,8 @@ import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
 import {
   getPodium,
-  getTourSummaries,
+  getTourOverviews,
   getUpcomingTourWarnings,
-  nextTourAction,
-  tourActionBlocker,
 } from "@/lib/tour-status"
 import { UpcomingTourWarnings } from "../UpcomingTourWarnings"
 import ToursClient, { type TourRow } from "./ToursClient"
@@ -34,22 +32,17 @@ export default async function AdminToursPage() {
 
   const now = new Date()
   const [tours, warnings] = await Promise.all([
-    getTourSummaries(),
+    getTourOverviews(),
     getUpcomingTourWarnings(now),
   ])
 
+  // Named in the confirm dialogs' wording only; the rules are the lib's
   const activeTour = tours.find((tour) => tour.status === "ACTIVE") ?? null
   const completedTour =
     tours.find((tour) => tour.status === "COMPLETED") ?? null
 
   const rows: TourRow[] = await Promise.all(
-    tours.map(async (tour) => {
-      const action = nextTourAction(tour)
-      const otherActive =
-        activeTour && activeTour.id !== tour.id ? activeTour.name : null
-      const blocker = action
-        ? tourActionBlocker(tour, action, otherActive)
-        : null
+    tours.map(async ({ action, blocker, ...tour }) => {
       // Only a tour ready to complete needs its podium, for the confirm dialog
       const podium =
         action === "complete" && !blocker
