@@ -82,18 +82,20 @@ coverage on PRs.
   (`fail_ci_if_error: false`) - tests aren't blocked, you just won't get coverage
   comments until it's set
 
-#### Claude API access (no secret needed)
+#### `CLAUDE_CODE_OAUTH_TOKEN`
 
-`claude-code-review.yml` authenticates to the Claude API with workload identity
-federation instead of an `ANTHROPIC_API_KEY` secret: claude-code-action exchanges
-the workflow's GitHub OIDC token for a short-lived Anthropic token.
+Claude subscription token for `claude-code-review.yml`. Reviews run on the repo
+owner's Claude Max subscription, so they count against its usage limits (shared
+with the owner's own Claude Code sessions) instead of prepaid API credits.
 
-- The federation rule, organization, service account, and workspace IDs live in
-  the workflow file - they aren't secrets; the federation rule (Claude Console >
-  identity federation) controls which repos and workflow events may use them
-- The rule must accept `pull_request` runs from this repo (OIDC subject
-  `repo:CaseyKelly/fantasyphish:pull_request`), or the review step fails auth
-- Fork PRs don't get an OIDC token, so the review job skips them
+- Create it with `claude setup-token` (signs in with the Max account and prints
+  the token), then save it with
+  `gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo CaseyKelly/fantasyphish`
+- The token lasts about a year; when reviews start failing auth, make a new one
+  the same way
+- If the subscription's usage limit is hit mid-review, the job fails and prints
+  Claude's error; add the `claude-review` label later to retry
+- Fork PRs don't get repo secrets, so the review job skips them
 
 ## Workflows
 
@@ -148,7 +150,7 @@ marked ready for review), not on every push. To re-review after more pushes,
 add the `claude-review` label. The job removes the label when it finishes, and
 a re-review updates the same comment. A follow-up step
 fails the job if Claude exits without running, so a silent no-op can't show as
-green. Authenticates via workload identity federation (see above).
+green. Authenticates with the `CLAUDE_CODE_OAUTH_TOKEN` secret (see above).
 
 ### Database Cleanup (`cleanup-db-branches.yml`)
 
