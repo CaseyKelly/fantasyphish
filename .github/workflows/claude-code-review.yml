@@ -58,6 +58,11 @@ jobs:
           # the PR's base branch.
           fetch-depth: 0
 
+      # Lets the check below tell this run's comment from an older one.
+      - name: Record start time
+        id: start
+        run: echo "at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
       - name: Review with mattpocock-skills:code-review
         id: review
         uses: anthropics/claude-code-action@v1
@@ -106,6 +111,11 @@ jobs:
             one. Start the comment with the heading `## Claude code review`
             and the short SHA of HEAD. Only post that comment; don't reply
             with the review as a chat message.
+
+            This run ends the moment you end your turn, and nothing wakes
+            you afterwards. So run every sub-agent in the foreground and wait
+            for its result (never `run_in_background`), and don't end your
+            turn until the comment is posted.
           claude_args: |
             --allowedTools "Skill,Agent,Task,Read,Grep,Glob,Write,Bash(git diff:*),Bash(git log:*),Bash(git rev-parse:*),Bash(git show:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh issue view:*)"
 
@@ -136,6 +146,28 @@ jobs:
           fi
           if [ "$turns" -eq 0 ]; then
             echo "::error::Claude exited without running (0 turns) - no review was posted"
+            exit 1
+          fi
+
+      # A run can also stop partway with turns used and no error (e.g. it
+      # ended its turn while sub-agents were still working), so the real
+      # check is that this run posted or updated the review comment. Only
+      # when Claude ran at all: the action skips itself (no execution file)
+      # on a PR that changes this workflow, since it only runs the version
+      # on main, and that PR can't be reviewed this way.
+      - name: Verify the review was posted
+        if: success() && steps.review.outputs.execution_file != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STARTED_AT: ${{ steps.start.outputs.at }}
+        run: |
+          posted=$(gh api --paginate \
+            "repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/comments?per_page=100" \
+            --jq "[.[] | select((.body | startswith(\"## Claude code review\")) and .updated_at >= \"$STARTED_AT\")] | length" \
+            | awk '{ n += $1 } END { print n + 0 }')
+          echo "Review comments posted or updated since $STARTED_AT: $posted"
+          if [ "$posted" -eq 0 ]; then
+            echo "::error::Claude finished without posting the review comment"
             exit 1
           fi
 
