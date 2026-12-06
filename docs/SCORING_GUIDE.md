@@ -102,11 +102,6 @@ curl -X POST http://localhost:3000/api/score \
 - **GET /api/results/[showId]** - Get scored picks for a show
   - Returns: picks, scores, setlist, show status
 
-### Shows
-
-- **GET /api/shows?next=true** - Get the next show
-  - Includes: isLocked, lockTime, timezone
-
 ---
 
 ## 🔧 Database Queries

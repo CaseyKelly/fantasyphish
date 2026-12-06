@@ -167,14 +167,14 @@ Shows still without a setlist 24 hours after their lock time are no longer check
 
 ### Tour Status (`src/lib/tour-status.ts`)
 
-A tour moves forward only: **Upcoming** (`FUTURE`, synced from phish.net) → **Active** (on the main leaderboard, crons run) → **Completed** (podium awarded, the leaderboard shows final results) → **Closed** (moved to History). Terms are defined in `CONTEXT.md`. Admins move tours on `/admin/tours`; there are no scripts for it.
+A tour moves forward only: **Upcoming** (`FUTURE`, synced from phish.net) → **Active** (becomes the current tour, crons run) → **Completed** (podium awarded, the leaderboard shows final results) → **Closed** (moved to History). Terms are defined in `CONTEXT.md`. Admins move tours on `/admin/tours`; there are no scripts for it.
 
 - `nextTourAction()` - The one step a tour can take next. An active tour that's over and that nobody played is closed straight away (no podium to award)
 - `tourActionBlocker()` - Why that step can't be taken now: only one tour is active at a time, and a tour completes only once every show is final. The page disables the button with this reason and the API returns it as a 409
 - `changeTourStatus()` - The only way a tour's status changes (`/api/admin/tour-status`). Completing awards the podium its placement achievements first, then changes the status, so a failure leaves the tour active to retry
 - `getUpcomingTourWarnings()` - Upcoming tours with a show locking within a week (or in the last day), shown on `/admin` and `/admin/tours` so the next tour gets activated before its shows need scoring
 - Tour status never gates picks; it decides what the leaderboard shows, what History lists, and whether the crons run
-- A completed tour takes the main leaderboard over any active one until it's closed (`getCurrentTour()` in `src/app/(main)/leaderboard/page.tsx`)
+- Which tour the main leaderboard shows is `currentTour()` (see Schedule): a completed tour's podium stays up until it's closed or the next active tour is under way
 
 ### Show State (`src/lib/show-state.ts`)
 
@@ -185,6 +185,17 @@ A show is **Live** once it has started and isn't final, and **Final** once its r
 - `scoreShow()` (`src/lib/show-scoring.ts`) is the only way a show becomes final, from the scoring cron or the admin "Finalize" action (`finalize: true`), so a final show always has every pick settled and every submission scored. Never set `isComplete` anywhere else
 - `resetShow()` (`/api/admin/reset-show`) is the only way out of final: it returns the show to locked and not started, all or nothing
 - The module has no server imports, so client components (the admin countdown) use it too
+
+### Schedule (`src/lib/schedule.ts`)
+
+Which show and which tour the app is about right now (terms are defined in `CONTEXT.md`). Every page asks here instead of writing its own show or tour query:
+
+- `currentShow(now, { tourId? })` / `currentShowWhere()` - The earliest show that isn't final, live or still open, skipping stalled shows (no setlist 24 hours after lock). `/picks`, the home page's guest picker and `/submissions` use it; `showsToScoreWhere()` builds on the same filter
+- `nextOpenShow(now, { lockWithinMs? })` / `openShowWhere()` - The earliest show not final whose lock time is still ahead (clock only, like `hasLockTimePassed()`). The leaderboard, the profile's streak prompt (`lockWithinMs`) and reminders (with their own "today" date range) use it
+- `currentTour(now)` - The main leaderboard's tour: an ACTIVE tour under way (a show's lock time has passed, so it stays current between show nights), else the most recent COMPLETED tour, else the earliest ACTIVE tour with a show not yet final. Tour status is set by hand on `/admin/tours` (see Tour Status)
+- `pastTours()` / `hasPastTours()` - CLOSED tours with at least one counted submission, for the history page and the leaderboard's History link
+- `toClientShow()` (`src/lib/client-show.ts`) - A show (with its tour) as the browser gets it: dates as ISO strings, missing places as "", and `isLocked` from `isShowLocked()`. The home page and both pick pages send shows this way
+- Both pick pages load the picker through `loadPicker()` (`src/app/(main)/pick/picker-data.ts`): `/pick/[showId]` for a given show, `/picks` for the current show
 
 ### Achievements (`src/lib/achievement-awards.ts`)
 
@@ -286,7 +297,8 @@ Each cron route's handler goes through `runMonitoredCron()` (`src/lib/cron-monit
 src/app/
 ├── (auth)/              # Unauthenticated pages (login, register, verify)
 ├── (main)/              # Authenticated pages (pick, results, leaderboard)
-│   ├── pick/[showId]/   # Song picker (see Show Lock)
+│   ├── picks/           # The current show's picker (see Schedule)
+│   ├── pick/[showId]/   # Song picker for one show (see Show Lock)
 │   ├── results/         # Show results with live refresh
 │   ├── leaderboard/     # Tour leaderboards
 │   └── profile/         # User profile with achievements
@@ -298,7 +310,6 @@ src/app/
 │   ├── award-achievements # Achievement backup cron
 │   ├── picks            # Submit/fetch picks
 │   ├── results/[showId] # Scored picks and setlist
-│   ├── shows            # Upcoming/recent shows
 │   ├── songs            # All songs with stats
 │   ├── leaderboard      # Tour leaderboard
 │   └── admin/           # Admin endpoints (reset-show, impersonate, set-show-set-count, tour-status, sync-tours)

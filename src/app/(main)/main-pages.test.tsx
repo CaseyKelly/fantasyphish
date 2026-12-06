@@ -126,43 +126,94 @@ describe("layouts", () => {
 })
 
 describe("/picks", () => {
-  function respondWith(nextShow: unknown) {
-    fetchMock.mockImplementation(async (url: string) => ({
-      ok: true,
-      json: async () =>
-        url === "/api/shows?next=true"
-          ? { nextShow }
-          : { songs: [{ id: "song-1", name: "Tweezer" }] },
-    }))
+  const show = {
+    id: "s1",
+    venue: "MSG",
+    city: "New York",
+    state: "NY",
+    showDate: new Date("2030-12-30T00:00:00Z"),
+    timezone: "America/New_York",
+    lockTime: new Date("2030-12-31T00:00:00Z"),
+    setlistJson: null,
+    isComplete: false,
+    setCount: 3,
+    tour: {
+      id: "t",
+      name: "NYE Run",
+      startDate: new Date("2030-12-28T00:00:00Z"),
+      endDate: null,
+    },
+    submissions: [] as unknown[],
   }
 
-  it("hands the next show, with its set count, to the song picker", async () => {
-    respondWith({
-      id: "s1",
-      venue: "MSG",
-      city: "New York",
-      state: "NY",
-      showDate: "2030-12-30T00:00:00.000Z",
-      lockTime: "2030-12-31T00:00:00.000Z",
-      isLocked: false,
-      setCount: 2,
-      tour: { name: "NYE Run" },
-      userSubmission: null,
-    })
-    render(<PicksPage />)
-
-    const props = JSON.parse(
-      (await screen.findByTestId("song-picker")).textContent ?? "{}"
-    )
-    expect(props.show).toMatchObject({ id: "s1", setCount: 2 })
-    expect(props.songs).toEqual([{ id: "song-1", name: "Tweezer" }])
-    expect(screen.queryByText(/format/i)).not.toBeInTheDocument()
+  it("requires a session", async () => {
+    authMock.mockResolvedValue(null as never)
+    await expect(PicksPage()).rejects.toThrow("REDIRECT:/login")
   })
 
-  it("says picks are opening soon when there's no upcoming show", async () => {
-    respondWith(null)
-    render(<PicksPage />)
-    expect(await screen.findByText("Picks Opening Soon!")).toBeInTheDocument()
+  it("hands the current show, with its set count, to the song picker", async () => {
+    authMock.mockResolvedValue(session())
+    db.show.findFirst.mockResolvedValue(show)
+    db.show.findUnique.mockResolvedValue(show)
+    db.song.findMany.mockResolvedValue([{ id: "song-1", name: "Tweezer" }])
+    db.user.findUnique.mockResolvedValue(null)
+
+    render(await PicksPage())
+
+    // The current show: not final, earliest first
+    const query = db.show.findFirst.mock.calls[0][0]
+    expect(query.where).toMatchObject({ isComplete: false })
+    expect(query.orderBy).toEqual([{ showDate: "asc" }, { lockTime: "asc" }])
+    expect(db.show.findUnique.mock.calls[0][0].where).toEqual({ id: "s1" })
+
+    const props = pickerProps()
+    expect(props.show).toMatchObject({ id: "s1", setCount: 3 })
+    expect(props.songs).toEqual([{ id: "song-1", name: "Tweezer" }])
+    expect(props.isLocked).toBe(false)
+    expect(props.hideHeader).toBe(true)
+    expect(screen.getByText("Make Your Picks")).toBeInTheDocument()
+    expect(screen.getByText("NYE Run")).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        (_, el) =>
+          el?.tagName === "P" && el.textContent!.startsWith("Picks lock at")
+      ).textContent
+    ).toBe("Picks lock at 7 PM ET on Dec 30")
+    expect(screen.getByText("your profile")).toHaveAttribute(
+      "href",
+      "/user/alice"
+    )
+  })
+
+  it("shows a live show as in progress", async () => {
+    authMock.mockResolvedValue(session())
+    const live = {
+      ...show,
+      tour: null,
+      lockTime: new Date(Date.now() - 60_000),
+    }
+    db.show.findFirst.mockResolvedValue(live)
+    db.show.findUnique.mockResolvedValue(live)
+    db.song.findMany.mockResolvedValue([])
+    db.user.findUnique.mockResolvedValue({
+      emailPickReminders: true,
+      _count: { pushSubscriptions: 0 },
+    })
+
+    render(await PicksPage())
+
+    expect(screen.getByText("Show In Progress")).toBeInTheDocument()
+    expect(screen.queryByText(/Picks lock at/)).toBeNull()
+    expect(pickerProps().isLocked).toBe(true)
+    expect(screen.queryByText("your profile")).toBeNull()
+  })
+
+  it("says picks are opening soon when there's no current show", async () => {
+    authMock.mockResolvedValue(session())
+    db.show.findFirst.mockResolvedValue(null)
+    render(await PicksPage())
+    expect(screen.getByText("Picks Opening Soon!")).toBeInTheDocument()
+    expect(db.show.findUnique).not.toHaveBeenCalled()
   })
 })
 

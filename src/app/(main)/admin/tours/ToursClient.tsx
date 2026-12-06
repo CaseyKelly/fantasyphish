@@ -73,7 +73,7 @@ export function confirmMessage(
   switch (action) {
     case "activate": {
       const leaderboard = completedTourName
-        ? `It goes on the main leaderboard once you close ${completedTourName}, which shows its final results until then.`
+        ? `It goes on the main leaderboard once its first show locks or you close ${completedTourName}, whichever comes first; until then the leaderboard shows ${completedTourName}'s final results.`
         : "It goes on the main leaderboard now."
       return `Activate ${tour.name}?\n\n${leaderboard} Scoring runs while it's active.\n\n${noUndo}`
     }

@@ -1,6 +1,8 @@
 import { auth } from "@/lib/auth"
 import { redirect } from "next/navigation"
 import { HomeClient } from "./HomeClient"
+import { currentShow } from "@/lib/schedule"
+import { toClientShow } from "@/lib/client-show"
 import { Metadata } from "next"
 
 export const metadata: Metadata = {
@@ -15,5 +17,6 @@ export default async function LandingPage() {
   if (session?.user?.id) {
     redirect("/picks")
   }
-  return <HomeClient />
+  const show = await currentShow()
+  return <HomeClient show={show && (await toClientShow(show))} />
 }

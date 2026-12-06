@@ -41,11 +41,11 @@ A tour synced from phish.net that isn't on the leaderboard yet.
 _Avoid_: Future, scheduled
 
 **Active**:
-A tour on the main leaderboard. Scoring runs only while at least one tour is active.
+A tour that's on the main leaderboard once it's the current tour. Scoring runs only while at least one tour is active.
 _Avoid_: Open, current, live (that's a show)
 
 **Completed**:
-A tour whose shows are all final and whose podium has been awarded. The main leaderboard shows its final results until it is closed.
+A tour whose shows are all final and whose podium has been awarded. The main leaderboard shows its final results until it is closed or the next active tour gets under way.
 _Avoid_: Finalized, final (that's a show), finished
 
 **Closed**:
@@ -53,6 +53,28 @@ A tour moved to History. The main leaderboard moves on to the next active tour.
 _Avoid_: Archived, ended
 
 A tour only moves forward: Upcoming, Active, Completed, Closed. An active tour nobody played can be closed without being completed.
+
+### Schedule
+
+**Current show**:
+The earliest show that isn't final, live or still open for picks: the show the game is about right now. A stalled show is skipped.
+_Avoid_: Next show (ambiguous), upcoming show
+
+**Next open show**:
+The earliest show that isn't final and whose lock time is still ahead. Clock only: a show that started early still counts until its lock time. During a live show this is the one after it.
+_Avoid_: Next show (ambiguous), upcoming show
+
+**Stalled**:
+A show with no setlist 24 hours after its lock time, usually cancelled or postponed. It never becomes final, so it is skipped for the current show and no longer scored, and admins see it on the in-progress shows page.
+_Avoid_: Cancelled (we can't tell), abandoned
+
+**Current tour**:
+The tour the main leaderboard is about. An active tour that's under way (one of its shows has locked) first, so it stays current between show nights, then the most recent completed tour, whose podium stays up until it's closed, then the next active tour to start. Tour status is set by hand.
+_Avoid_: Active tour (that's a status)
+
+**Past tour**:
+A closed tour with at least one counted submission. The history page lists these.
+_Avoid_: Old tour, archived tour
 
 ### Picks
 

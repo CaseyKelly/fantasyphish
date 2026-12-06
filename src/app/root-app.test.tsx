@@ -30,6 +30,8 @@ vi.mock("@/components/Providers", () => ({
 }))
 vi.mock("@sentry/nextjs", () => ({ captureException: vi.fn() }))
 vi.mock("@/lib/auth", () => ({ auth: vi.fn() }))
+vi.mock("@/lib/schedule", () => ({ currentShow: vi.fn() }))
+vi.mock("@/lib/show-lock", () => ({ isShowLocked: vi.fn(async () => true) }))
 vi.mock("@/components/SongPicker", () => ({
   SongPicker: (props: {
     isLocked: boolean
@@ -59,7 +61,9 @@ vi.mock("@/components/GuestRegistrationModal", () => ({
 
 import * as Sentry from "@sentry/nextjs"
 import { auth } from "@/lib/auth"
+import { currentShow } from "@/lib/schedule"
 import { HomeClient } from "./HomeClient"
+import type { ClientShow } from "@/lib/client-show"
 import LandingPage from "./page"
 import GlobalError from "./global-error"
 import RootLayout, { metadata, viewport } from "./layout"
@@ -70,13 +74,17 @@ function json(body: unknown) {
   return { ok: true, json: async () => body }
 }
 
-function respond(nextShow: unknown, songs: unknown[] = [{ id: "s" }]) {
-  fetchMock.mockImplementation(async (url: string) =>
-    url.includes("/api/shows") ? json({ nextShow }) : json({ songs })
-  )
+let homeShow: ClientShow | null = null
+
+function respond(
+  nextShow: ClientShow | null,
+  songs: unknown[] = [{ id: "s" }]
+) {
+  homeShow = nextShow
+  fetchMock.mockImplementation(async () => json({ songs }))
 }
 
-const show = (overrides: Record<string, unknown> = {}) => ({
+const show = (overrides: Record<string, unknown> = {}): ClientShow => ({
   id: "show-1",
   venue: "MSG",
   city: "New York",
@@ -87,12 +95,13 @@ const show = (overrides: Record<string, unknown> = {}) => ({
   lockTime: "2030-07-04T23:00:00.000Z",
   isLocked: false,
   timezone: "America/New_York",
+  setCount: 2,
   tour: { id: "t", name: "Summer Tour", startDate: "", endDate: null },
   ...overrides,
 })
 
 async function renderHome() {
-  render(<HomeClient />)
+  render(<HomeClient show={homeShow} />)
   await act(async () => {})
 }
 
@@ -115,11 +124,40 @@ describe("landing page", () => {
 
   it("renders the marketing page for guests", async () => {
     vi.mocked(auth).mockResolvedValue(null as never)
+    vi.mocked(currentShow).mockResolvedValue(null)
     fetchMock.mockReturnValue(new Promise(() => {}))
     render(await LandingPage())
     expect(screen.getByText(/You Knew/)).toBeInTheDocument()
     // Max points for the default two-set show
     expect(screen.getByText("19 pts")).toBeInTheDocument()
+  })
+
+  it("hands guests the current show, locked or not", async () => {
+    vi.mocked(auth).mockResolvedValue(null as never)
+    vi.mocked(currentShow).mockResolvedValue({
+      id: "show-1",
+      venue: "MSG",
+      city: null,
+      state: null,
+      country: null,
+      showDate: new Date("2030-07-04T00:00:00Z"),
+      isComplete: false,
+      lockTime: new Date("2030-07-04T23:00:00Z"),
+      timezone: null,
+      setCount: 3,
+      tour: {
+        id: "t",
+        name: "Summer Tour",
+        startDate: new Date("2030-07-01T00:00:00Z"),
+        endDate: null,
+      },
+    } as never)
+    fetchMock.mockImplementation(async () => json({ songs: [{ id: "s" }] }))
+    render(await LandingPage())
+    await act(async () => {})
+    expect(screen.getByText("Summer Tour")).toBeInTheDocument()
+    expect(screen.getByText(/MSG/)).toBeInTheDocument()
+    expect(screen.getByText("picker locked=true")).toBeInTheDocument()
   })
 })
 
@@ -218,9 +256,7 @@ describe("HomeClient", () => {
     expect(screen.queryByText(/picker/)).toBeNull()
 
     fetchMock.mockReset()
-    fetchMock.mockImplementation(async (url: string) =>
-      url.includes("/api/shows") ? json({ nextShow: show() }) : json({})
-    )
+    fetchMock.mockImplementation(async () => json({}))
     await renderHome()
     fetchMock.mockRejectedValue(new Error("offline"))
     await renderHome()

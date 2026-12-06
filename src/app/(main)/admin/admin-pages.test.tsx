@@ -1125,7 +1125,7 @@ describe("tours", () => {
           ...names,
           completedTourName: "Spring Tour",
         })
-      ).toContain("once you close Spring Tour")
+      ).toContain("once its first show locks or you close Spring Tour")
     })
 
     it("completing lists every podium player and their place", () => {

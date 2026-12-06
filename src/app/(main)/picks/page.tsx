@@ -1,139 +1,24 @@
-"use client"
-
-import { useEffect, useState } from "react"
-import Link from "next/link"
-import { useSession } from "next-auth/react"
+import { redirect } from "next/navigation"
 import { Sparkles } from "lucide-react"
+import { auth } from "@/lib/auth"
+import { currentShow } from "@/lib/schedule"
 import { Card, CardContent } from "@/components/ui/card"
 import { DonutLogo } from "@/components/DonutLogo"
-import { SongPicker } from "@/components/SongPicker"
-import { LoadingDonut } from "@/components/LoadingDonut"
-import { LiveBadge } from "@/components/LiveBadge"
-import { useShowLock } from "@/hooks/useShowLock"
-import {
-  getTimezoneAbbr,
-  parseUTCDate,
-  formatTimeOfDay,
-} from "@/lib/date-utils"
+import { loadPicker } from "../pick/picker-data"
+import { ReminderNudge } from "../pick/ReminderNudge"
+import { CurrentPickClient } from "./CurrentPickClient"
 
-interface Song {
-  id: string
-  name: string
-  slug: string
-  artist: string
-  timesPlayed: number
-  gap: number | null
-  lastPlayed: Date | null
-}
-
-interface Pick {
-  songId: string
-  songName: string
-  pickType: "OPENER" | "ENCORE" | "REGULAR"
-  openerSet?: number | null
-  wasPlayed?: boolean | null
-  pointsEarned?: number | null
-}
-
-interface Tour {
-  id: string
-  name: string
-  startDate: string
-  endDate: string | null
-}
-
-interface Show {
-  id: string
-  venue: string
-  city: string
-  state: string
-  country: string
-  showDate: string
-  isComplete: boolean
-  lockTime: string
-  isLocked: boolean
-  timezone: string | null
-  setCount: number
-  tour: Tour | null
-  userSubmission?: {
-    id: string
-    totalPoints: number | null
-    picks: Array<{
-      id: string
-      songId: string
-      pickType: "OPENER" | "ENCORE" | "REGULAR"
-      openerSet: number | null
-      song: Song
-      wasPlayed: boolean | null
-      pointsEarned: number | null
-    }>
-  } | null
-}
-
-export default function PicksPage() {
-  const { data: session } = useSession()
-  const [nextShow, setNextShow] = useState<Show | null>(null)
-  const [songs, setSongs] = useState<Song[]>([])
-  const [loading, setLoading] = useState(true)
-  const isLocked = useShowLock(nextShow)
-  const [notificationsEnabled, setNotificationsEnabled] = useState<
-    boolean | null
-  >(null)
-
-  const fetchData = async () => {
-    try {
-      const [showRes, songsRes] = await Promise.all([
-        fetch("/api/shows?next=true"),
-        fetch("/api/songs"),
-      ])
-
-      const showData = await showRes.json()
-      const songsData = await songsRes.json()
-
-      if (showData.nextShow) {
-        setNextShow(showData.nextShow)
-      }
-
-      setSongs(songsData.songs || [])
-    } catch (error) {
-      console.error("Error fetching data:", error)
-    } finally {
-      setLoading(false)
-    }
+/** The current show's picker (see `currentShow()`), or "opening soon". */
+export default async function PicksPage() {
+  const session = await auth()
+  if (!session?.user?.id) {
+    redirect("/login")
   }
 
-  useEffect(() => {
-    async function load() {
-      await fetchData()
-    }
-    load()
-  }, [])
+  const show = await currentShow()
+  const picker = show ? await loadPicker(show.id, session.user.id) : null
 
-  useEffect(() => {
-    if (!session?.user?.id) return
-
-    fetch("/api/user/preferences", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        setNotificationsEnabled(
-          data ? !!data.emailPickReminders || !!data.hasPushSubscription : false
-        )
-      })
-      .catch((error) => {
-        console.error("Error fetching notification preferences:", error)
-        setNotificationsEnabled(false)
-      })
-  }, [session?.user?.id])
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <LoadingDonut size="xl" />
-      </div>
-    )
-  }
-
-  if (!nextShow) {
+  if (!picker) {
     return (
       <div className="space-y-8">
         {/* Header */}
@@ -185,75 +70,18 @@ export default function PicksPage() {
     )
   }
 
-  // Transform existing picks for SongPicker
-  const existingPicks: Pick[] | undefined = nextShow.userSubmission?.picks.map(
-    (pick) => ({
-      songId: pick.songId,
-      songName: pick.song.name,
-      pickType: pick.pickType,
-      openerSet: pick.openerSet,
-      wasPlayed: pick.wasPlayed,
-      pointsEarned: pick.pointsEarned,
-    })
-  )
-
   return (
-    <div className="space-y-6 pb-8">
-      {/* Header */}
-      <div className="text-center mb-4">
-        <h1 className="text-3xl font-bold font-display text-white mb-2">
-          {isLocked ? "Show In Progress" : "Make Your Picks"}
-        </h1>
-        {isLocked && <LiveBadge />}
-        {nextShow.tour && (
-          <p className="text-slate-400 mb-2">{nextShow.tour.name}</p>
-        )}
-        <p className="text-gray-400 mb-2">
-          {nextShow.venue} • {nextShow.city}
-          {nextShow.state && `, ${nextShow.state}`} •{" "}
-          {parseUTCDate(nextShow.showDate, "MMMM d, yyyy")}
-        </p>
-        {!isLocked && nextShow.timezone && (
-          <p className="text-sm text-gray-500">
-            Picks lock at{" "}
-            {formatTimeOfDay(new Date(nextShow.lockTime), nextShow.timezone)}{" "}
-            {getTimezoneAbbr(nextShow.timezone)} on{" "}
-            {parseUTCDate(nextShow.showDate, "MMM d")}
-          </p>
-        )}
-      </div>
-
-      <SongPicker
-        show={{
-          id: nextShow.id,
-          venue: nextShow.venue,
-          city: nextShow.city || "",
-          state: nextShow.state || "",
-          showDate: nextShow.showDate,
-          isComplete: nextShow.isComplete,
-          setCount: nextShow.setCount,
-        }}
-        songs={songs}
-        existingPicks={existingPicks}
-        totalPoints={nextShow.userSubmission?.totalPoints}
-        isLocked={isLocked}
-        hideHeader={true}
-        onSubmitSuccess={fetchData}
-        userId={session?.user?.id}
+    <>
+      <CurrentPickClient
+        show={picker.show}
+        songs={picker.songs}
+        existingPicks={picker.existingPicks}
+        totalPoints={picker.totalPoints}
+        userId={session.user.id}
       />
-      {session?.user?.username && notificationsEnabled === false && (
-        <p className="text-center text-sm text-gray-400">
-          Want a reminder on show day if you haven&apos;t submitted picks yet?
-          Set your notification preferences on{" "}
-          <Link
-            href={`/user/${session.user.username}`}
-            className="text-red-400 underline"
-          >
-            your profile
-          </Link>
-          .
-        </p>
+      {!picker.notificationsEnabled && (
+        <ReminderNudge username={session.user.username} />
       )}
-    </div>
+    </>
   )
 }
