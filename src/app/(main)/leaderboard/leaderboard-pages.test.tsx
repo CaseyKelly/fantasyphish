@@ -47,18 +47,15 @@ beforeEach(() => {
 
 describe("leaderboard history page", () => {
   it("shows an empty state when no closed tour has participants", async () => {
-    db.tour.findMany.mockResolvedValue([
-      {
-        id: "t1",
-        name: "Synced Only",
-        shows: [{ id: "s" }],
-        startDate: new Date(),
-        endDate: null,
-      },
-    ])
-    db.submission.findMany.mockResolvedValue([])
+    db.tour.findMany.mockResolvedValue([])
     render(await HistoryPage())
     expect(screen.getByText("No past tours yet.")).toBeInTheDocument()
+    // Past tours: closed, with a counted submission
+    expect(db.tour.findMany.mock.calls[0][0].where).toMatchObject({
+      status: "CLOSED",
+      shows: { some: { submissions: { some: expect.anything() } } },
+    })
+    expect(db.submission.findMany).not.toHaveBeenCalled()
   })
 
   it("lists past tours with their podium", async () => {
@@ -68,14 +65,14 @@ describe("leaderboard history page", () => {
         name: "Fall Tour",
         startDate: new Date("2024-10-01T00:00:00Z"),
         endDate: new Date("2024-10-31T00:00:00Z"),
-        shows: [{ id: "s1" }, { id: "s2" }],
+        _count: { shows: 2 },
       },
       {
         id: "t2",
         name: "NYE Run",
         startDate: new Date("2024-12-28T00:00:00Z"),
         endDate: null,
-        shows: [{ id: "s3" }],
+        _count: { shows: 1 },
       },
     ])
     const sub = (userId: string, totalPoints: number | null) => ({
@@ -119,7 +116,7 @@ describe("leaderboard history page", () => {
         name: "Summer Tour",
         startDate: new Date("2026-07-01T00:00:00Z"),
         endDate: null,
-        shows: [{ id: "s1" }],
+        _count: { shows: 1 },
       },
     ])
     const sub = (userId: string, totalPoints: number) => ({

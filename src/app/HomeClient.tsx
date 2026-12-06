@@ -36,7 +36,7 @@ interface Tour {
   endDate: string | null
 }
 
-interface Show {
+export interface HomeShow {
   id: string
   venue: string
   city: string
@@ -51,8 +51,8 @@ interface Show {
   tour: Tour | null
 }
 
-export function HomeClient() {
-  const [nextShow, setNextShow] = useState<Show | null>(null)
+/** The landing page; `nextShow` is the current show (see `currentShow()`). */
+export function HomeClient({ nextShow }: { nextShow: HomeShow | null }) {
   const [songs, setSongs] = useState<Song[]>([])
   const [loading, setLoading] = useState(true)
   const isLocked = useShowLock(nextShow)
@@ -66,20 +66,8 @@ export function HomeClient() {
   useEffect(() => {
     async function fetchData() {
       try {
-        const [showRes, songsRes] = await Promise.all([
-          fetch("/api/shows?next=true"),
-          fetch("/api/songs"),
-        ])
-
-        const showData = await showRes.json()
+        const songsRes = await fetch("/api/songs")
         const songsData = await songsRes.json()
-
-        if (showData.nextShow) {
-          setNextShow(showData.nextShow)
-        } else {
-          setNextShow(null)
-        }
-
         setSongs(songsData.songs || [])
       } catch (error) {
         console.error("Error fetching data:", error)

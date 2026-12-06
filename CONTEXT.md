@@ -34,6 +34,28 @@ _Avoid_: Complete, done, finished
 An admin returning a show to locked and not started. Every pick and total is cleared and scoring starts over from the next setlist fetch. Achievements already earned stay. The only way out of Final.
 _Avoid_: Unfinalize, reopen, rescore
 
+### Schedule
+
+**Current show**:
+The earliest show that isn't final, live or still open for picks: the show the game is about right now. A stalled show is skipped.
+_Avoid_: Next show (ambiguous), upcoming show
+
+**Next open show**:
+The earliest show whose picks are still open: not final and its lock time hasn't passed. During a live show this is the one after it.
+_Avoid_: Next show (ambiguous), upcoming show
+
+**Stalled**:
+A show with no setlist 24 hours after its lock time, usually cancelled or postponed. It never becomes final, so it is skipped for the current show and no longer scored, and admins see it on the in-progress shows page.
+_Avoid_: Cancelled (we can't tell), abandoned
+
+**Current tour**:
+The tour the main leaderboard is about. A tour with a live show first, then the most recent completed tour, whose podium stays up until it's closed. Tour status is set by hand.
+_Avoid_: Active tour (that's a status)
+
+**Past tour**:
+A closed tour with at least one counted submission. The history page lists these.
+_Avoid_: Old tour, archived tour
+
 ### Picks
 
 **Submission**:

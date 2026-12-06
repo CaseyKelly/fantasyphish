@@ -1,9 +1,12 @@
-import { prisma } from "@/lib/prisma"
 import { auth } from "@/lib/auth"
 import { Metadata } from "next"
 import LeaderboardClient from "./LeaderboardClient"
-import { withRetry } from "@/lib/db-retry"
-import { lockTimeAheadWhere, lockTimePassedWhere } from "@/lib/show-lock"
+import {
+  currentShow as currentScheduledShow,
+  currentTour,
+  hasPastTours,
+  nextOpenShow,
+} from "@/lib/schedule"
 import {
   getLeaderboard,
   getCurrentOrLastShow,
@@ -30,139 +33,6 @@ interface LeaderboardPageProps {
   searchParams: Promise<{ tourId?: string }>
 }
 
-async function getNextShow() {
-  const now = new Date()
-
-  const nextShow = await withRetry(
-    () =>
-      prisma.show.findFirst({
-        where: {
-          isComplete: false,
-          ...lockTimeAheadWhere(now),
-        },
-        orderBy: { showDate: "asc" },
-        include: {
-          tour: true,
-        },
-      }),
-    { operationName: "find next show (leaderboard)" }
-  )
-
-  return nextShow
-}
-
-async function getCurrentTour() {
-  const now = new Date()
-
-  // Priority order:
-  // 1. COMPLETED tours (manually marked, showing final podium)
-  // 2. ACTIVE tours with locked incomplete shows (tour currently happening)
-  // 3. ACTIVE tours where all shows are complete (awaiting manual COMPLETED status)
-  // 4. ACTIVE tours with any incomplete shows (upcoming tour)
-
-  // 1. Prioritize COMPLETED tours (all shows complete, showing podium)
-  const completedTour = await withRetry(
-    () =>
-      prisma.tour.findFirst({
-        where: {
-          status: "COMPLETED",
-          shows: {
-            some: {}, // Has at least one show
-          },
-        },
-        orderBy: { endDate: "desc" }, // Most recent completed tour first
-        include: {
-          shows: {
-            orderBy: { showDate: "asc" },
-            take: 1,
-          },
-        },
-      }),
-    { operationName: "find completed tour" }
-  )
-
-  if (completedTour) return completedTour
-
-  // 2. Check for ACTIVE tour with locked incomplete shows (tour currently happening)
-  const activeTour = await withRetry(
-    () =>
-      prisma.tour.findFirst({
-        where: {
-          status: "ACTIVE",
-          shows: {
-            some: {
-              isComplete: false,
-              ...lockTimePassedWhere(now),
-            },
-          },
-        },
-        orderBy: { startDate: "asc" },
-        include: {
-          shows: {
-            where: { isComplete: false },
-            orderBy: { showDate: "asc" },
-            take: 1,
-          },
-        },
-      }),
-    { operationName: "find active tour" }
-  )
-
-  if (activeTour) return activeTour
-
-  // 3. Check for ACTIVE tour where all shows are complete (needs manual COMPLETED status update)
-  const finishedActiveTour = await withRetry(
-    () =>
-      prisma.tour.findFirst({
-        where: {
-          status: "ACTIVE",
-          shows: {
-            every: {
-              isComplete: true,
-            },
-          },
-        },
-        orderBy: { endDate: "desc" },
-        include: {
-          shows: {
-            orderBy: { showDate: "asc" },
-            take: 1,
-          },
-        },
-      }),
-    { operationName: "find finished active tour" }
-  )
-
-  if (finishedActiveTour) return finishedActiveTour
-
-  // 4. Fall back to next upcoming ACTIVE tour with incomplete shows
-  // Note: FUTURE tours are excluded - they don't show on leaderboard until activated
-  const upcomingTour = await withRetry(
-    () =>
-      prisma.tour.findFirst({
-        where: {
-          status: "ACTIVE",
-          shows: {
-            some: {
-              isComplete: false,
-            },
-          },
-        },
-        orderBy: { startDate: "asc" },
-        include: {
-          shows: {
-            where: { isComplete: false },
-            orderBy: { showDate: "asc" },
-            take: 1,
-          },
-        },
-      }),
-    { operationName: "find upcoming active tour" }
-  )
-
-  return upcomingTour
-}
-
 export default async function LeaderboardPage({
   searchParams,
 }: LeaderboardPageProps) {
@@ -170,11 +40,14 @@ export default async function LeaderboardPage({
   const params = await searchParams
   const tourId = params.tourId
 
-  const nextShow = await getNextShow()
-  const currentTour = await getCurrentTour()
-  // Prioritize: manual tourId > active tour (locked shows) > next show
-  const currentTourId =
-    tourId || currentTour?.id || nextShow?.tourId || undefined
+  const now = new Date()
+  const [nextShow, tour, showPastTours] = await Promise.all([
+    nextOpenShow(now),
+    currentTour(now),
+    hasPastTours(now),
+  ])
+  // Prioritize: manual tourId > current tour > next open show's tour
+  const currentTourId = tourId || tour?.id || nextShow?.tourId || undefined
   const tourLeaderboard = await getLeaderboard(
     tourSubmissionWhere(currentTourId),
     "find tour leaderboard users"
@@ -189,41 +62,20 @@ export default async function LeaderboardPage({
       )
     : []
 
-  // Show the tour info from the current tour being displayed in the leaderboard
-  const showForDisplay =
-    currentTour && currentTour.shows.length > 0
-      ? {
-          ...currentTour.shows[0],
-          tour: {
-            id: currentTour.id,
-            name: currentTour.name,
-            startDate: currentTour.startDate,
-            endDate: currentTour.endDate,
-            status: currentTour.status,
-          },
-        }
-      : nextShow
-
-  // Check if there are any past tours with data to show
-  const hasPastTours =
-    (await withRetry(
-      () =>
-        prisma.tour.count({
-          where: {
-            status: "CLOSED",
-            shows: {
-              some: {
-                submissions: {
-                  some: {
-                    isScored: true,
-                  },
-                },
-              },
-            },
-          },
-        }),
-      { operationName: "count past tours" }
-    )) > 0
+  // The tour card: the current tour, with its current show as "Next" (none
+  // once the tour is finished); else the next open show and its tour
+  const tourShow = tour
+    ? await currentScheduledShow(now, { tourId: tour.id })
+    : null
+  const showForDisplay = tour
+    ? {
+        venue: tourShow?.venue ?? "",
+        city: tourShow?.city ?? null,
+        state: tourShow?.state ?? null,
+        showDate: tourShow?.showDate ?? tour.startDate,
+        tour,
+      }
+    : nextShow
 
   return (
     <LeaderboardClient
@@ -243,7 +95,7 @@ export default async function LeaderboardPage({
       currentShowSetlist={currentShowSetlist}
       nextShow={showForDisplay}
       currentUserId={session?.user?.id || null}
-      hasPastTours={hasPastTours}
+      hasPastTours={showPastTours}
     />
   )
 }

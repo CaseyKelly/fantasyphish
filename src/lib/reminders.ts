@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma"
 import { withRetry } from "@/lib/db-retry"
 import { sendShowReminderEmail } from "@/lib/email"
 import { sendPushNotification } from "@/lib/push"
-import { lockTimeAheadWhere } from "@/lib/show-lock"
+import { openShowWhere } from "@/lib/schedule"
 import { getStreaksForUsers, STREAK_HIGHLIGHT_MIN } from "@/lib/streaks"
 
 export interface ReminderRunResult {
@@ -32,9 +32,8 @@ export async function sendPickReminders(options?: {
     () =>
       prisma.show.findMany({
         where: {
-          isComplete: false,
+          ...openShowWhere(now),
           showDate: { gte: todayStart, lt: tomorrowStart },
-          ...lockTimeAheadWhere(now),
         },
       }),
     { operationName: "find todays shows for reminders" }
