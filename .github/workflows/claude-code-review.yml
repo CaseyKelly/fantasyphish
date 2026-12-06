@@ -151,9 +151,12 @@ jobs:
 
       # A run can also stop partway with turns used and no error (e.g. it
       # ended its turn while sub-agents were still working), so the real
-      # check is that this run posted or updated the review comment.
+      # check is that this run posted or updated the review comment. Only
+      # when Claude ran at all: the action skips itself (no execution file)
+      # on a PR that changes this workflow, since it only runs the version
+      # on main, and that PR can't be reviewed this way.
       - name: Verify the review was posted
-        if: success()
+        if: success() && steps.review.outputs.execution_file != ''
         env:
           GH_TOKEN: ${{ github.token }}
           STARTED_AT: ${{ steps.start.outputs.at }}
