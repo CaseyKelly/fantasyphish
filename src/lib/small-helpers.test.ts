@@ -10,7 +10,7 @@ import { signIn } from "next-auth/react"
 import { prisma } from "@/lib/prisma"
 import { resetPrismaMock, type PrismaMock } from "@/test-utils/prisma-mock"
 import { shouldRunCronJobs } from "./cron-helpers"
-import { isProduction, isAdminFeaturesEnabled } from "./env"
+import { isProduction } from "./env"
 import { signInWithRetry } from "./auth-client"
 import { cn } from "./cn"
 
@@ -55,10 +55,6 @@ describe("isProduction", () => {
   it("is false for preview deployments", () => {
     vi.stubEnv("VERCEL_ENV", "preview")
     expect(isProduction()).toBe(false)
-  })
-
-  it("always enables admin features", () => {
-    expect(isAdminFeaturesEnabled()).toBe(true)
   })
 })
 

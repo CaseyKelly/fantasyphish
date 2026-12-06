@@ -1,22 +1,14 @@
 import { NextRequest, NextResponse } from "next/server"
-import { auth } from "@/lib/auth"
+import { requireAdmin } from "@/lib/require-admin"
 import { prisma } from "@/lib/prisma"
-import { isAdminFeaturesEnabled } from "@/lib/env"
 
 export async function DELETE(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    // Check admin auth
-    const session = await auth()
-    if (
-      !session?.user?.id ||
-      !session.user.isAdmin ||
-      !isAdminFeaturesEnabled()
-    ) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
+    const guard = await requireAdmin()
+    if (guard instanceof NextResponse) return guard
 
     const { id: submissionId } = await params
 

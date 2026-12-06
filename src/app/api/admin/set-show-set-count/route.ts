@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
-import { auth } from "@/lib/auth"
+import { requireAdmin } from "@/lib/require-admin"
 import { prisma } from "@/lib/prisma"
 import { withRetry } from "@/lib/db-retry"
-import { isAdminFeaturesEnabled } from "@/lib/env"
 import { isShowLocked } from "@/lib/show-lock"
 import {
   getPickUpdateNeeded,
@@ -18,12 +17,8 @@ const setSetCountSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await auth()
-    const isAdmin =
-      session?.impersonating?.originalIsAdmin ?? session?.user?.isAdmin
-    if (!session?.user?.id || !isAdmin || !isAdminFeaturesEnabled()) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
+    const guard = await requireAdmin()
+    if (guard instanceof NextResponse) return guard
 
     const body = await request.json()
     const { showId, setCount } = setSetCountSchema.parse(body)

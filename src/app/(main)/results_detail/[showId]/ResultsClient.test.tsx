@@ -359,7 +359,9 @@ describe("results_detail page", () => {
 
   it("passes admin status to the client", async () => {
     fetchMock.mockReturnValue(new Promise(() => {}))
-    vi.mocked(auth).mockResolvedValue({ user: { isAdmin: true } } as never)
+    vi.mocked(auth).mockResolvedValue({
+      user: { id: "a1", isAdmin: true },
+    } as never)
     const element = await ResultsPage(routeParams({ showId: "show-1" }))
     expect(element.props).toEqual({ showId: "show-1", isAdmin: true })
     vi.mocked(auth).mockResolvedValue(null as never)

@@ -1,25 +1,12 @@
 import { NextResponse } from "next/server"
-import { auth } from "@/lib/auth"
-import { isAdminFeaturesEnabled } from "@/lib/env"
+import { requireAdmin } from "@/lib/require-admin"
 
 export async function POST() {
-  // Only allow in non-production environments
-  if (!isAdminFeaturesEnabled()) {
-    return NextResponse.json(
-      {
-        error: "Impersonation is only available in non-production environments",
-      },
-      { status: 403 }
-    )
-  }
+  // Passes while impersonating a player: requireAdmin() checks the admin
+  const guard = await requireAdmin()
+  if (guard instanceof NextResponse) return guard
+  const { session, adminId, adminUsername } = guard
 
-  const session = await auth()
-
-  if (!session?.user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
-
-  // Check if user is impersonating
   if (!session.impersonating) {
     return NextResponse.json(
       { error: "Not currently impersonating" },
@@ -30,10 +17,6 @@ export async function POST() {
   // Return success - the client will update the session
   return NextResponse.json({
     success: true,
-    originalUser: {
-      id: session.impersonating.originalUserId,
-      username: session.impersonating.originalUsername,
-      isAdmin: session.impersonating.originalIsAdmin,
-    },
+    originalUser: { id: adminId, username: adminUsername, isAdmin: true },
   })
 }

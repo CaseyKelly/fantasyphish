@@ -7,7 +7,6 @@ vi.mock("@/lib/prisma", async () => {
   return { prisma: createPrismaMock() }
 })
 vi.mock("@/lib/auth", () => ({ auth: vi.fn() }))
-vi.mock("@/lib/env", () => ({ isAdminFeaturesEnabled: vi.fn(() => true) }))
 vi.mock("@/lib/phishnet", () => ({ getSetlist: vi.fn() }))
 vi.mock("@/lib/show-scoring", () => ({
   scoreShow: vi.fn(),
@@ -18,7 +17,6 @@ vi.mock("@/lib/reminders", () => ({ sendPickReminders: vi.fn() }))
 
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
-import { isAdminFeaturesEnabled } from "@/lib/env"
 import { getSetlist } from "@/lib/phishnet"
 import { scoreShow } from "@/lib/show-scoring"
 import { sendPushNotification } from "@/lib/push"
@@ -39,11 +37,22 @@ import { GET as listUsers } from "./users/route"
 
 const db = prisma as unknown as PrismaMock
 const authMock = vi.mocked(auth)
-const adminEnabled = vi.mocked(isAdminFeaturesEnabled)
 
 const admin = () =>
   sessionFor({ id: "admin-1", username: "root", isAdmin: true })
 const user = () => sessionFor({ id: "user-1", isAdmin: false })
+/** An admin acting as a player who isn't one */
+const impersonatingAdmin = () =>
+  sessionFor(
+    { id: "u2", username: "bob", isAdmin: false },
+    {
+      impersonating: {
+        originalUserId: "admin-1",
+        originalUsername: "root",
+        originalIsAdmin: true,
+      },
+    }
+  )
 
 function post(path: string, body?: unknown) {
   return makeRequest(path, { method: "POST", body })
@@ -52,7 +61,6 @@ function post(path: string, body?: unknown) {
 beforeEach(() => {
   resetPrismaMock(db)
   vi.clearAllMocks()
-  adminEnabled.mockReturnValue(true)
   authMock.mockResolvedValue(admin())
   vi.spyOn(console, "log").mockImplementation(() => {})
   vi.spyOn(console, "error").mockImplementation(() => {})
@@ -81,7 +89,7 @@ describe("admin auth gate", () => {
 
   it.each(gated)("%s rejects non-admins", async (_name, call) => {
     authMock.mockResolvedValue(user())
-    expect((await call()).status).toBe(401)
+    expect((await call()).status).toBe(403)
   })
 
   it.each(gated)("%s rejects anonymous users", async (_name, call) => {
@@ -90,10 +98,15 @@ describe("admin auth gate", () => {
   })
 
   it.each(gated)(
-    "%s rejects when admin features are off",
+    "%s lets an admin through while impersonating",
     async (_name, call) => {
-      adminEnabled.mockReturnValue(false)
-      expect((await call()).status).toBe(401)
+      authMock.mockResolvedValue(admin())
+      const asAdmin = await call()
+      resetPrismaMock(db)
+      authMock.mockResolvedValue(impersonatingAdmin())
+      const asImpersonatingAdmin = await call()
+      expect([401, 403]).not.toContain(asAdmin.status)
+      expect(asImpersonatingAdmin.status).toBe(asAdmin.status)
     }
   )
 })
@@ -221,11 +234,6 @@ describe("DELETE /api/admin/delete-submission/[id]", () => {
 })
 
 describe("POST /api/admin/impersonate", () => {
-  it("is disabled when admin features are off", async () => {
-    adminEnabled.mockReturnValue(false)
-    expect((await impersonate(post("/x", { userId: "u" }))).status).toBe(403)
-  })
-
   it("requires a session and admin rights", async () => {
     authMock.mockResolvedValue(null as never)
     expect((await impersonate(post("/x", { userId: "u" }))).status).toBe(401)
@@ -290,14 +298,11 @@ describe("POST /api/admin/impersonate", () => {
 })
 
 describe("POST /api/admin/stop-impersonate", () => {
-  it("is disabled when admin features are off", async () => {
-    adminEnabled.mockReturnValue(false)
-    expect((await stopImpersonate()).status).toBe(403)
-  })
-
-  it("requires a session that is impersonating", async () => {
+  it("requires an admin who is impersonating", async () => {
     authMock.mockResolvedValue(null as never)
     expect((await stopImpersonate()).status).toBe(401)
+    authMock.mockResolvedValue(user())
+    expect((await stopImpersonate()).status).toBe(403)
     authMock.mockResolvedValue(admin())
     expect((await stopImpersonate()).status).toBe(400)
   })
@@ -635,6 +640,15 @@ describe("POST /api/admin/test-push", () => {
     })
   })
 
+  it("sends to the admin's own devices while impersonating", async () => {
+    authMock.mockResolvedValue(impersonatingAdmin())
+    db.pushSubscription.findMany.mockResolvedValue([])
+    await testPush()
+    expect(db.pushSubscription.findMany).toHaveBeenCalledWith({
+      where: { userId: "admin-1" },
+    })
+  })
+
   it("returns the error message on failure", async () => {
     db.pushSubscription.findMany.mockRejectedValueOnce(new Error("bad"))
     expect((await (await testPush()).json()).error).toBe("bad")
@@ -661,6 +675,14 @@ describe("POST /api/admin/test-reminders", () => {
     expect(sendPickReminders).toHaveBeenLastCalledWith(undefined)
   })
 
+  it("dry-runs to the admin, not the player they're impersonating", async () => {
+    authMock.mockResolvedValue(impersonatingAdmin())
+    await testReminders(post("/x", { dryRunSelf: true }))
+    expect(sendPickReminders).toHaveBeenLastCalledWith({
+      dryRunUserId: "admin-1",
+    })
+  })
+
   it("returns the error message on failure", async () => {
     vi.mocked(sendPickReminders).mockRejectedValueOnce(new Error("bad"))
     expect((await (await testReminders(post("/x", {}))).json()).error).toBe(
@@ -674,24 +696,15 @@ describe("POST /api/admin/test-reminders", () => {
 })
 
 describe("GET /api/admin/users", () => {
-  it("is disabled when admin features are off", async () => {
-    adminEnabled.mockReturnValue(false)
-    expect((await listUsers()).status).toBe(403)
-  })
-
-  it("requires a session and a database-confirmed admin", async () => {
+  it("requires a session and admin rights", async () => {
     authMock.mockResolvedValue(null as never)
     expect((await listUsers()).status).toBe(401)
-    authMock.mockResolvedValue(admin())
-    db.user.findUnique.mockResolvedValue({ isAdmin: false })
+    authMock.mockResolvedValue(user())
     expect((await listUsers()).status).toBe(403)
   })
 
   it("lists everyone except the original admin", async () => {
-    authMock.mockResolvedValue(
-      sessionFor({ id: "u2" }, { impersonating: { originalUserId: "admin-1" } })
-    )
-    db.user.findUnique.mockResolvedValue({ isAdmin: true })
+    authMock.mockResolvedValue(impersonatingAdmin())
     db.user.findMany.mockResolvedValue([{ id: "u3" }])
     expect(await (await listUsers()).json()).toEqual({ users: [{ id: "u3" }] })
     expect(db.user.findMany.mock.calls[0][0].where).toEqual({

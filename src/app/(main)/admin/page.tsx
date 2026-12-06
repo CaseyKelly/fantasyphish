@@ -1,4 +1,5 @@
 import { auth } from "@/lib/auth"
+import { isAdmin } from "@/lib/admin"
 import { redirect, notFound } from "next/navigation"
 import { Metadata } from "next"
 import Link from "next/link"
@@ -26,15 +27,15 @@ export default async function AdminHubPage() {
     redirect("/login")
   }
 
-  const isAdmin = session.impersonating?.originalIsAdmin ?? session.user.isAdmin
+  const admin = isAdmin(session)
   const isPrivateViewer = session.user.isPrivateViewer
 
-  if (!isAdmin && !isPrivateViewer) {
+  if (!admin && !isPrivateViewer) {
     notFound()
   }
 
   const tools = [
-    ...(isAdmin
+    ...(admin
       ? [
           {
             href: "/admin/usage",

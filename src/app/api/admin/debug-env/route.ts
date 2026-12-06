@@ -1,18 +1,10 @@
 import { NextResponse } from "next/server"
-import { auth } from "@/lib/auth"
-import { isAdminFeaturesEnabled } from "@/lib/env"
+import { requireAdmin } from "@/lib/require-admin"
 
 export async function GET() {
   try {
-    // Check admin auth
-    const session = await auth()
-    if (
-      !session?.user?.id ||
-      !session.user.isAdmin ||
-      !isAdminFeaturesEnabled()
-    ) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
+    const guard = await requireAdmin()
+    if (guard instanceof NextResponse) return guard
 
     // Check if PHISHNET_API_KEY is loaded
     const hasApiKey = !!process.env.PHISHNET_API_KEY

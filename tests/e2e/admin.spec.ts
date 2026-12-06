@@ -241,11 +241,11 @@ test.describe("Admin Authorization", () => {
     await page.click('button[type="submit"]')
     await expect(page).toHaveURL(/\/picks/, { timeout: 10000 })
 
-    // Try to delete the submission via API - should fail with 401
+    // Try to delete the submission via API - should fail with 403
     const response = await page.request.delete(
       `/api/admin/delete-submission/${submission.id}`
     )
-    expect(response.status()).toBe(401)
+    expect(response.status()).toBe(403)
 
     // Verify submission still exists
     const existingSubmission = await prisma.submission.findUnique({
@@ -373,11 +373,11 @@ test.describe("Admin Authorization", () => {
     await page.click('button[type="submit"]')
     await expect(page).toHaveURL(/\/picks/, { timeout: 10000 })
 
-    // Try to reset the show via API - should fail with 401
+    // Try to reset the show via API - should fail with 403
     const response = await page.request.post("/api/admin/reset-show", {
       data: { showId: show.id },
     })
-    expect(response.status()).toBe(401)
+    expect(response.status()).toBe(403)
 
     // Verify show was not reset
     const unchangedShow = await prisma.show.findUnique({
