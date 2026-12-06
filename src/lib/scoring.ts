@@ -1,15 +1,6 @@
 import { PickType } from "@prisma/client"
-import type { PhishNetSetlist } from "@/lib/phishnet"
 import { POINTS, getOpenerSet } from "@/lib/pick-rules"
-import {
-  matchPick,
-  parseSetlist,
-  parseSongsInPlayOrder,
-  songsInPlayOrder,
-  type ParsedSetlist,
-} from "@/lib/setlist-matching"
-
-export { POINTS }
+import { matchPick, type ParsedSetlist } from "@/lib/setlist-matching"
 
 interface PickToScore {
   id: string
@@ -41,19 +32,21 @@ function hasShowMovedPastSet(
   return Object.keys(parsed.setOpeners).some((set) => Number(set) > setNumber)
 }
 
+/**
+ * The points rule: what each pick earns against a setlist so far (see
+ * `parseSetlist()`). Pure, so the same setlist always scores the same way.
+ * `isFinal` settles every slot that never happened as a miss.
+ */
 export function scoreSubmission(
   picks: PickToScore[],
-  setlist: PhishNetSetlist,
+  parsed: ParsedSetlist,
   options: { isFinal?: boolean } = {}
 ): { scoredPicks: ScoredPick[]; totalPoints: number } {
-  // One ordered song list for both where a pick landed and which slots settled
-  const songs = songsInPlayOrder(setlist.songs ?? [])
-  const parsed = parseSongsInPlayOrder(songs)
   const scoredPicks: ScoredPick[] = []
   let totalPoints = 0
 
   for (const pick of picks) {
-    const match = matchPick(pick, songs)
+    const match = matchPick(pick, parsed.songs)
     let wasPlayed: boolean | null = null
     let pointsEarned = 0
 
@@ -94,59 +87,4 @@ export function scoreSubmission(
   }
 
   return { scoredPicks, totalPoints }
-}
-
-export function getPickTypeLabel(pickType: PickType): string {
-  switch (pickType) {
-    case "OPENER":
-      return "Opener"
-    case "ENCORE":
-      return "Encore"
-    case "REGULAR":
-      return "Regular"
-    default:
-      return "Unknown"
-  }
-}
-
-export function getPickTypePoints(pickType: PickType): number {
-  switch (pickType) {
-    case "OPENER":
-      return POINTS.OPENER
-    case "ENCORE":
-      return POINTS.ENCORE
-    case "REGULAR":
-      return POINTS.REGULAR
-    default:
-      return 0
-  }
-}
-
-/**
- * Score submission progressively (handles setlists still being posted)
- */
-export function scoreSubmissionProgressive(
-  picks: PickToScore[],
-  setlist: PhishNetSetlist,
-  previousSongCount: number = 0,
-  options: { isFinal?: boolean } = {}
-): {
-  scoredPicks: ScoredPick[]
-  totalPoints: number
-  currentSongCount: number
-  hasNewSongs: boolean
-} {
-  const parsed = parseSetlist(setlist)
-  const currentSongCount = parsed.allSongs.length
-  const hasNewSongs = currentSongCount > previousSongCount
-
-  // Use existing scoring logic
-  const { scoredPicks, totalPoints } = scoreSubmission(picks, setlist, options)
-
-  return {
-    scoredPicks,
-    totalPoints,
-    currentSongCount,
-    hasNewSongs,
-  }
 }

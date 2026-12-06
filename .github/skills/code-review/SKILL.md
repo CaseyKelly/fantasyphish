@@ -30,7 +30,11 @@ that:
 
 ## Scoring rules and progressive scoring
 
-`src/lib/scoring.ts` and `src/lib/show-scoring.ts` implement the scoring.
+`src/lib/scoring.ts` (`scoreSubmission()`, the pure points rule) and
+`src/lib/show-scoring.ts` (`scoreShow()`, which fetches, scores and
+finalizes, and `resetShow()`) implement the scoring. Routes only call these;
+flag a route that fetches a setlist, scores, or writes pick/submission
+scores itself.
 Points are fixed: each set opener pick (first song of the set it was picked
 for, one opener pick per set) = 3, encore (any encore song) = 3, each regular
 pick played anywhere = 1. An opener/encore pick that misses its slot but is
@@ -48,7 +52,8 @@ max is 17 / 19 / 21 per show. Pick composition rules live in
   copy of the slot rules (e.g. in a page) drifts from what scoring awards.
 - `getSetlist(...)` calls in the scoring path without `{ noCache: true }` —
   cached setlists mean picks stop scoring mid-show.
-- Changes that reset or ignore `Submission.lastSongCount`, or that overwrite
+- Changes that reset or ignore `Submission.lastSongCount` (outside
+  `resetShow()`), or that overwrite
   `Pick.wasPlayed` from `true` back to `false`/`null` on a later scoring pass.
 - Code that treats `Pick.wasPlayed === false` as a final miss. During a live
   show `scoreSubmission()` sets unplayed REGULAR picks to `false` on every

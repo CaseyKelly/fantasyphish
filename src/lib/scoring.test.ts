@@ -1,13 +1,8 @@
 import { describe, it, expect } from "vitest"
-import {
-  scoreSubmission,
-  scoreSubmissionProgressive,
-  getPickTypeLabel,
-  getPickTypePoints,
-  POINTS,
-} from "./scoring"
-import { getMaxPoints } from "./pick-rules"
-import type { PhishNetSetlist, PhishNetSetlistSong } from "./phishnet"
+import { scoreSubmission } from "./scoring"
+import { getMaxPoints, POINTS } from "./pick-rules"
+import { parseSetlist, type ParsedSetlist } from "./setlist-matching"
+import type { PhishNetSetlistSong } from "./phishnet"
 import type { PickType } from "@prisma/client"
 
 function makeSong(
@@ -38,8 +33,9 @@ function makeSong(
   }
 }
 
-function makeSetlist(songs: PhishNetSetlistSong[]): PhishNetSetlist {
-  return {
+/** A setlist as scoring sees it (see `parseSetlist()`) */
+function makeSetlist(songs: PhishNetSetlistSong[]): ParsedSetlist {
+  return parseSetlist({
     showid: 1,
     showdate: "2025-07-04",
     venue: "Test Venue",
@@ -50,7 +46,7 @@ function makeSetlist(songs: PhishNetSetlistSong[]): PhishNetSetlist {
     tour_name: "Summer Tour",
     tourid: 1,
     songs,
-  }
+  })
 }
 
 function pick(
@@ -168,7 +164,7 @@ describe("scoreSubmission", () => {
   })
 
   it("treats a setlist with no song list as not started", () => {
-    const setlist = { ...makeSetlist([]), songs: undefined } as never
+    const setlist = parseSetlist({ songs: undefined } as never)
     const { scoredPicks, totalPoints } = scoreSubmission(
       [pick("p1", "OPENER", "Tweezer"), pick("p2", "REGULAR", "Fee")],
       setlist
@@ -397,57 +393,5 @@ describe("scoreSubmission set openers", () => {
       { isFinal: true }
     )
     expect(scoredPicks.map((p) => p.wasPlayed)).toEqual([false, false])
-  })
-})
-
-describe("scoreSubmissionProgressive", () => {
-  it("reports hasNewSongs true only once song count exceeds previousSongCount", () => {
-    const setlist = makeSetlist([
-      makeSong({ song: "Tweezer", set: "1" }),
-      makeSong({ song: "Sample in a Jar", set: "1" }),
-    ])
-    expect(scoreSubmissionProgressive([], setlist, 2).hasNewSongs).toBe(false)
-    expect(scoreSubmissionProgressive([], setlist, 1).hasNewSongs).toBe(true)
-  })
-
-  it("is idempotent: rescoring with an unchanged setlist returns the same totals", () => {
-    const setlist = makeSetlist([makeSong({ song: "Harry Hood", set: "2" })])
-    const picks = [pick("p1", "REGULAR", "Harry Hood")]
-    const first = scoreSubmissionProgressive(picks, setlist, 0)
-    const second = scoreSubmissionProgressive(
-      picks,
-      setlist,
-      first.currentSongCount
-    )
-    expect(second.totalPoints).toBe(first.totalPoints)
-    expect(second.scoredPicks).toEqual(first.scoredPicks)
-    expect(second.hasNewSongs).toBe(false)
-  })
-
-  it("reflects setlist growth in currentSongCount", () => {
-    const setlist = makeSetlist([
-      makeSong({ song: "Tweezer", set: "1" }),
-      makeSong({ song: "Sample in a Jar", set: "1" }),
-      makeSong({ song: "Harry Hood", set: "2" }),
-    ])
-    const result = scoreSubmissionProgressive([], setlist, 1)
-    expect(result.currentSongCount).toBe(3)
-  })
-})
-
-describe("getPickTypeLabel / getPickTypePoints", () => {
-  it.each([
-    ["OPENER", "Opener", POINTS.OPENER],
-    ["ENCORE", "Encore", POINTS.ENCORE],
-    ["REGULAR", "Regular", POINTS.REGULAR],
-  ] as const)("%s -> %s / %d points", (pickType, label, points) => {
-    expect(getPickTypeLabel(pickType)).toBe(label)
-    expect(getPickTypePoints(pickType)).toBe(points)
-  })
-
-  it("falls back to Unknown/0 for an unrecognized pick type", () => {
-    const bogus = "SOMETHING_ELSE" as PickType
-    expect(getPickTypeLabel(bogus)).toBe("Unknown")
-    expect(getPickTypePoints(bogus)).toBe(0)
   })
 })

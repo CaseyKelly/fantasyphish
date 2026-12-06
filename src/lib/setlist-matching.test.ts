@@ -60,6 +60,7 @@ describe("parseSetlist", () => {
       setOpeners: {},
       encoreSongs: [],
       allSongs: [],
+      songs: [],
     })
   })
 
@@ -68,6 +69,7 @@ describe("parseSetlist", () => {
       setOpeners: {},
       encoreSongs: [],
       allSongs: [],
+      songs: [],
     })
   })
 

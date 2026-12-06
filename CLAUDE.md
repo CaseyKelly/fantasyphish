@@ -71,11 +71,13 @@ Unit tests mock Prisma with `createPrismaMock()` from `src/test-utils/prisma-moc
 
 ### Scoring System (`src/lib/scoring.ts`)
 
-The scoring logic is split between:
+`scoring.ts` is the points rule and nothing else; `show-scoring.ts` does everything around it:
 
-- `scoreSubmission()` - Core scoring logic (opener, encore, regular picks); which setlist song a pick matches comes from `matchPick()` (see Setlist Matching)
-- `scoreSubmissionProgressive()` - Wrapper for progressive updates during shows
-- Progressive scoring tracks `lastSongCount` to detect new songs
+- `scoreSubmission(picks, parseSetlist(setlist), { isFinal })` - Pure: what each pick earns against the setlist so far (opener, encore, regular). Which setlist song a pick matches comes from `matchPick()` (see Setlist Matching)
+- `scoreShow(showOrId, { finalize })` (`src/lib/show-scoring.ts`) - Fetches the setlist fresh from phish.net (`noCache`, UTC date), scores every submission (each submission's picks and total in one transaction) and makes the show final when it's time. Returns `not_found`/`already_final`/`no_setlist` without writing anything. The cron and the admin "Finalize" action are thin callers
+- `findShowsToScore()` - The shows the cron checks, loaded ready for `scoreShow()`
+- `resetShow(showId)` - The admin "Reset": clears every pick, total and the saved setlist in one transaction (see Show State)
+- `Submission.lastSongCount` is each submission's progress marker, so a run that dies partway still rescores the submissions it didn't reach
 - When a show becomes final is decided in `src/lib/show-state.ts` (see Show State)
 
 **Points:**
@@ -170,7 +172,7 @@ A show is **Live** once it has started and isn't final, and **Final** once its r
 - `isReadyToFinalize()` - Final 60 minutes after the last song once there's an encore (`ENCORE_FINAL_DELAY_MS`), or 3 hours after it without one (`NO_ENCORE_FINAL_DELAY_MS`); any setlist change restarts the wait
 - `nextLastSongAt()` - The `lastSongAt` to store after a fetch: now if the songs differ from the saved setlist
 - `scoreShow()` (`src/lib/show-scoring.ts`) is the only way a show becomes final, from the scoring cron or the admin "Finalize" action (`finalize: true`), so a final show always has every pick settled and every submission scored. Never set `isComplete` anywhere else
-- `/api/admin/reset-show` is the only way out of final: it returns the show to locked and not started
+- `resetShow()` (`/api/admin/reset-show`) is the only way out of final: it returns the show to locked and not started, all or nothing
 - The module has no server imports, so client components (the admin countdown) use it too
 
 ### Achievements (`src/lib/achievement-awards.ts`)

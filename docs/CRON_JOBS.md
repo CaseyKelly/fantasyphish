@@ -90,30 +90,29 @@ Becoming final settles every pick and marks every submission scored. This ensure
 
 ### Response Example
 
+One entry per show checked, straight from `scoreShow()` (`src/lib/show-scoring.ts`). A show phish.net has no setlist for yet comes back as `no_setlist` and nothing is written.
+
 ```json
 {
   "success": true,
   "duration": "1195ms",
-  "results": {
-    "progressiveShows": [
-      {
-        "showId": "abc123",
-        "showDate": "2025-12-31",
-        "status": "in_progress",
-        "songCount": 12,
-        "submissionsUpdated": 5
+  "showsProcessed": 2,
+  "results": [
+    {
+      "showId": "abc123",
+      "showDate": "2025-12-31",
+      "status": "live",
+      "songCount": 12,
+      "submissionsProcessed": 8,
+      "submissionsUpdated": 5,
+      "setlist": {
+        "setOpeners": { "1": "Tweezer" },
+        "encoreSongs": [],
+        "allSongs": ["..."]
       }
-    ],
-    "completeShows": [
-      {
-        "showId": "def456",
-        "showDate": "2025-12-30",
-        "status": "completed",
-        "songCount": 28,
-        "submissionsScored": 8
-      }
-    ]
-  }
+    },
+    { "showId": "def456", "showDate": "2026-01-01", "status": "no_setlist" }
+  ]
 }
 ```
 
@@ -122,19 +121,17 @@ Becoming final settles every pick and marks every submission scored. This ensure
 The cron outputs detailed logs to help troubleshoot issues:
 
 ```
-[Score] Cron job started at 2025-12-19T10:00:00.000Z
-[Score] Authorization successful
-[Score] Found 3 shows to check
-[Score] Processing show 2025-12-31 (Madison Square Garden)
-[Score]   ✓ Fetched setlist with 12 songs
-[Score]   Encore detected: true
-[Score]   Current encore count: 2, Previous: 1
-[Score]   ✓ New encore song(s) added (1 → 2) - resetting 60-minute timer
-[Score]   Show complete: false
-[Score]   Updating submission abc123: 10 → 12 songs, 8 points
-[Score]   ✓ Show updated (5/8 submissions had changes)
-[Score] ✓ Complete in 1195ms
-[Score] Summary: 2 progressive, 1 completed
+[Score:POST] Cron job started at 2025-12-31T03:00:00.000Z
+[Score:POST] Found 2 show(s) to check
+[Score:POST] Processing show 2025-12-31 (Madison Square Garden, New York)
+[Score:POST]   ✓ Fetched setlist with 12 song(s)
+[Score:POST]   Openers: Set 1: Tweezer
+[Score:POST]   Encore: N/A
+[Score:POST]   ⏱️  Final in 172m if no more songs (no encore yet)
+[Score:POST]   ✓ Updated submission abc123: 10 → 12 songs, 8 points
+[Score:POST]   ✓ Processed 8 submission(s) (5 updated)
+[Score:POST] ✓ Complete in 1195ms
+[Score:POST] Summary: 1 live, 0 final
 ```
 
 ### Manual Testing

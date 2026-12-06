@@ -1,10 +1,6 @@
 import { NextResponse } from "next/server"
-import { prisma } from "@/lib/prisma"
-import { getSetlist } from "@/lib/phishnet"
-import { formatSetOpeners, parseSetlist } from "@/lib/setlist-matching"
-import { withRetry } from "@/lib/db-retry"
 import { shouldRunCronJobs } from "@/lib/cron-helpers"
-import { scoreShow, showsToScoreWhere } from "@/lib/show-scoring"
+import { findShowsToScore, scoreShow } from "@/lib/show-scoring"
 import { CRON_MONITORS, runMonitoredCron } from "@/lib/cron-monitor"
 
 // Force dynamic rendering and disable caching
@@ -67,72 +63,17 @@ async function scoreShows(startTime: number): Promise<NextResponse> {
 
     // Locked shows that aren't final yet, minus any still without a setlist
     // 24 hours after lock (see showsToScoreWhere)
-    const showsToScore = await withRetry(
-      async () =>
-        prisma.show.findMany({
-          where: showsToScoreWhere(),
-          include: {
-            submissions: {
-              include: {
-                picks: {
-                  include: { song: true },
-                },
-              },
-            },
-          },
-        }),
-      { operationName: "find shows to score" }
-    )
+    const showsToScore = await findShowsToScore()
 
     console.log(`[Score:POST] Found ${showsToScore.length} show(s) to check`)
 
     const results = []
 
     for (const show of showsToScore) {
-      // Extract the date in UTC to avoid timezone conversion
-      const showDateStr = show.showDate.toISOString().split("T")[0]
-      console.log(
-        `[Score:POST] Processing show ${showDateStr} (${show.venue}, ${show.city})`
-      )
-
-      // Use noCache to bypass Next.js cache and get fresh setlist data during shows
-      const setlist = await getSetlist(showDateStr, { noCache: true })
-
-      // Log the API response
-      if (!setlist) {
-        console.log(`[Score:POST]   No setlist data returned from API`)
-        results.push({
-          showId: show.id,
-          showDate: showDateStr,
-          status: "no_setlist",
-          message: "No setlist data available yet",
-        })
-        continue
-      }
-
-      // Log the raw API response for debugging
-      console.log(
-        `[Score:POST]   API Response: ${JSON.stringify(setlist, null, 2)}`
-      )
-
-      // Log parsed songs from setlist
-      const parsedSetlist = parseSetlist(setlist)
-      console.log(
-        `[Score:POST]   ✓ Fetched setlist with ${parsedSetlist.allSongs.length} song(s)`
-      )
-      console.log(`[Score:POST]   Songs: ${parsedSetlist.allSongs.join(", ")}`)
-      console.log(`[Score:POST]   Openers: ${formatSetOpeners(parsedSetlist)}`)
-      console.log(
-        `[Score:POST]   Encore: ${parsedSetlist.encoreSongs.length > 0 ? parsedSetlist.encoreSongs.join(", ") : "N/A"}`
-      )
-
-      const result = await scoreShow(show, setlist, {
-        logPrefix: "[Score:POST]",
-      })
-
+      const result = await scoreShow(show, { logPrefix: "[Score:POST]" })
       results.push({
         showId: show.id,
-        showDate: showDateStr,
+        showDate: show.showDate.toISOString().split("T")[0],
         ...result,
       })
     }

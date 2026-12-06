@@ -7,13 +7,21 @@ vi.mock("@/lib/prisma", async () => {
 vi.mock("@/lib/achievement-awards", () => ({
   awardShowPickAchievements: vi.fn(),
 }))
+vi.mock("@/lib/phishnet", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/phishnet")>()),
+  getSetlist: vi.fn(),
+}))
 
 import { prisma } from "@/lib/prisma"
 import { awardShowPickAchievements } from "@/lib/achievement-awards"
+import { getSetlist } from "@/lib/phishnet"
 import { resetPrismaMock, type PrismaMock } from "@/test-utils/prisma-mock"
 import {
+  findShowsToScore,
+  resetShow,
   scoreShow,
   showsToScoreWhere,
+  type ScoredShow,
   type ShowWithSubmissions,
 } from "./show-scoring"
 import { ENCORE_FINAL_DELAY_MS, NO_ENCORE_FINAL_DELAY_MS } from "./show-state"
@@ -21,6 +29,7 @@ import type { PhishNetSetlist, PhishNetSetlistSong } from "./phishnet"
 
 const db = prisma as unknown as PrismaMock
 const awardMock = vi.mocked(awardShowPickAchievements)
+const getSetlistMock = vi.mocked(getSetlist)
 
 const NOW = new Date("2025-07-05T03:00:00Z")
 
@@ -114,8 +123,19 @@ function makeShow(
   } as unknown as ShowWithSubmissions
 }
 
+/** Scores `show` with phish.net answering `setlist` */
+async function score(
+  show: ShowWithSubmissions,
+  phishnetSetlist: PhishNetSetlist,
+  options?: Parameters<typeof scoreShow>[1]
+): Promise<ScoredShow> {
+  getSetlistMock.mockResolvedValue(phishnetSetlist)
+  return (await scoreShow(show, options)) as ScoredShow
+}
+
 beforeEach(() => {
   resetPrismaMock(db)
+  getSetlistMock.mockReset()
   awardMock.mockReset()
   awardMock.mockResolvedValue([])
   vi.useFakeTimers()
@@ -131,7 +151,7 @@ afterEach(() => {
 
 describe("scoreShow", () => {
   it("scores new songs and starts the timer without making the show final", async () => {
-    const result = await scoreShow(makeShow(), set1Only)
+    const result = await score(makeShow(), set1Only)
 
     expect(result).toMatchObject({
       status: "live",
@@ -158,7 +178,7 @@ describe("scoreShow", () => {
       lastSongAt: new Date(NOW.getTime() - ENCORE_FINAL_DELAY_MS - 60_000),
     })
 
-    const result = await scoreShow(show, withTwoEncores)
+    const result = await score(show, withTwoEncores)
 
     expect(result.status).toBe("live")
     expect(db.show.update).toHaveBeenCalledTimes(1)
@@ -169,7 +189,7 @@ describe("scoreShow", () => {
   it("keeps the timer while the setlist is unchanged", async () => {
     const lastSongAt = new Date(NOW.getTime() - 10 * 60 * 1000)
     const show = makeShow({ setlistJson: withEncore as never, lastSongAt })
-    const result = await scoreShow(show, withEncore)
+    const result = await score(show, withEncore)
     expect(db.show.update.mock.calls[0][0].data.lastSongAt).toEqual(lastSongAt)
     expect(result.status).toBe("live")
   })
@@ -181,7 +201,7 @@ describe("scoreShow", () => {
     })
     show.submissions[0].lastSongCount = 3
 
-    const result = await scoreShow(show, withEncore)
+    const result = await score(show, withEncore)
 
     expect(result.status).toBe("final")
     // No new songs, but the submission wasn't scored yet, so it's finalized
@@ -202,10 +222,10 @@ describe("scoreShow", () => {
         lastSongAt: new Date(NOW.getTime() - ms),
       })
 
-    expect((await scoreShow(at(ENCORE_FINAL_DELAY_MS), set1Only)).status).toBe(
+    expect((await score(at(ENCORE_FINAL_DELAY_MS), set1Only)).status).toBe(
       "live"
     )
-    const result = await scoreShow(at(NO_ENCORE_FINAL_DELAY_MS), set1Only)
+    const result = await score(at(NO_ENCORE_FINAL_DELAY_MS), set1Only)
     expect(result.status).toBe("final")
     // Every pick is settled: the encore pick is a miss, not left unscored
     const picks = db.pick.update.mock.calls.map((c) => c[0].data)
@@ -213,7 +233,7 @@ describe("scoreShow", () => {
   })
 
   it("stays live with no timer while the setlist has no songs", async () => {
-    const result = await scoreShow(makeShow(), setlist([]))
+    const result = await score(makeShow(), setlist([]))
     expect(result.status).toBe("live")
     expect(db.show.update.mock.calls[0][0].data.lastSongAt).toBeNull()
   })
@@ -225,7 +245,7 @@ describe("scoreShow", () => {
     })
     db.submission.update.mockRejectedValue(new Error("db down"))
 
-    await expect(scoreShow(show, withEncore)).rejects.toThrow()
+    await expect(score(show, withEncore)).rejects.toThrow()
     expect(
       db.show.update.mock.calls.some((c) => "isComplete" in c[0].data)
     ).toBe(false)
@@ -239,7 +259,7 @@ describe("scoreShow", () => {
     show.submissions[0].lastSongCount = 2
     const corrected = setlist([song("Tweezer", "1", 1), song("Harpua", "1", 2)])
 
-    const result = await scoreShow(show, corrected)
+    const result = await score(show, corrected)
 
     expect(result.submissionsUpdated).toBe(1)
     expect(db.show.update.mock.calls[0][0].data.lastSongAt).toEqual(NOW)
@@ -251,14 +271,14 @@ describe("scoreShow", () => {
       lastSongAt: new Date(NOW.getTime() - 60_000),
     })
     show.submissions[0].lastSongCount = 2
-    const result = await scoreShow(show, set1Only)
+    const result = await score(show, set1Only)
     expect(result.submissionsUpdated).toBe(0)
     expect(db.submission.update).not.toHaveBeenCalled()
     expect(awardMock).not.toHaveBeenCalled()
   })
 
   it("finalize makes the show final right away", async () => {
-    const result = await scoreShow(makeShow(), set1Only, {
+    const result = await score(makeShow(), set1Only, {
       finalize: true,
       logPrefix: "[Admin]",
     })
@@ -273,7 +293,7 @@ describe("scoreShow", () => {
       { achievement: "Perfect Opener", awarded: 1, skipped: 3 },
       { achievement: "Jackpot", awarded: 1, skipped: 0 },
     ])
-    await scoreShow(makeShow(), set1Only)
+    await score(makeShow(), set1Only)
     expect(console.log).toHaveBeenCalledWith(
       expect.stringContaining("Awarded 2 achievement")
     )
@@ -281,7 +301,7 @@ describe("scoreShow", () => {
 
   it("swallows achievement processing exceptions", async () => {
     awardMock.mockRejectedValueOnce(new Error("kaboom"))
-    const result = await scoreShow(makeShow(), set1Only)
+    const result = await score(makeShow(), set1Only)
     expect(result.submissionsUpdated).toBe(1)
     expect(console.error).toHaveBeenCalledWith(
       expect.stringContaining("Achievement processing error"),
@@ -289,7 +309,7 @@ describe("scoreShow", () => {
     )
 
     awardMock.mockRejectedValueOnce("plain")
-    await scoreShow(makeShow(), set1Only)
+    await score(makeShow(), set1Only)
     expect(console.error).toHaveBeenCalledWith(
       expect.stringContaining("Achievement processing error"),
       "plain"
@@ -299,8 +319,84 @@ describe("scoreShow", () => {
   it("treats a null lastSongCount as zero", async () => {
     const show = makeShow()
     show.submissions[0].lastSongCount = null as unknown as number
-    const result = await scoreShow(show, set1Only)
+    const result = await score(show, set1Only)
     expect(result.submissionsUpdated).toBe(1)
+  })
+})
+
+describe("scoreShow loading and fetching", () => {
+  it("loads a show by id and fetches its setlist fresh by UTC date", async () => {
+    db.show.findUnique.mockResolvedValue(makeShow())
+    getSetlistMock.mockResolvedValue(set1Only)
+
+    const result = await scoreShow("show-1", { finalize: true })
+
+    expect(result.status).toBe("final")
+    expect(db.show.findUnique.mock.calls[0][0].where).toEqual({ id: "show-1" })
+    expect(getSetlistMock).toHaveBeenCalledWith("2025-07-04", {
+      noCache: true,
+    })
+  })
+
+  it("does nothing for an unknown or final show", async () => {
+    db.show.findUnique.mockResolvedValue(null)
+    expect(await scoreShow("nope")).toEqual({ status: "not_found" })
+    expect(await scoreShow(makeShow({ isComplete: true }))).toEqual({
+      status: "already_final",
+    })
+    expect(getSetlistMock).not.toHaveBeenCalled()
+  })
+
+  it("writes nothing while phish.net has no setlist", async () => {
+    getSetlistMock.mockResolvedValue(null)
+    expect(await scoreShow(makeShow())).toEqual({ status: "no_setlist" })
+    expect(db.show.update).not.toHaveBeenCalled()
+  })
+
+  it("saves each submission's picks and total in one transaction", async () => {
+    await score(makeShow(), set1Only)
+    expect(db.$transaction).toHaveBeenCalledTimes(1)
+    expect(db.$transaction.mock.calls[0][0]).toHaveLength(3)
+  })
+})
+
+describe("findShowsToScore", () => {
+  it("loads the shows to score with their submissions and picks", async () => {
+    db.show.findMany.mockResolvedValue([makeShow()])
+    expect(await findShowsToScore(NOW)).toHaveLength(1)
+    const query = db.show.findMany.mock.calls[0][0]
+    expect(query.where).toEqual(showsToScoreWhere(NOW))
+    expect(query.include.submissions.include.picks.include.song).toBe(true)
+  })
+})
+
+describe("resetShow", () => {
+  it("returns null for an unknown show", async () => {
+    db.show.findUnique.mockResolvedValue(null)
+    expect(await resetShow("nope")).toBeNull()
+    expect(db.$transaction).not.toHaveBeenCalled()
+  })
+
+  it("clears every pick, submission and the show in one transaction", async () => {
+    db.show.findUnique.mockResolvedValue({ id: "show-1" })
+    db.pick.updateMany.mockResolvedValue({ count: 26 })
+    db.submission.updateMany.mockResolvedValue({ count: 2 })
+
+    expect(await resetShow("show-1")).toEqual({ submissionsReset: 2 })
+
+    expect(db.$transaction).toHaveBeenCalledTimes(1)
+    expect(db.pick.updateMany).toHaveBeenCalledWith({
+      where: { submission: { showId: "show-1" } },
+      data: { wasPlayed: null, pointsEarned: 0 },
+    })
+    expect(db.submission.updateMany).toHaveBeenCalledWith({
+      where: { showId: "show-1" },
+      data: { totalPoints: 0, lastSongCount: 0, isScored: false },
+    })
+    expect(db.show.update.mock.calls[0][0]).toMatchObject({
+      where: { id: "show-1" },
+      data: { lastSongAt: null, isComplete: false, fetchedAt: null },
+    })
   })
 })
 

@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { requireAdmin } from "@/lib/require-admin"
-import { prisma } from "@/lib/prisma"
-import { getSetlist } from "@/lib/phishnet"
-import { scoreShow, showWithSubmissionsInclude } from "@/lib/show-scoring"
+import { scoreShow } from "@/lib/show-scoring"
 import { isShowId } from "@/lib/show-id"
 
 export async function POST(request: NextRequest) {
@@ -21,42 +19,29 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "showId is required" }, { status: 400 })
     }
 
-    const show = await prisma.show.findUnique({
-      where: { id: showId },
-      include: showWithSubmissionsInclude,
-    })
-
-    if (!show) {
-      return NextResponse.json({ error: "Show not found" }, { status: 404 })
-    }
-
-    // Logged from the stored show, not the request body
-    console.log(`[Admin:FinalizeShow] Finalizing show ${show.id}`)
-
-    if (show.isComplete) {
-      return NextResponse.json(
-        { error: "Show is already final" },
-        { status: 400 }
-      )
-    }
-
-    const showDateStr = show.showDate.toISOString().split("T")[0]
-    const setlist = await getSetlist(showDateStr, { noCache: true })
-
-    if (!setlist) {
-      return NextResponse.json(
-        { error: "No setlist data available yet" },
-        { status: 400 }
-      )
-    }
-
-    const result = await scoreShow(show, setlist, {
+    const result = await scoreShow(showId, {
       finalize: true,
       logPrefix: "[Admin:FinalizeShow]",
     })
 
+    switch (result.status) {
+      case "not_found":
+        return NextResponse.json({ error: "Show not found" }, { status: 404 })
+      case "already_final":
+        return NextResponse.json(
+          { error: "Show is already final" },
+          { status: 400 }
+        )
+      case "no_setlist":
+        return NextResponse.json(
+          { error: "No setlist data available yet" },
+          { status: 400 }
+        )
+    }
+
+    // showId passed isShowId(), so it's safe to log
     console.log(
-      `[Admin:FinalizeShow] ✓ Show ${show.id} finalized (${result.submissionsUpdated}/${result.submissionsProcessed} submissions finalized)`
+      `[Admin:FinalizeShow] ✓ Show ${showId} finalized (${result.submissionsUpdated}/${result.submissionsProcessed} submissions finalized)`
     )
 
     return NextResponse.json({
