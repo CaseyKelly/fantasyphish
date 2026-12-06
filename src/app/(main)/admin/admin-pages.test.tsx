@@ -995,6 +995,28 @@ describe("tours", () => {
     expect(screen.getByText(/1 player$/)).toBeInTheDocument()
   })
 
+  it("with no active tour, lets the next tour activate behind the completed one", async () => {
+    vi.mocked(tourStatus.getTourSummaries).mockResolvedValue([
+      summary({ id: "done", name: "Fall Tour", status: "COMPLETED" }),
+      summary({
+        id: "next",
+        name: "NYE Run",
+        status: "FUTURE",
+        finalShowCount: 0,
+        playerCount: 0,
+      }),
+    ])
+    authMock.mockResolvedValueOnce(admin)
+    vi.mocked(confirm).mockReturnValueOnce(false)
+    render(await AdminToursPage())
+
+    expect(screen.getByRole("button", { name: "Close" })).toBeEnabled()
+    fireEvent.click(screen.getByRole("button", { name: "Activate" }))
+    expect(vi.mocked(confirm).mock.calls[0][0]).toContain(
+      "once its first show locks or you close Fall Tour"
+    )
+  })
+
   it("says so when no tour is upcoming or active", () => {
     render(
       <ToursClient tours={[]} activeTourName={null} completedTourName={null} />

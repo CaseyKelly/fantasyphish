@@ -141,9 +141,12 @@ export default function ToursClient({
   const router = useRouter()
   const [busyId, setBusyId] = useState<string | null>(null)
 
-  const openTours = tours.filter((tour) => tour.status !== "CLOSED")
+  // Every tour but a closed one has a next step
+  const openTours = tours.filter(
+    (tour): tour is TourRow & { action: TourAction } => tour.action !== null
+  )
   // Most recent first: the one just closed is the one worth seeing
-  const closedTours = tours.filter((tour) => tour.status === "CLOSED").reverse()
+  const closedTours = tours.filter((tour) => tour.action === null).reverse()
 
   const handleAction = async (tour: TourRow, action: TourAction) => {
     const confirmed = confirm(
@@ -192,7 +195,7 @@ export default function ToursClient({
 
       <div className="space-y-3">
         {openTours.map((tour) => {
-          const button = tour.action ? ACTION_BUTTON[tour.action] : null
+          const button = ACTION_BUTTON[tour.action]
           const busy = busyId === tour.id
           return (
             <Card key={tour.id} className="border-2 border-[#4a6b7d]/60">
@@ -233,25 +236,23 @@ export default function ToursClient({
                   )}
                 </div>
 
-                {button && tour.action && (
-                  <button
-                    onClick={() => handleAction(tour, tour.action!)}
-                    disabled={busy || tour.blocker !== null}
-                    className="inline-flex items-center gap-2 px-4 py-2 bg-blue-500/20 hover:bg-blue-500/30 text-blue-400 hover:text-blue-300 rounded-lg border-2 border-blue-500/30 hover:border-blue-500/50 transition-all disabled:opacity-50 disabled:cursor-not-allowed font-medium"
-                  >
-                    {busy ? (
-                      <>
-                        <LoadingDonut size="xs" color="currentColor" />
-                        {button.busy}
-                      </>
-                    ) : (
-                      <>
-                        <button.icon className="h-4 w-4" />
-                        {button.label}
-                      </>
-                    )}
-                  </button>
-                )}
+                <button
+                  onClick={() => handleAction(tour, tour.action)}
+                  disabled={busy || tour.blocker !== null}
+                  className="inline-flex items-center gap-2 px-4 py-2 bg-blue-500/20 hover:bg-blue-500/30 text-blue-400 hover:text-blue-300 rounded-lg border-2 border-blue-500/30 hover:border-blue-500/50 transition-all disabled:opacity-50 disabled:cursor-not-allowed font-medium"
+                >
+                  {busy ? (
+                    <>
+                      <LoadingDonut size="xs" color="currentColor" />
+                      {button.busy}
+                    </>
+                  ) : (
+                    <>
+                      <button.icon className="h-4 w-4" />
+                      {button.label}
+                    </>
+                  )}
+                </button>
               </CardContent>
             </Card>
           )
