@@ -5,7 +5,7 @@ import { isAdminFeaturesEnabled } from "@/lib/env"
 import { Metadata } from "next"
 import ResultsClient from "./ResultsClient"
 import { withRetry } from "@/lib/db-retry"
-import { hasLockTimePassed } from "@/lib/show-lock"
+import { playerStats } from "@/lib/player-stats"
 
 export const metadata: Metadata = {
   title: "Results",
@@ -42,35 +42,18 @@ async function getResults(userId: string) {
     { operationName: "find user results" }
   )
 
-  // Include submissions that are either scored OR past their lock time
-  const now = new Date()
-  const scoredSubmissions = submissions.filter(
-    (s) => s.isScored || hasLockTimePassed(s.show, now)
-  )
-  const totalPoints = scoredSubmissions.reduce(
-    (sum, s) => sum + (s.totalPoints || 0),
-    0
-  )
-  const totalPicks = scoredSubmissions.length * 13
-  const correctPicks = scoredSubmissions.reduce(
-    (sum, s) => sum + s.picks.filter((p) => p.wasPlayed).length,
-    0
-  )
+  const stats = playerStats(submissions)
 
   return {
     submissions,
     stats: {
       totalSubmissions: submissions.length,
-      scoredSubmissions: scoredSubmissions.length,
-      totalPoints,
-      avgPoints:
-        scoredSubmissions.length > 0
-          ? Math.round((totalPoints / scoredSubmissions.length) * 10) / 10
-          : 0,
-      correctPicks,
-      totalPicks,
-      accuracy:
-        totalPicks > 0 ? Math.round((correctPicks / totalPicks) * 100) : 0,
+      scoredSubmissions: stats.showsPlayed,
+      totalPoints: stats.totalPoints,
+      avgPoints: stats.avgPoints,
+      correctPicks: stats.correctPicks,
+      totalPicks: stats.totalPicks,
+      accuracy: stats.accuracy,
     },
   }
 }

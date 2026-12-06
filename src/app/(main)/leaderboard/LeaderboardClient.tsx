@@ -49,7 +49,6 @@ interface LeaderboardEntry {
   totalPoints: number
   showsPlayed: number
   avgPoints: number
-  accuracy: number
   rank: number
   showStreak: number | null
   picksByShow: ShowPicks[]

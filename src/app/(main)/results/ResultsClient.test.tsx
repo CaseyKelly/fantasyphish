@@ -273,8 +273,8 @@ describe("results page", () => {
       totalPoints: 6,
       avgPoints: 3,
       correctPicks: 2,
-      totalPicks: 26,
-      accuracy: 8,
+      totalPicks: 3,
+      accuracy: 67,
     })
   })
 
