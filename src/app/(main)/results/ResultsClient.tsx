@@ -289,11 +289,6 @@ export default function ResultsClient({
                   <div>
                     <h2 className="font-semibold text-white text-lg">
                       {submission.show.venue}
-                      {submission.show.venue.includes("Test Venue") && (
-                        <span className="ml-2 inline-flex items-center px-2 py-1 rounded-full text-xs bg-purple-500/20 text-purple-300 border border-purple-500/30">
-                          Test
-                        </span>
-                      )}
                     </h2>
                     <div className="flex items-center space-x-4 text-sm text-slate-400 mt-1">
                       <span className="flex items-center">

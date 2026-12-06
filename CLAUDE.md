@@ -118,7 +118,7 @@ A show's lock time is its override, else 7 PM in the venue's timezone. A show is
 
 The live leaderboard, tour history (`/leaderboard/history`) and `scripts/complete-tour.ts` all rank players the same way (terms are defined in `CONTEXT.md`):
 
-- `tourSubmissionWhere()` - What counts: scored submissions, plus unscored ones whose lock time has passed; test venues never count
+- `tourSubmissionWhere()` - What counts: scored submissions, plus unscored ones whose lock time has passed
 - `rankStandings()` - Competition ranking: ties share a rank and the next rank skips (1, 1, 3), no tiebreakers
 - `isOnPodium()` - Ranks 1-3, so a tie can put more than three players on the podium
 - `getTourStandings()` - A tour's ranked standings; history recomputes these on every request (nothing is stored when a tour closes)
@@ -167,7 +167,7 @@ A show is **Live** once it has started and isn't final, and **Final** once its r
 
 ### Achievements (`src/lib/achievement-awards.ts`)
 
-An achievement is earned once and kept for good (terms are defined in `CONTEXT.md`): nothing takes one away, not even resetting the show it came from. Shows at test venues never earn one. Definitions live in `src/lib/achievements.ts`.
+An achievement is earned once and kept for good (terms are defined in `CONTEXT.md`): nothing takes one away, not even resetting the show it came from. Definitions live in `src/lib/achievements.ts`.
 
 - `grantAchievement()` - The only way a player gets an achievement. It refreshes the achievement row from its definition, then inserts with `skipDuplicates`, so it is safe to repeat. Takes one player or many
 - `earnAchievement()` - One player earning one achievement for something they just did (poll vote, notifications, Donut Catch). Never throws; a failure is logged, and the daily cron catches it up for achievements it has a rule for
@@ -177,6 +177,10 @@ An achievement is earned once and kept for good (terms are defined in `CONTEXT.m
 - `tourPlacementAchievement()` - The achievement for a podium rank in a tour, granted by `scripts/complete-tour.ts`
 
 The daily cron (`/api/award-achievements`) checks every rule-based achievement (show picks, `PLAYER_RULES`, streak milestones) whether or not a tour is active, so it backfills new ones and catches inline awards that failed. Streak milestones are awarded only there. Manual grants (Founding Member, NYE Run, Fee-dback, tour placements) have no rule, so the cron doesn't check them.
+
+### No Test Shows
+
+Every show is real and counts everywhere: Standings, stats, streaks, achievements, reminders. There is no test-show flag or venue-name rule, so never add one (see `docs/adr/0001-no-test-shows.md`). To try something out with a fake show, use a Vercel preview deployment, whose Neon database is its own clone of prod. E2e fixtures may still be named "Test Venue …", but that's just a label.
 
 ### Database Schema (Prisma)
 
@@ -387,4 +391,4 @@ Default five-role vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `
 
 ### Domain docs
 
-Single-context: the root `CONTEXT.md` glossary plus `docs/adr/` (not created yet; made when the first decision is recorded). See `docs/agents/domain.md`.
+Single-context: the root `CONTEXT.md` glossary plus the decisions in `docs/adr/`. See `docs/agents/domain.md`.

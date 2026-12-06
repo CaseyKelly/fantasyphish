@@ -27,12 +27,11 @@ beforeEach(() => {
 })
 
 describe("tourSubmissionWhere", () => {
-  it("builds the no-tour OR branch (all scored, or locked-in-unscored) plus the test-venue exclusion", () => {
+  it("builds the no-tour OR branch (all scored, or locked-in-unscored)", () => {
     const where = tourSubmissionWhere(undefined)
     expect(where.OR).toHaveLength(2)
     expect(where.OR).toContainEqual({ isScored: true })
     expect(where.OR?.[1]).toMatchObject({ isScored: false })
-    expect(where.NOT).toEqual({ show: { venue: { contains: "Test Venue" } } })
   })
 
   it("scopes both OR branches to the given tour when tourId is provided", () => {
@@ -45,18 +44,16 @@ describe("tourSubmissionWhere", () => {
       isScored: false,
       show: expect.objectContaining({ tourId: "tour-123" }),
     })
-    expect(where.NOT).toEqual({ show: { venue: { contains: "Test Venue" } } })
   })
 })
 
 describe("showSubmissionWhere", () => {
-  it("scopes to the given show and includes the same OR/NOT structure", () => {
+  it("scopes to the given show and includes the same OR structure", () => {
     const where = showSubmissionWhere("show-456")
     expect(where.showId).toBe("show-456")
     expect(where.OR).toHaveLength(2)
     expect(where.OR).toContainEqual({ isScored: true })
     expect(where.OR?.[1]).toMatchObject({ isScored: false })
-    expect(where.NOT).toEqual({ show: { venue: { contains: "Test Venue" } } })
   })
 })
 

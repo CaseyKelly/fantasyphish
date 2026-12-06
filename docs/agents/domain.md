@@ -7,7 +7,7 @@ How the engineering skills should consume this repo's domain documentation when 
 - **`CONTEXT.md`** at the repo root: the glossary of FantasyPhish terms (lock time, started, and so on).
 - **`docs/adr/`**: read ADRs that touch the area you're about to work in.
 
-`docs/adr/` doesn't exist yet. If it (or any ADR you expect) is missing, **proceed silently**: don't flag its absence or suggest creating it upfront. The `/domain-modeling` skill (reached via `/grill-with-docs` and `/improve-codebase-architecture`) creates it when a decision actually gets recorded.
+If an ADR you expect is missing, **proceed silently**: don't flag its absence or suggest creating it upfront. The `/domain-modeling` skill (reached via `/grill-with-docs` and `/improve-codebase-architecture`) adds one when a decision actually gets recorded.
 
 ## File structure
 

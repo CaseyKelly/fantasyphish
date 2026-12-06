@@ -12,14 +12,6 @@ export interface StreakStats {
 // worth protecting.
 export const STREAK_HIGHLIGHT_MIN = 3
 
-// Shows at venues containing this marker are test fixtures; they never count
-// toward (or break) a streak, matching leaderboard filtering.
-export const TEST_VENUE_MARKER = "Test Venue"
-
-export function isTestVenue(venue: string): boolean {
-  return venue.includes(TEST_VENUE_MARKER)
-}
-
 /**
  * Compute current and best show streaks from the ordered list of locked
  * shows (oldest first) and the set of show IDs the user submitted picks for.
@@ -54,10 +46,7 @@ export async function getLockedShowIds(
   const shows = await withRetry(
     () =>
       prisma.show.findMany({
-        where: {
-          ...lockTimePassedWhere(now),
-          NOT: { venue: { contains: TEST_VENUE_MARKER } },
-        },
+        where: lockTimePassedWhere(now),
         select: { id: true },
         orderBy: { showDate: "asc" },
       }),

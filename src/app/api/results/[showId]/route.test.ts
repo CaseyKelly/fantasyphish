@@ -66,13 +66,6 @@ describe("GET /api/results/[showId]", () => {
     expect((await get()).status).toBe(404)
   })
 
-  it("hides test shows from non-admins but not admins", async () => {
-    db.show.findUnique.mockResolvedValue({ ...baseShow, venue: "Test Venue" })
-    expect((await get()).status).toBe(404)
-    authMock.mockResolvedValue(sessionFor({ isAdmin: true }))
-    expect((await get()).status).toBe(200)
-  })
-
   it("404s when the user has no submission", async () => {
     db.show.findUnique.mockResolvedValue({ ...baseShow, submissions: [] })
     const res = await get()

@@ -140,13 +140,12 @@ describe("sendPickReminders", () => {
     expect(emailMock.mock.calls[0][1].lockTime).toEqual(show.lockTime)
   })
 
-  it("skips streak lookups for test venues and scopes dry runs to one user", async () => {
-    db.show.findMany.mockResolvedValue([{ ...show, venue: "Test Venue 1" }])
+  it("scopes dry runs to one user", async () => {
+    db.show.findMany.mockResolvedValue([show])
     db.user.findMany.mockResolvedValue([])
 
     await sendPickReminders({ dryRunUserId: "u9" })
 
-    expect(streaksMock).not.toHaveBeenCalled()
     expect(db.user.findMany.mock.calls[0][0].where.id).toBe("u9")
   })
 })

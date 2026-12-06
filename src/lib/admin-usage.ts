@@ -1,6 +1,5 @@
 import { prisma } from "@/lib/prisma"
 import { withRetry } from "@/lib/db-retry"
-import { excludeTestShows } from "@/lib/test-filters"
 import { getStreaksForAllUsers } from "@/lib/streaks"
 
 export interface UsageOverview {
@@ -47,7 +46,7 @@ export async function getUsageOverview(): Promise<UsageOverview> {
         prisma.user.count({ where: { emailPickReminders: true } }),
         prisma.pushSubscription.groupBy({ by: ["userId"] }),
         prisma.easterEggScore.count(),
-        prisma.submission.count({ where: { show: excludeTestShows } }),
+        prisma.submission.count(),
         prisma.user.count({
           where: { lastLoginAt: { gte: recentLoginSince } },
         }),
@@ -106,7 +105,7 @@ export async function getUserEngagementRows(): Promise<UserEngagementRow[]> {
             emailPickReminders: true,
             _count: {
               select: {
-                submissions: { where: { show: excludeTestShows } },
+                submissions: true,
                 achievements: true,
                 pushSubscriptions: true,
               },
@@ -116,7 +115,6 @@ export async function getUserEngagementRows(): Promise<UserEngagementRow[]> {
         }),
         prisma.submission.groupBy({
           by: ["userId"],
-          where: { show: excludeTestShows },
           _max: { createdAt: true },
         }),
         prisma.easterEggScore.findMany({
@@ -163,7 +161,6 @@ export async function getShowParticipation(): Promise<ShowParticipationRow[]> {
     () =>
       Promise.all([
         prisma.show.findMany({
-          where: excludeTestShows,
           orderBy: { showDate: "desc" },
           take: 25,
           select: {

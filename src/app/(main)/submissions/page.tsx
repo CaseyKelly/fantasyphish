@@ -5,7 +5,6 @@ import { Metadata } from "next"
 import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
 import { withRetry } from "@/lib/db-retry"
-import { excludeTestShows } from "@/lib/test-filters"
 import { isPrivateViewerOwner } from "@/lib/private-access"
 import { parseUTCDate } from "@/lib/date-utils"
 import { getOpenerLabel, getOpenerSet } from "@/lib/pick-rules"
@@ -33,7 +32,7 @@ export default async function SubmissionsPage() {
   const nextShow = await withRetry(
     () =>
       prisma.show.findFirst({
-        where: { isComplete: false, ...excludeTestShows },
+        where: { isComplete: false },
         orderBy: { showDate: "asc" },
       }),
     { operationName: "find next show for submissions viewer" }
