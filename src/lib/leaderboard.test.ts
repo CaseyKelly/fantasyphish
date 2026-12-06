@@ -26,34 +26,31 @@ beforeEach(() => {
   resetPrismaMock(db)
 })
 
+// The counted rule, as countedSubmissionWhere() builds it at any moment
+const COUNTED = {
+  OR: [
+    { isScored: true },
+    { isScored: false, show: { lockTime: { lte: expect.any(Date) } } },
+  ],
+}
+
 describe("tourSubmissionWhere", () => {
-  it("builds the no-tour OR branch (all scored, or locked-in-unscored)", () => {
-    const where = tourSubmissionWhere(undefined)
-    expect(where.OR).toHaveLength(2)
-    expect(where.OR).toContainEqual({ isScored: true })
-    expect(where.OR?.[1]).toMatchObject({ isScored: false })
+  it("is the counted rule when no tour is given", () => {
+    expect(tourSubmissionWhere(undefined)).toEqual(COUNTED)
   })
 
-  it("scopes both OR branches to the given tour when tourId is provided", () => {
-    const where = tourSubmissionWhere("tour-123")
-    expect(where.OR).toContainEqual({
-      isScored: true,
-      show: { tourId: "tour-123" },
-    })
-    expect(where.OR?.[1]).toMatchObject({
-      isScored: false,
-      show: expect.objectContaining({ tourId: "tour-123" }),
+  it("narrows the counted rule to the given tour", () => {
+    expect(tourSubmissionWhere("tour-123")).toEqual({
+      AND: [COUNTED, { show: { tourId: "tour-123" } }],
     })
   })
 })
 
 describe("showSubmissionWhere", () => {
-  it("scopes to the given show and includes the same OR structure", () => {
-    const where = showSubmissionWhere("show-456")
-    expect(where.showId).toBe("show-456")
-    expect(where.OR).toHaveLength(2)
-    expect(where.OR).toContainEqual({ isScored: true })
-    expect(where.OR?.[1]).toMatchObject({ isScored: false })
+  it("narrows the counted rule to the given show", () => {
+    expect(showSubmissionWhere("show-456")).toEqual({
+      AND: [COUNTED, { showId: "show-456" }],
+    })
   })
 })
 
@@ -65,9 +62,11 @@ describe("getLeaderboard", () => {
     played: (boolean | null)[]
   ) {
     return {
+      isScored: true,
       totalPoints,
       show: {
         id: showId,
+        lockTime: new Date(showDate),
         showDate: new Date(showDate),
         venue: "V",
         city: null,
@@ -126,7 +125,6 @@ describe("getLeaderboard", () => {
     const alice = board[0]
     expect(alice.showsPlayed).toBe(2)
     expect(alice.avgPoints).toBe(4.5)
-    expect(alice.accuracy).toBe(Math.round((3 / 26) * 100))
     expect(alice.showStreak).toBe(3)
     expect(alice.picksByShow.map((p) => p.show.id)).toEqual(["s2", "s1"])
     expect(alice.picksByShow[1].picks[2]).toEqual({
@@ -146,7 +144,11 @@ describe("getLeaderboard", () => {
     db.show.findMany.mockResolvedValue([])
     db.submission.findMany.mockResolvedValue([])
     const [entry] = await getLeaderboard({}, "test")
-    expect(entry).toMatchObject({ avgPoints: 0, accuracy: 0, totalPoints: 0 })
+    expect(entry).toMatchObject({
+      avgPoints: 0,
+      showsPlayed: 0,
+      totalPoints: 0,
+    })
   })
 })
 

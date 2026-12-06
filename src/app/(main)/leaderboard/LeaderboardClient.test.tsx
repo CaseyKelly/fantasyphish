@@ -101,7 +101,6 @@ function entry(
     totalPoints,
     showsPlayed: 2,
     avgPoints: totalPoints / 2,
-    accuracy: 50,
     rank,
     showStreak: null,
     picksByShow: [showPicks(`${userId}-s1`, 4, totalPoints)],

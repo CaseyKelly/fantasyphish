@@ -46,10 +46,20 @@ _Avoid_: Hit, correct
 An opener pick whose song opened the set it was picked for, or an encore pick whose song was in the encore. It earns the full 3 points; a pick played outside its slot earns 1, like a regular pick.
 _Avoid_: Perfect, exact
 
+### Stats
+
+**Counted**:
+A submission that counts toward a player's stats and the standings: it has been scored, or its show's lock time has passed.
+_Avoid_: Scored, final
+
+**Accuracy**:
+The share of a player's counted picks that were played, anywhere in the show.
+_Avoid_: Hit rate (that's one pick type's rate on the profile)
+
 ### Standings
 
 **Standings**:
-Everyone who played a tour, ordered by total points.
+Everyone with a counted submission in a tour, ordered by total points.
 _Avoid_: Leaderboard (that's the page), results
 
 **Rank**:

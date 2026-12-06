@@ -19,14 +19,14 @@ import { NotificationSettings } from "@/components/NotificationSettings"
 import { notFound } from "next/navigation"
 import { Metadata } from "next"
 import { withRetry } from "@/lib/db-retry"
-import {
-  hasLockTimePassed,
-  lockTimeAheadWhere,
-  lockTimePassedWhere,
-} from "@/lib/show-lock"
+import { lockTimeAheadWhere, lockTimePassedWhere } from "@/lib/show-lock"
 import { auth } from "@/lib/auth"
 import { getStreaksForUsers } from "@/lib/streaks"
-import { computePickBreakdown, type PickTypeStat } from "@/lib/profile-stats"
+import {
+  pickBreakdown,
+  playerStats,
+  type PickTypeStat,
+} from "@/lib/player-stats"
 
 // How far ahead an unlocked show counts as "tonight" for the keep-your-streak
 // prompt on your own profile.
@@ -141,32 +141,8 @@ async function getUserProfile(username: string) {
   const emailPickReminders = user.emailPickReminders
   const emailVerified = !!user.emailVerified
 
-  // Include submissions that are either scored OR past their lock time
-  const scoredOrLockedSubmissions = user.submissions.filter(
-    (s) => s.isScored || hasLockTimePassed(s.show, now)
-  )
-
-  const totalPoints = scoredOrLockedSubmissions.reduce(
-    (sum, s) => sum + (s.totalPoints || 0),
-    0
-  )
-  const totalPicks = scoredOrLockedSubmissions.length * 13
-  const correctPicks = scoredOrLockedSubmissions.reduce(
-    (sum, sub) => sum + sub.picks.filter((p) => p.wasPlayed).length,
-    0
-  )
-
-  // Find best show (highest points)
-  const bestShow =
-    scoredOrLockedSubmissions.length > 0
-      ? scoredOrLockedSubmissions.reduce((best, current) => {
-          return (current.totalPoints || 0) > (best.totalPoints || 0)
-            ? current
-            : best
-        })
-      : null
-
-  const pickBreakdown = computePickBreakdown(scoredOrLockedSubmissions)
+  const stats = playerStats(user.submissions, now)
+  const { bestShow } = stats
 
   return {
     username: user.username,
@@ -174,22 +150,17 @@ async function getUserProfile(username: string) {
     emailPickReminders,
     emailVerified,
     stats: {
-      totalShows: scoredOrLockedSubmissions.length,
-      totalPoints,
-      avgPoints:
-        scoredOrLockedSubmissions.length > 0
-          ? Math.round((totalPoints / scoredOrLockedSubmissions.length) * 10) /
-            10
-          : 0,
-      accuracy:
-        totalPicks > 0 ? Math.round((correctPicks / totalPicks) * 100) : 0,
-      correctPicks,
-      totalPicks,
+      totalShows: stats.showsPlayed,
+      totalPoints: stats.totalPoints,
+      avgPoints: stats.avgPoints,
+      accuracy: stats.accuracy,
+      correctPicks: stats.correctPicks,
+      totalPicks: stats.totalPicks,
       currentStreak: streak.current,
       bestStreak: streak.best,
     },
     streakAtRiskShow,
-    pickBreakdown,
+    pickBreakdown: pickBreakdown(user.submissions, now),
     bestShow: bestShow
       ? {
           points: bestShow.totalPoints || 0,

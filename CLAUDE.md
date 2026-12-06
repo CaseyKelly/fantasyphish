@@ -118,10 +118,18 @@ A show's lock time is its override, else 7 PM in the venue's timezone. A show is
 
 The live leaderboard, tour history (`/leaderboard/history`) and `scripts/complete-tour.ts` all rank players the same way (terms are defined in `CONTEXT.md`):
 
-- `tourSubmissionWhere()` - What counts: scored submissions, plus unscored ones whose lock time has passed
+- `tourSubmissionWhere()` - What counts: counted submissions (`countedSubmissionWhere()`, see Player Stats), in one tour when given
 - `rankStandings()` - Competition ranking: ties share a rank and the next rank skips (1, 1, 3), no tiebreakers
 - `isOnPodium()` - Ranks 1-3, so a tie can put more than three players on the podium
 - `getTourStandings()` - A tour's ranked standings; history recomputes these on every request (nothing is stored when a tour closes)
+
+### Player Stats (`src/lib/player-stats.ts`)
+
+A player's numbers on the leaderboard, `/results` and the profile all come from here (terms are defined in `CONTEXT.md`). Every function takes all of a player's submissions and keeps only the counted ones itself, so no caller decides what counts:
+
+- `isCounted()` / `countedSubmissionWhere()` - Counted: scored, or the show's lock time has passed. The same rule in memory and as a Prisma filter; Standings builds on the filter
+- `playerStats()` - Shows played, total and average points, accuracy (played picks over the picks actually made) and best show
+- `pickBreakdown()` - The profile's hit rates by pick type (slot hits for opener and encore) and song stats
 
 ### phish.net API Integration (`src/lib/phishnet.ts`)
 

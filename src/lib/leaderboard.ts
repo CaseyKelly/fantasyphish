@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { withRetry } from "@/lib/db-retry"
 import { lockTimePassedWhere } from "@/lib/show-lock"
+import { countedSubmissionWhere, playerStats } from "@/lib/player-stats"
 import { getStreaksForUsers, STREAK_HIGHLIGHT_MIN } from "@/lib/streaks"
 
 export interface LeaderboardPick {
@@ -31,43 +32,24 @@ export interface LeaderboardEntry {
   totalPoints: number
   showsPlayed: number
   avgPoints: number
-  accuracy: number
   rank: number
   /** Current show streak, or null when below STREAK_HIGHLIGHT_MIN */
   showStreak: number | null
   picksByShow: LeaderboardShowPicks[]
 }
 
+/** What counts toward Standings: counted submissions, in one tour when given. */
 export function tourSubmissionWhere(
   tourId?: string
 ): Prisma.SubmissionWhereInput {
-  const now = new Date()
-  return tourId
-    ? {
-        OR: [
-          { isScored: true, show: { tourId } },
-          { isScored: false, show: { ...lockTimePassedWhere(now), tourId } },
-        ],
-      }
-    : {
-        OR: [
-          { isScored: true },
-          { isScored: false, show: lockTimePassedWhere(now) },
-        ],
-      }
+  const counted = countedSubmissionWhere()
+  return tourId ? { AND: [counted, { show: { tourId } }] } : counted
 }
 
 export function showSubmissionWhere(
   showId: string
 ): Prisma.SubmissionWhereInput {
-  const now = new Date()
-  return {
-    showId,
-    OR: [
-      { isScored: true },
-      { isScored: false, show: lockTimePassedWhere(now) },
-    ],
-  }
+  return { AND: [countedSubmissionWhere(), { showId }] }
 }
 
 export async function getLeaderboard(
@@ -86,10 +68,12 @@ export async function getLeaderboard(
           submissions: {
             where: whereClause,
             select: {
+              isScored: true,
               totalPoints: true,
               show: {
                 select: {
                   id: true,
+                  lockTime: true,
                   showDate: true,
                   venue: true,
                   city: true,
@@ -117,19 +101,22 @@ export async function getLeaderboard(
 
   const entries = users.map((user) => {
     const currentStreak = streaks.get(user.id)?.current ?? 0
-    const totalPoints = user.submissions.reduce(
-      (sum, sub) => sum + (sub.totalPoints || 0),
-      0
-    )
-    const totalPicks = user.submissions.length * 13
-    const correctPicks = user.submissions.reduce(
-      (sum, sub) => sum + sub.picks.filter((p) => p.wasPlayed).length,
-      0
+    // The query already kept only counted submissions; playerStats() checks
+    // again on purpose, so every stat goes through the one counted rule.
+    const { totalPoints, showsPlayed, avgPoints } = playerStats(
+      user.submissions
     )
 
     const picksByShow = user.submissions
       .map((sub) => ({
-        show: sub.show,
+        show: {
+          id: sub.show.id,
+          showDate: sub.show.showDate,
+          venue: sub.show.venue,
+          city: sub.show.city,
+          state: sub.show.state,
+          setCount: sub.show.setCount,
+        },
         totalPoints: sub.totalPoints || 0,
         picks: sub.picks.map((pick) => ({
           songName: pick.song.name,
@@ -149,14 +136,9 @@ export async function getLeaderboard(
       userId: user.id,
       username: user.username,
       totalPoints,
-      showsPlayed: user.submissions.length,
+      showsPlayed,
       showStreak: currentStreak >= STREAK_HIGHLIGHT_MIN ? currentStreak : null,
-      avgPoints:
-        user.submissions.length > 0
-          ? Math.round((totalPoints / user.submissions.length) * 10) / 10
-          : 0,
-      accuracy:
-        totalPicks > 0 ? Math.round((correctPicks / totalPicks) * 100) : 0,
+      avgPoints,
       picksByShow,
     }
   })

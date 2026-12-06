@@ -410,7 +410,7 @@ describe("/user/[username]", () => {
     expect(screen.getByText(/MSG • Jul 4, 2025/)).toBeInTheDocument()
     expect(screen.getByText("January 15, 2024")).toBeInTheDocument()
     expect(screen.getByText("3.5")).toBeInTheDocument()
-    expect(screen.getByText("3/26")).toBeInTheDocument()
+    expect(screen.getByText("3/5")).toBeInTheDocument()
     expect(screen.getByText(/Pick for Sphere to keep your/)).toHaveAttribute(
       "href",
       "/pick/s9"

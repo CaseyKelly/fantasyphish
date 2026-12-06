@@ -97,7 +97,7 @@ interface Submission {
 
 interface Stats {
   totalSubmissions: number
-  scoredSubmissions: number
+  showsPlayed: number
   totalPoints: number
   avgPoints: number
   correctPicks: number
@@ -257,7 +257,7 @@ export default function ResultsClient({
               </div>
               <div>
                 <p className="text-2xl font-bold text-white">
-                  {stats.scoredSubmissions}
+                  {stats.showsPlayed}
                 </p>
                 <p className="text-sm text-slate-400">Shows Scored</p>
               </div>
