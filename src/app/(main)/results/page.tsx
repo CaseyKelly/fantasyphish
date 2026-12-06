@@ -1,7 +1,7 @@
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { redirect } from "next/navigation"
-import { isAdminFeaturesEnabled } from "@/lib/env"
+import { isAdmin } from "@/lib/admin"
 import { Metadata } from "next"
 import ResultsClient from "./ResultsClient"
 import { withRetry } from "@/lib/db-retry"
@@ -66,14 +66,11 @@ export default async function ResultsPage() {
 
   const { submissions, stats } = await getResults(session.user.id)
 
-  const showAdminControls =
-    (session.user.isAdmin || false) && isAdminFeaturesEnabled()
-
   return (
     <ResultsClient
       submissions={submissions}
       stats={stats}
-      isAdmin={showAdminControls}
+      isAdmin={isAdmin(session)}
     />
   )
 }

@@ -44,7 +44,7 @@ test.describe("Admin complete-shows", () => {
     const apiResponse = await page.request.post("/api/admin/complete-show", {
       data: { showId: "anything" },
     })
-    expect(apiResponse.status()).toBe(401)
+    expect(apiResponse.status()).toBe(403)
   })
 
   test("should let an admin list and act on shows that aren't final", async ({

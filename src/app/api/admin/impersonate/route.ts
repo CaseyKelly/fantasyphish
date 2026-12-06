@@ -1,42 +1,15 @@
 import { NextRequest, NextResponse } from "next/server"
-import { auth } from "@/lib/auth"
+import { requireAdmin } from "@/lib/require-admin"
 import { prisma } from "@/lib/prisma"
-import { isAdminFeaturesEnabled } from "@/lib/env"
 
 export async function POST(request: NextRequest) {
-  // Only allow in non-production environments
-  if (!isAdminFeaturesEnabled()) {
-    return NextResponse.json(
-      {
-        error: "Impersonation is only available in non-production environments",
-      },
-      { status: 403 }
-    )
-  }
+  const guard = await requireAdmin()
+  if (guard instanceof NextResponse) return guard
+  const { session, adminId: originalUserId } = guard
 
-  const session = await auth()
-
-  if (!session?.user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
-
-  // Determine the original admin user
-  // If already impersonating, use the stored original user info
-  // Otherwise, use the current session user
-  const originalUserId = session.impersonating
-    ? session.impersonating.originalUserId
-    : session.user.id
-  const originalUsername = session.impersonating
-    ? session.impersonating.originalUsername
-    : session.user.username
-  const originalIsAdmin = session.impersonating
-    ? session.impersonating.originalIsAdmin
-    : session.user.isAdmin
-
-  // Only admins can impersonate
-  if (!originalIsAdmin) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 })
-  }
+  // The admin's own identity, even when switching while already impersonating
+  const originalUsername =
+    session.impersonating?.originalUsername ?? session.user.username
 
   const body = await request.json()
   const { userId } = body
@@ -74,7 +47,7 @@ export async function POST(request: NextRequest) {
     impersonation: {
       originalUserId,
       originalUsername,
-      originalIsAdmin,
+      originalIsAdmin: true,
       targetUser: {
         id: targetUser.id,
         username: targetUser.username,

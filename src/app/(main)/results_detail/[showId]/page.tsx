@@ -1,5 +1,5 @@
 import { auth } from "@/lib/auth"
-import { isAdminFeaturesEnabled } from "@/lib/env"
+import { isAdmin } from "@/lib/admin"
 import { prisma } from "@/lib/prisma"
 import { Metadata } from "next"
 import ResultsClient from "./ResultsClient"
@@ -70,7 +70,6 @@ export default async function ResultsPage({ params }: ResultsPageProps) {
   // Users can view results without logging in
 
   const { showId } = await params
-  const showAdminControls = !!session?.user?.isAdmin && isAdminFeaturesEnabled()
 
-  return <ResultsClient showId={showId} isAdmin={showAdminControls} />
+  return <ResultsClient showId={showId} isAdmin={isAdmin(session)} />
 }

@@ -1,21 +1,13 @@
 import { NextRequest, NextResponse } from "next/server"
-import { auth } from "@/lib/auth"
+import { requireAdmin } from "@/lib/require-admin"
 import { prisma } from "@/lib/prisma"
-import { isAdminFeaturesEnabled } from "@/lib/env"
 import { Prisma } from "@prisma/client"
 import { isShowId } from "@/lib/show-id"
 
 export async function POST(request: NextRequest) {
   try {
-    // Check admin auth
-    const session = await auth()
-    if (
-      !session?.user?.id ||
-      !session.user.isAdmin ||
-      !isAdminFeaturesEnabled()
-    ) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
+    const guard = await requireAdmin()
+    if (guard instanceof NextResponse) return guard
 
     const { showId } = await request.json()
 

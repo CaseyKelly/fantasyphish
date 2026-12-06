@@ -17,6 +17,7 @@ import {
 } from "lucide-react"
 import { DonutLogo } from "./DonutLogo"
 import { InviteFriendsModal } from "./InviteFriendsModal"
+import { isAdmin } from "@/lib/admin"
 
 export function Navbar() {
   const pathname = usePathname()
@@ -24,16 +25,11 @@ export function Navbar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [isInviteOpen, setIsInviteOpen] = useState(false)
 
-  // Check if user is admin (original user if impersonating)
-  const isAdmin = session?.impersonating
-    ? session.impersonating.originalIsAdmin
-    : session?.user.isAdmin
-
   const navItems = [
     { href: "/picks", label: "My Picks", icon: Music },
     { href: "/results", label: "Results", icon: ClipboardList },
     { href: "/leaderboard", label: "Leaderboard", icon: Trophy },
-    ...(isAdmin || session?.user?.isPrivateViewer
+    ...(isAdmin(session) || session?.user?.isPrivateViewer
       ? [{ href: "/admin", label: "Admin", icon: Shield }]
       : []),
   ]

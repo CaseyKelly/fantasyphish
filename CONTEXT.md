@@ -83,3 +83,13 @@ _Avoid_: Award, trophy, unlock
 **Earned**:
 The moment a player first qualifies for an achievement. Qualifying again later changes nothing.
 _Avoid_: Unlocked, awarded (for the player's side)
+
+### Admin
+
+**Admin**:
+A player with `User.isAdmin`, who can open the admin pages and change shows. Impersonating someone never changes whether you're an admin: an admin acting as a player keeps admin rights, and anything sent to "you" (a test push, a dry-run reminder) goes to the admin.
+_Avoid_: Moderator, superuser
+
+**Impersonating**:
+An admin seeing the app as another player. It changes whose picks and results you see, never what you're allowed to do.
+_Avoid_: Logged in as, sudo

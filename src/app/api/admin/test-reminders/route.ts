@@ -1,29 +1,23 @@
 import { NextRequest, NextResponse } from "next/server"
-import { auth } from "@/lib/auth"
-import { isAdminFeaturesEnabled } from "@/lib/env"
+import { requireAdmin } from "@/lib/require-admin"
 import { sendPickReminders } from "@/lib/reminders"
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await auth()
-    if (
-      !session?.user?.id ||
-      !session.user.isAdmin ||
-      !isAdminFeaturesEnabled()
-    ) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
+    const guard = await requireAdmin()
+    if (guard instanceof NextResponse) return guard
+    const { adminId } = guard
 
     const body = await request.json().catch(() => ({}))
 
     console.log(
-      `[Admin] Test reminders triggered by ${session.user.id}${
+      `[Admin] Test reminders triggered by ${adminId}${
         body.dryRunSelf ? " (self only)" : ""
       }`
     )
 
     const result = await sendPickReminders(
-      body.dryRunSelf ? { dryRunUserId: session.user.id } : undefined
+      body.dryRunSelf ? { dryRunUserId: adminId } : undefined
     )
 
     return NextResponse.json({ success: true, ...result })

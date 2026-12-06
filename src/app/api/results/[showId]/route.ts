@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
+import { isAdmin } from "@/lib/admin"
 import { prisma } from "@/lib/prisma"
 import { setlistView } from "@/lib/setlist-matching"
 import { withRetry } from "@/lib/db-retry"
@@ -19,9 +20,7 @@ export async function GET(
     const submissionId = searchParams.get("submissionId")
 
     // Only admins can look up a submission by id
-    const isAdmin =
-      session.impersonating?.originalIsAdmin ?? session.user.isAdmin
-    if (submissionId && !isAdmin) {
+    if (submissionId && !isAdmin(session)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 })
     }
 

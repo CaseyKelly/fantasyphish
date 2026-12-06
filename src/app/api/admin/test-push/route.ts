@@ -1,25 +1,19 @@
 import { NextResponse } from "next/server"
-import { auth } from "@/lib/auth"
-import { isAdminFeaturesEnabled } from "@/lib/env"
+import { requireAdmin } from "@/lib/require-admin"
 import { prisma } from "@/lib/prisma"
 import { withRetry } from "@/lib/db-retry"
 import { sendPushNotification } from "@/lib/push"
 
 export async function POST() {
   try {
-    const session = await auth()
-    if (
-      !session?.user?.id ||
-      !session.user.isAdmin ||
-      !isAdminFeaturesEnabled()
-    ) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
+    const guard = await requireAdmin()
+    if (guard instanceof NextResponse) return guard
+    const { adminId } = guard
 
     const subscriptions = await withRetry(
       () =>
         prisma.pushSubscription.findMany({
-          where: { userId: session.user.id },
+          where: { userId: adminId },
         }),
       { operationName: "find push subscriptions for test push" }
     )
@@ -31,7 +25,7 @@ export async function POST() {
       )
     }
 
-    console.log(`[Admin] Test push triggered by ${session.user.id}`)
+    console.log(`[Admin] Test push triggered by ${adminId}`)
 
     let sent = 0
     let failed = 0

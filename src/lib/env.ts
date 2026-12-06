@@ -17,11 +17,3 @@ export function isProduction(): boolean {
 
   return false
 }
-
-/**
- * Check if admin features should be enabled
- * Admin features are available in all environments for authorized admins
- */
-export function isAdminFeaturesEnabled(): boolean {
-  return true
-}

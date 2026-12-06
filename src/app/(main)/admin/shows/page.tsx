@@ -1,4 +1,5 @@
 import { auth } from "@/lib/auth"
+import { isAdmin } from "@/lib/admin"
 import { redirect, notFound } from "next/navigation"
 import { Metadata } from "next"
 import Link from "next/link"
@@ -25,8 +26,7 @@ export default async function AdminShowsPage() {
     redirect("/login")
   }
 
-  const isAdmin = session.impersonating?.originalIsAdmin ?? session.user.isAdmin
-  if (!isAdmin) {
+  if (!isAdmin(session)) {
     notFound()
   }
 

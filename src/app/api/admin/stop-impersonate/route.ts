@@ -1,18 +1,7 @@
 import { NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
-import { isAdminFeaturesEnabled } from "@/lib/env"
 
 export async function POST() {
-  // Only allow in non-production environments
-  if (!isAdminFeaturesEnabled()) {
-    return NextResponse.json(
-      {
-        error: "Impersonation is only available in non-production environments",
-      },
-      { status: 403 }
-    )
-  }
-
   const session = await auth()
 
   if (!session?.user) {

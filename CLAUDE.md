@@ -215,9 +215,18 @@ Important fields:
 
 - Credentials provider with bcrypt password hashing
 - JWT strategy with session callbacks
-- Supports user impersonation for admins (stored in token)
+- Supports user impersonation for admins (stored in token; see Admin)
 - Email verification required before login
 - Username + email stored in session
+
+### Admin (`src/lib/admin.ts`)
+
+An admin is a player with `User.isAdmin` (terms are defined in `CONTEXT.md`). Impersonating someone never changes whether you're an admin, so never check `session.user.isAdmin` directly: while impersonating it is the player's flag.
+
+- `isAdmin(session)` - Every admin check outside API routes: admin pages, the Navbar, the results pages' admin controls, `/api/results` `?submissionId`. No server imports, so client components use it too
+- `requireAdmin()` (`src/lib/require-admin.ts`) - The first thing every route under `/api/admin/` does: returns `{ session, adminId }`, or a 401 (signed out) / 403 (not an admin) response to return as is. `adminId` is the admin's own id while impersonating, for anything sent to "you"
+- Trusts the session token. Only starting an impersonation (`findImpersonationTarget()` in `src/lib/auth.ts`) re-reads `User.isAdmin` from the database
+- The private viewer (`isPrivateViewer`, `src/lib/private-access.ts`) is separate and unrelated to admin rights
 
 ### Auth Rate Limiting (`src/lib/rate-limit.ts`)
 

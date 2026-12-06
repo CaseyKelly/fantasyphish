@@ -124,9 +124,11 @@ default).
   `isPrivateViewerOwner()` from `src/lib/private-access.ts`, which fails
   closed when `PRIVATE_VIEWER_EMAIL` is unset. Never hardcode an email or
   fall back to "allow" when the env var is missing.
-- Every admin endpoint under `src/app/api/admin/` must check
-  `isAdminFeaturesEnabled()` (`src/lib/env.ts`) and must derive admin status
-  from the session or database, never from the request body.
+- Every admin endpoint under `src/app/api/admin/` must start with
+  `requireAdmin()` (`src/lib/require-admin.ts`), and every other admin check
+  must use `isAdmin()` (`src/lib/admin.ts`), never `session.user.isAdmin`
+  directly (that is the impersonated player's flag). Admin status never comes
+  from the request body.
   `User.isAdmin` is separate from private-viewer access.
 - While an admin impersonates a user, `session.user` (`id`, `isAdmin`) is
   the impersonated user's, and the real admin lives in
