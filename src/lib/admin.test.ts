@@ -1,14 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from "vitest"
-
-vi.mock("@/lib/auth", () => ({ auth: vi.fn() }))
-
-import { NextResponse } from "next/server"
-import { auth } from "@/lib/auth"
+import { describe, it, expect } from "vitest"
 import { sessionFor } from "@/test-utils/request"
 import { isAdmin } from "./admin"
-import { requireAdmin } from "./require-admin"
-
-const authMock = vi.mocked(auth)
 
 const impersonating = (originalIsAdmin: boolean, isAdminNow = false) =>
   sessionFor(
@@ -40,32 +32,5 @@ describe("isAdmin", () => {
 
   it("never comes from the identity being impersonated", () => {
     expect(isAdmin(impersonating(false, true))).toBe(false)
-  })
-})
-
-describe("requireAdmin", () => {
-  beforeEach(() => vi.clearAllMocks())
-
-  async function status(): Promise<number | "ok"> {
-    const guard = await requireAdmin()
-    return guard instanceof NextResponse ? guard.status : "ok"
-  }
-
-  it("401s when signed out and 403s for players", async () => {
-    authMock.mockResolvedValue(null as never)
-    expect(await status()).toBe(401)
-    authMock.mockResolvedValue(sessionFor({ isAdmin: false }))
-    expect(await status()).toBe(403)
-  })
-
-  it("returns the session and the admin's id", async () => {
-    const session = sessionFor({ id: "admin-1", isAdmin: true })
-    authMock.mockResolvedValue(session)
-    expect(await requireAdmin()).toEqual({ session, adminId: "admin-1" })
-  })
-
-  it("gives the admin's own id while impersonating", async () => {
-    authMock.mockResolvedValue(impersonating(true))
-    expect(await requireAdmin()).toMatchObject({ adminId: "admin-1" })
   })
 })

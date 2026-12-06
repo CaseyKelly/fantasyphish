@@ -130,22 +130,16 @@ default).
   directly (that is the impersonated player's flag). Admin status never comes
   from the request body.
   `User.isAdmin` is separate from private-viewer access.
-- While an admin impersonates a user, `session.user` (`id`, `isAdmin`) is
-  the impersonated user's, and the real admin lives in
-  `session.impersonating` (`originalUserId`, `originalIsAdmin`). Admin
-  routes split into two kinds:
-  - Ordinary admin actions (e.g. `reset-show`) check
-    `session.user.isAdmin`, so they're unavailable while impersonating a
-    non-admin.
-  - Impersonation-aware routes authorize the original admin instead:
-    `impersonate`, `stop-impersonate` and `users` use
-    `session.impersonating`, and `set-show-lock-override` uses
-    `session.impersonating?.originalIsAdmin ?? session.user.isAdmin`. Don't
-    flag these for "not checking `session.user.isAdmin`" — `stop-impersonate`
-    must work while the session user is a non-admin. Do flag a change that
-    trusts `session.impersonating` without it having been set by the
-    `impersonate` flow in `src/lib/auth.ts`, or that drops it so "stop
-    impersonating" can't restore the admin.
+- While an admin impersonates a user, `session.user` (`id`, `username`,
+  `isAdmin`) is the impersonated user's, and the real admin lives in
+  `session.impersonating` (`originalUserId`, `originalUsername`,
+  `originalIsAdmin`). Impersonating never changes whether you're an admin,
+  so every admin route, `stop-impersonate` included, works while the session
+  user is a non-admin. Anything sent to "you" (a test push, a dry-run
+  reminder) must use `requireAdmin()`'s `adminId`, not `session.user.id`.
+  Do flag a change that trusts `session.impersonating` without it having
+  been set by the `impersonate` flow in `src/lib/auth.ts`, or that drops it
+  so "stop impersonating" can't restore the admin.
 
 ## API route conventions
 

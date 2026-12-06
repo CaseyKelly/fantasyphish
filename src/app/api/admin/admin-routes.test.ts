@@ -100,8 +100,13 @@ describe("admin auth gate", () => {
   it.each(gated)(
     "%s lets an admin through while impersonating",
     async (_name, call) => {
+      authMock.mockResolvedValue(admin())
+      const asAdmin = await call()
+      resetPrismaMock(db)
       authMock.mockResolvedValue(impersonatingAdmin())
-      expect([401, 403]).not.toContain((await call()).status)
+      const asImpersonatingAdmin = await call()
+      expect([401, 403]).not.toContain(asAdmin.status)
+      expect(asImpersonatingAdmin.status).toBe(asAdmin.status)
     }
   )
 })
@@ -293,9 +298,11 @@ describe("POST /api/admin/impersonate", () => {
 })
 
 describe("POST /api/admin/stop-impersonate", () => {
-  it("requires a session that is impersonating", async () => {
+  it("requires an admin who is impersonating", async () => {
     authMock.mockResolvedValue(null as never)
     expect((await stopImpersonate()).status).toBe(401)
+    authMock.mockResolvedValue(user())
+    expect((await stopImpersonate()).status).toBe(403)
     authMock.mockResolvedValue(admin())
     expect((await stopImpersonate()).status).toBe(400)
   })

@@ -7,6 +7,8 @@ export interface AdminGuard {
   session: Session
   /** The admin's own id, even while they impersonate someone */
   adminId: string
+  /** The admin's own username, even while they impersonate someone */
+  adminUsername: string
 }
 
 /**
@@ -30,5 +32,7 @@ export async function requireAdmin(): Promise<AdminGuard | NextResponse> {
   return {
     session,
     adminId: session.impersonating?.originalUserId ?? session.user.id,
+    adminUsername:
+      session.impersonating?.originalUsername ?? session.user.username,
   }
 }

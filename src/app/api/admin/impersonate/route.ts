@@ -5,11 +5,8 @@ import { prisma } from "@/lib/prisma"
 export async function POST(request: NextRequest) {
   const guard = await requireAdmin()
   if (guard instanceof NextResponse) return guard
-  const { session, adminId: originalUserId } = guard
-
   // The admin's own identity, even when switching while already impersonating
-  const originalUsername =
-    session.impersonating?.originalUsername ?? session.user.username
+  const { adminId: originalUserId, adminUsername: originalUsername } = guard
 
   const body = await request.json()
   const { userId } = body
