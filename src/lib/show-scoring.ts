@@ -34,6 +34,7 @@ export type ShowWithSubmissions = Prisma.ShowGetPayload<{
 
 export interface ScoredShow {
   status: "final" | "live"
+  showDate: string
   songCount: number
   submissionsProcessed: number
   submissionsUpdated: number
@@ -43,9 +44,12 @@ export interface ScoredShow {
 /**
  * What `scoreShow()` did: scored it (live or final), or nothing because the
  * show doesn't exist, is already final, or phish.net has no setlist yet.
+ * `showDate` is the show's UTC date (YYYY-MM-DD), the one sent to phish.net.
  */
 export type ScoreShowResult =
-  ScoredShow | { status: "not_found" | "already_final" | "no_setlist" }
+  | ScoredShow
+  | { status: "already_final" | "no_setlist"; showDate: string }
+  | { status: "not_found" }
 
 /**
  * Shows the scoring cron checks: locked, not final, and not 24 hours past
@@ -106,10 +110,11 @@ export async function scoreShow(
         )
       : showOrId
   if (!show) return { status: "not_found" }
-  if (show.isComplete) return { status: "already_final" }
 
   // The UTC date, so the server's timezone never shifts it a day
   const showDate = show.showDate.toISOString().split("T")[0]
+  if (show.isComplete) return { status: "already_final", showDate }
+
   console.log(
     `${logPrefix} Processing show ${showDate} (${show.venue}, ${show.city})`
   )
@@ -118,17 +123,25 @@ export async function scoreShow(
   const setlist = await getSetlist(showDate, { noCache: true })
   if (!setlist) {
     console.log(`${logPrefix}   No setlist data returned from API`)
-    return { status: "no_setlist" }
+    return { status: "no_setlist", showDate }
   }
 
-  return scoreAgainst(show, setlist, options.finalize ?? false, logPrefix)
+  return scoreAndSaveShow(show, showDate, setlist, {
+    finalize: options.finalize ?? false,
+    logPrefix,
+  })
 }
 
-async function scoreAgainst(
+/**
+ * Scores every submission against the fetched setlist and saves it all: the
+ * setlist and its timing, each submission's picks and total, achievements,
+ * and finally `isComplete` when the show is final.
+ */
+async function scoreAndSaveShow(
   show: ShowWithSubmissions,
+  showDate: string,
   setlist: PhishNetSetlist,
-  finalize: boolean,
-  logPrefix: string
+  { finalize, logPrefix }: { finalize: boolean; logPrefix: string }
 ): Promise<ScoredShow> {
   const parsedSetlist = parseSetlist(setlist)
   const now = new Date()
@@ -279,16 +292,17 @@ async function scoreAgainst(
     )
   }
 
+  // songs is for matching picks only; callers get the names
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { songs, ...setlistSummary } = parsedSetlist
+
   return {
     status: isFinal ? "final" : "live",
+    showDate,
     songCount: currentSongCount,
     submissionsProcessed,
     submissionsUpdated: submissionsWithChanges,
-    setlist: {
-      setOpeners: parsedSetlist.setOpeners,
-      encoreSongs: parsedSetlist.encoreSongs,
-      allSongs: parsedSetlist.allSongs,
-    },
+    setlist: setlistSummary,
   }
 }
 

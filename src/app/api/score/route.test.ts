@@ -113,12 +113,13 @@ describe("/api/score", () => {
     scoreMock
       .mockResolvedValueOnce({
         status: "final",
+        showDate: "2025-07-04",
         songCount: 2,
         submissionsProcessed: 0,
         submissionsUpdated: 0,
         setlist: {} as never,
       })
-      .mockResolvedValueOnce({ status: "no_setlist" })
+      .mockResolvedValueOnce({ status: "no_setlist", showDate: "2025-07-05" })
 
     const json = await (
       await POST(req({ authorization: "Bearer secret" }))

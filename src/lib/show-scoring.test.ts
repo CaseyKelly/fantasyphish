@@ -155,10 +155,17 @@ describe("scoreShow", () => {
 
     expect(result).toMatchObject({
       status: "live",
+      showDate: "2025-07-04",
       songCount: 2,
       submissionsProcessed: 1,
       submissionsUpdated: 1,
     })
+    // The names only: songs is for matching picks
+    expect(Object.keys((result as ScoredShow).setlist).sort()).toEqual([
+      "allSongs",
+      "encoreSongs",
+      "setOpeners",
+    ])
     expect(db.show.update).toHaveBeenCalledTimes(1)
     const showUpdate = db.show.update.mock.calls[0][0]
     expect(showUpdate.data).not.toHaveProperty("isComplete")
@@ -343,13 +350,17 @@ describe("scoreShow loading and fetching", () => {
     expect(await scoreShow("nope")).toEqual({ status: "not_found" })
     expect(await scoreShow(makeShow({ isComplete: true }))).toEqual({
       status: "already_final",
+      showDate: "2025-07-04",
     })
     expect(getSetlistMock).not.toHaveBeenCalled()
   })
 
   it("writes nothing while phish.net has no setlist", async () => {
     getSetlistMock.mockResolvedValue(null)
-    expect(await scoreShow(makeShow())).toEqual({ status: "no_setlist" })
+    expect(await scoreShow(makeShow())).toEqual({
+      status: "no_setlist",
+      showDate: "2025-07-04",
+    })
     expect(db.show.update).not.toHaveBeenCalled()
   })
 

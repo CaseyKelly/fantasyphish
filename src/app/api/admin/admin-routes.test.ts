@@ -126,14 +126,20 @@ describe("POST /api/admin/complete-show", () => {
   it("404s for unknown shows and rejects final ones", async () => {
     vi.mocked(scoreShow).mockResolvedValueOnce({ status: "not_found" })
     expect((await finalize()).status).toBe(404)
-    vi.mocked(scoreShow).mockResolvedValueOnce({ status: "already_final" })
+    vi.mocked(scoreShow).mockResolvedValueOnce({
+      status: "already_final",
+      showDate: "2025-07-04",
+    })
     const res = await finalize()
     expect(res.status).toBe(400)
     expect((await res.json()).error).toBe("Show is already final")
   })
 
   it("requires a setlist", async () => {
-    vi.mocked(scoreShow).mockResolvedValueOnce({ status: "no_setlist" })
+    vi.mocked(scoreShow).mockResolvedValueOnce({
+      status: "no_setlist",
+      showDate: "2025-07-04",
+    })
     const res = await finalize()
     expect((await res.json()).error).toBe("No setlist data available yet")
   })

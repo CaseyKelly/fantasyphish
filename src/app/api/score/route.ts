@@ -71,11 +71,7 @@ async function scoreShows(startTime: number): Promise<NextResponse> {
 
     for (const show of showsToScore) {
       const result = await scoreShow(show, { logPrefix: "[Score:POST]" })
-      results.push({
-        showId: show.id,
-        showDate: show.showDate.toISOString().split("T")[0],
-        ...result,
-      })
+      results.push({ showId: show.id, ...result })
     }
 
     const duration = Date.now() - startTime
