@@ -37,21 +37,33 @@ function progress(overrides: Partial<TourProgress> = {}): TourProgress {
   }
 }
 
-/** Counted submissions as the standings query returns them */
+/** A player's counted submission */
 function sub(userId: string, totalPoints: number) {
-  return { userId, totalPoints, user: { username: userId } }
+  return { userId, totalPoints }
 }
 
 /**
- * Stubs the submission queries: the distinct player count and the
- * standings both read submission.findMany.
+ * Stubs the submission queries: the distinct player count reads
+ * submission.findMany, the standings read each player's submissions.
  */
 function stubSubmissions(subs: ReturnType<typeof sub>[]) {
-  db.submission.findMany.mockImplementation(
-    async (args: { distinct?: string[] }) =>
-      args.distinct
-        ? [...new Set(subs.map((s) => s.userId))].map((userId) => ({ userId }))
-        : subs
+  const userIds = [...new Set(subs.map((s) => s.userId))]
+  db.submission.findMany.mockResolvedValue(
+    userIds.map((userId) => ({ userId }))
+  )
+  db.user.findMany.mockResolvedValue(
+    userIds.map((id) => ({
+      id,
+      username: id,
+      submissions: subs
+        .filter((s) => s.userId === id)
+        .map((s) => ({
+          isScored: true,
+          totalPoints: s.totalPoints,
+          show: { lockTime: new Date("2026-06-01") },
+          picks: [],
+        })),
+    }))
   )
 }
 

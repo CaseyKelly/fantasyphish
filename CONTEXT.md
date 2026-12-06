@@ -72,6 +72,10 @@ _Avoid_: Next show (ambiguous), upcoming show
 A show with no setlist 24 hours after its lock time, usually cancelled or postponed. It never becomes final, so it is skipped for the current show and no longer scored, and admins see it on the in-progress shows page.
 _Avoid_: Cancelled (we can't tell), abandoned
 
+**Last locked show**:
+A tour's latest show whose lock time has passed, final or not. Clock only, like the next open show. The leaderboard's Show view is about this show; a tour with none has no Show view yet.
+_Avoid_: Current show (that's the picker's), last show
+
 **Current tour**:
 The tour the main leaderboard is about. An active tour that's under way (one of its shows has locked) first, so it stays current between show nights, then the most recent completed tour, whose podium stays up until it's closed, then the next active tour to start. Tour status is set by hand.
 _Avoid_: Active tour (that's a status)
@@ -109,7 +113,7 @@ _Avoid_: Hit rate (that's one pick type's rate on the profile)
 ### Standings
 
 **Standings**:
-Everyone with a counted submission in a tour, ordered by total points.
+Everyone with a counted submission in a tour, ordered by total points. Always one tour's: there are no all-time standings, so with no current tour the main leaderboard is empty.
 _Avoid_: Leaderboard (that's the page), results
 
 **Rank**:

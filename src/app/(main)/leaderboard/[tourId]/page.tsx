@@ -1,5 +1,4 @@
 import { prisma } from "@/lib/prisma"
-import { clockShowStatus } from "@/lib/show-lock"
 import { auth } from "@/lib/auth"
 import { Metadata } from "next"
 import { notFound } from "next/navigation"
@@ -7,13 +6,7 @@ import LeaderboardClient from "../LeaderboardClient"
 import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
 import { withRetry } from "@/lib/db-retry"
-import {
-  getLeaderboard,
-  getCurrentOrLastShow,
-  tourSubmissionWhere,
-  showSubmissionWhere,
-} from "@/lib/leaderboard"
-import { setlistView } from "@/lib/setlist-matching"
+import { loadLeaderboard } from "../leaderboard-data"
 
 interface TourLeaderboardPageProps {
   params: Promise<{ tourId: string }>
@@ -74,19 +67,7 @@ export default async function TourLeaderboardPage({
     notFound()
   }
 
-  const tourLeaderboard = await getLeaderboard(
-    tourSubmissionWhere(tourId),
-    "find tour leaderboard users"
-  )
-
-  const currentShow = await getCurrentOrLastShow(tourId)
-  const currentShowSetlist = setlistView(currentShow?.setlistJson ?? null)
-  const showLeaderboard = currentShow
-    ? await getLeaderboard(
-        showSubmissionWhere(currentShow.id),
-        "find show leaderboard users"
-      )
-    : []
+  const leaderboard = await loadLeaderboard(tourId)
 
   const showForDisplay =
     tour.shows.length > 0
@@ -115,20 +96,10 @@ export default async function TourLeaderboardPage({
 
       {/* Leaderboard */}
       <LeaderboardClient
-        tourLeaderboard={tourLeaderboard}
-        showLeaderboard={showLeaderboard}
-        currentShow={
-          currentShow
-            ? {
-                showDate: currentShow.showDate,
-                venue: currentShow.venue,
-                city: currentShow.city,
-                state: currentShow.state,
-                status: clockShowStatus(currentShow),
-              }
-            : null
-        }
-        currentShowSetlist={currentShowSetlist}
+        tourLeaderboard={leaderboard.tourStandings}
+        showLeaderboard={leaderboard.showStandings}
+        currentShow={leaderboard.show}
+        currentShowSetlist={leaderboard.setlist}
         tourCard={showForDisplay}
         currentUserId={session?.user?.id || null}
         hasPastTours={false}

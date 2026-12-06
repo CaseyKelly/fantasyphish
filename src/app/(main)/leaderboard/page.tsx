@@ -1,5 +1,4 @@
 import { auth } from "@/lib/auth"
-import { clockShowStatus } from "@/lib/show-lock"
 import { Metadata } from "next"
 import LeaderboardClient from "./LeaderboardClient"
 import {
@@ -8,13 +7,7 @@ import {
   hasPastTours,
   nextOpenShow,
 } from "@/lib/schedule"
-import {
-  getLeaderboard,
-  getCurrentOrLastShow,
-  tourSubmissionWhere,
-  showSubmissionWhere,
-} from "@/lib/leaderboard"
-import { setlistView } from "@/lib/setlist-matching"
+import { loadLeaderboard } from "./leaderboard-data"
 
 export const metadata: Metadata = {
   title: "Leaderboard",
@@ -49,20 +42,7 @@ export default async function LeaderboardPage({
   ])
   // Prioritize: manual tourId > current tour > next open show's tour
   const currentTourId = tourId || tour?.id || nextShow?.tourId || undefined
-  const tourLeaderboard = await getLeaderboard(
-    tourSubmissionWhere(currentTourId),
-    "find tour leaderboard users"
-  )
-
-  // The show the Show view is about: the tour's latest show past its lock time
-  const lastLockedShow = await getCurrentOrLastShow(currentTourId)
-  const currentShowSetlist = setlistView(lastLockedShow?.setlistJson ?? null)
-  const showLeaderboard = lastLockedShow
-    ? await getLeaderboard(
-        showSubmissionWhere(lastLockedShow.id),
-        "find show leaderboard users"
-      )
-    : []
+  const leaderboard = await loadLeaderboard(currentTourId, now)
 
   // The tour card: the current tour, with its current show as "Next" (none
   // once the tour is finished); else the next open show and its tour
@@ -79,20 +59,10 @@ export default async function LeaderboardPage({
 
   return (
     <LeaderboardClient
-      tourLeaderboard={tourLeaderboard}
-      showLeaderboard={showLeaderboard}
-      currentShow={
-        lastLockedShow
-          ? {
-              showDate: lastLockedShow.showDate,
-              venue: lastLockedShow.venue,
-              city: lastLockedShow.city,
-              state: lastLockedShow.state,
-              status: clockShowStatus(lastLockedShow),
-            }
-          : null
-      }
-      currentShowSetlist={currentShowSetlist}
+      tourLeaderboard={leaderboard.tourStandings}
+      showLeaderboard={leaderboard.showStandings}
+      currentShow={leaderboard.show}
+      currentShowSetlist={leaderboard.setlist}
       tourCard={tourCard}
       currentUserId={session?.user?.id || null}
       hasPastTours={showPastTours}

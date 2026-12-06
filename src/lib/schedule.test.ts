@@ -13,6 +13,7 @@ import {
   currentShowWhere,
   currentTour,
   hasPastTours,
+  lastLockedShow,
   nextOpenShow,
   openShowWhere,
   pastTours,
@@ -89,6 +90,16 @@ describe("nextOpenShow", () => {
         { lockTime: { lte: new Date(NOW.getTime() + DAY) } },
       ],
     })
+  })
+})
+
+describe("lastLockedShow", () => {
+  it("is the tour's latest show past its lock time", async () => {
+    db.show.findFirst.mockResolvedValue({ id: "s1" })
+    expect(await lastLockedShow(NOW, { tourId: "t1" })).toEqual({ id: "s1" })
+    const query = db.show.findFirst.mock.calls[0][0]
+    expect(query.where).toEqual({ tourId: "t1", lockTime: { lte: NOW } })
+    expect(query.orderBy).toEqual([{ showDate: "desc" }, { lockTime: "desc" }])
   })
 })
 

@@ -116,14 +116,17 @@ A show's lock time is its override, else 7 PM in the venue's timezone. A show is
 - `useShowStatus()` (`src/hooks/useShowStatus.ts`) - Browser side: the server's show status (see Show State), moving from open to locked when the lock time passes
 - `getTimezoneForLocation()` (`src/lib/timezone.ts`) - Maps state/province to IANA timezone
 
-### Standings (`src/lib/leaderboard.ts`)
+### Standings (`src/lib/standings.ts`, `src/lib/leaderboard.ts`)
 
-The live leaderboard, tour history (`/leaderboard/history`) and completing a tour (`changeTourStatus()`) all rank players the same way (terms are defined in `CONTEXT.md`):
+The live leaderboard, tour history (`/leaderboard/history`) and completing a tour (`changeTourStatus()`) all rank players the same way (terms are defined in `CONTEXT.md`). `standings.ts` holds the rules and is pure; `leaderboard.ts` holds the queries that feed it:
 
-- `tourSubmissionWhere()` - What counts: counted submissions (`countedSubmissionWhere()`, see Player Stats), in one tour when given
+- `standingsFrom()` - Ranked standings from each player's submissions: totals through `playerStats()` (so only counted submissions add up), then `rankStandings()`. Every standings query ends here
 - `rankStandings()` - Competition ranking: ties share a rank and the next rank skips (1, 1, 3), no tiebreakers
 - `isOnPodium()` - Ranks 1-3, so a tie can put more than three players on the podium
-- `getTourStandings()` - A tour's ranked standings; history recomputes these on every request (nothing is stored when a tour closes)
+- `tourSubmissionWhere()` / `showSubmissionWhere()` - What counts for one tour or one show: counted submissions (`countedSubmissionWhere()`, see Player Stats). Standings are always one tour's; there are no all-time standings
+- `tourLeaderboard(tourId)` / `showLeaderboard(showId)` - The leaderboard's two views, each player with their picks and streak
+- `getTourStandings()` - A tour's standings without picks; history recomputes these on every request (nothing is stored when a tour closes)
+- Both leaderboard pages load through `loadLeaderboard(tourId)` (`src/app/(main)/leaderboard/leaderboard-data.ts`): the tour's standings plus its last locked show (`lastLockedShow()`, see Schedule) with that show's standings and setlist. No tour, nothing to show
 
 ### Player Stats (`src/lib/player-stats.ts`)
 
@@ -197,6 +200,7 @@ Which show and which tour the app is about right now (terms are defined in `CONT
 
 - `currentShow(now, { tourId? })` / `currentShowWhere()` - The earliest show that isn't final, live or still open, skipping stalled shows (no setlist 24 hours after lock). `/picks`, the home page's guest picker and `/submissions` use it; `showsToScoreWhere()` builds on the same filter
 - `nextOpenShow(now, { lockWithinMs? })` / `openShowWhere()` - The earliest show not final whose lock time is still ahead (clock only, like `hasLockTimePassed()`). The leaderboard, the profile's streak prompt (`lockWithinMs`) and reminders (with their own "today" date range) use it
+- `lastLockedShow(now, { tourId })` - A tour's latest show past its lock time, final or not (clock only): the leaderboard's Show view
 - `currentTour(now)` - The main leaderboard's tour: an ACTIVE tour under way (a show's lock time has passed, so it stays current between show nights), else the most recent COMPLETED tour, else the earliest ACTIVE tour with a show not yet final. Tour status is set by hand on `/admin/tours`, only through `changeTourStatus()` (see Tour Status)
 - `pastTours()` / `hasPastTours()` - CLOSED tours with at least one counted submission, for the history page and the leaderboard's History link
 - `toClientShow()` (`src/lib/client-show.ts`) - A show (with its tour) as the browser gets it: dates as ISO strings, missing places as "", and its `status` from `showStatus()` with `isShowLocked()`. The home page and both pick pages send shows this way

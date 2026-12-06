@@ -1,8 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 
-// leaderboard.ts imports @/lib/prisma (and transitively @/lib/db-retry) at
-// module load; mock prisma out since these two where-clause builders never
-// touch it at runtime.
 vi.mock("@/lib/prisma", async () => {
   const { createPrismaMock } = await import("@/test-utils/prisma-mock")
   return { prisma: createPrismaMock() }
@@ -13,10 +10,8 @@ import { resetPrismaMock, type PrismaMock } from "@/test-utils/prisma-mock"
 import {
   tourSubmissionWhere,
   showSubmissionWhere,
-  getLeaderboard,
-  getCurrentOrLastShow,
-  rankStandings,
-  isOnPodium,
+  tourLeaderboard,
+  showLeaderboard,
   getTourStandings,
 } from "./leaderboard"
 
@@ -35,10 +30,6 @@ const COUNTED = {
 }
 
 describe("tourSubmissionWhere", () => {
-  it("is the counted rule when no tour is given", () => {
-    expect(tourSubmissionWhere(undefined)).toEqual(COUNTED)
-  })
-
   it("narrows the counted rule to the given tour", () => {
     expect(tourSubmissionWhere("tour-123")).toEqual({
       AND: [COUNTED, { show: { tourId: "tour-123" } }],
@@ -54,7 +45,7 @@ describe("showSubmissionWhere", () => {
   })
 })
 
-describe("getLeaderboard", () => {
+describe("tourLeaderboard", () => {
   function sub(
     showId: string,
     showDate: string,
@@ -115,7 +106,7 @@ describe("getLeaderboard", () => {
       { userId: "u2", showId: "s3" },
     ])
 
-    const board = await getLeaderboard({}, "test")
+    const board = await tourLeaderboard("tour-1")
 
     expect(board.map((e) => [e.username, e.totalPoints, e.rank])).toEqual([
       ["alice", 9, 1],
@@ -143,7 +134,7 @@ describe("getLeaderboard", () => {
     ])
     db.show.findMany.mockResolvedValue([])
     db.submission.findMany.mockResolvedValue([])
-    const [entry] = await getLeaderboard({}, "test")
+    const [entry] = await tourLeaderboard("tour-1")
     expect(entry).toMatchObject({
       avgPoints: 0,
       showsPlayed: 0,
@@ -152,55 +143,16 @@ describe("getLeaderboard", () => {
   })
 })
 
-describe("getCurrentOrLastShow", () => {
-  it("filters by tour when given", async () => {
-    db.show.findFirst.mockResolvedValue({ id: "s1" })
-    expect(await getCurrentOrLastShow("t1")).toEqual({ id: "s1" })
-    expect(db.show.findFirst.mock.calls[0][0].where.tourId).toBe("t1")
-  })
-
-  it("searches all tours without a tourId", async () => {
-    db.show.findFirst.mockResolvedValue(null)
-    expect(await getCurrentOrLastShow()).toBeNull()
-    expect(db.show.findFirst.mock.calls[0][0].where).not.toHaveProperty(
-      "tourId"
-    )
-  })
-})
-
-describe("rankStandings", () => {
-  it("shares a rank on ties and skips past them (1, 1, 3)", () => {
-    const ranked = rankStandings([
-      { name: "c", totalPoints: 4 },
-      { name: "a", totalPoints: 9 },
-      { name: "b", totalPoints: 9 },
-      { name: "d", totalPoints: 2 },
-    ])
-    expect(ranked.map((e) => [e.name, e.rank])).toEqual([
-      ["a", 1],
-      ["b", 1],
-      ["c", 3],
-      ["d", 4],
-    ])
-  })
-
-  it("does not reorder the input", () => {
-    const entries = [{ totalPoints: 1 }, { totalPoints: 5 }]
-    rankStandings(entries)
-    expect(entries.map((e) => e.totalPoints)).toEqual([1, 5])
-  })
-
-  it("returns an empty list for no entries", () => {
-    expect(rankStandings([])).toEqual([])
-  })
-})
-
-describe("isOnPodium", () => {
-  it("includes everyone ranked 1 to 3, so ties can put more than three there", () => {
-    const ranked = rankStandings(
-      [10, 8, 8, 8, 5].map((totalPoints) => ({ totalPoints }))
-    )
-    expect(ranked.filter(isOnPodium).map((e) => e.rank)).toEqual([1, 2, 2, 2])
+describe("showLeaderboard", () => {
+  it("ranks the show's counted submissions alone", async () => {
+    db.user.findMany.mockResolvedValue([])
+    db.show.findMany.mockResolvedValue([])
+    db.submission.findMany.mockResolvedValue([])
+    expect(await showLeaderboard("show-1")).toEqual([])
+    const query = db.user.findMany.mock.calls[0][0]
+    expect(query.where).toEqual({
+      submissions: { some: showSubmissionWhere("show-1") },
+    })
   })
 })
 
@@ -210,17 +162,22 @@ describe("getTourStandings", () => {
   })
 
   it("totals each player's submissions under the live leaderboard rule and ranks them", async () => {
-    const sub = (userId: string, totalPoints: number | null) => ({
-      userId,
+    const sub = (totalPoints: number | null) => ({
+      isScored: true,
       totalPoints,
-      user: { username: userId },
+      show: { lockTime: new Date("2026-07-01T00:00:00Z") },
+      picks: [],
     })
-    db.submission.findMany.mockResolvedValue([
-      sub("alice", 10),
-      sub("bob", 7),
-      sub("alice", 2),
-      sub("carol", 12),
-      sub("dave", null),
+    const user = (id: string, ...points: (number | null)[]) => ({
+      id,
+      username: id,
+      submissions: points.map(sub),
+    })
+    db.user.findMany.mockResolvedValue([
+      user("alice", 10, 2),
+      user("bob", 7),
+      user("carol", 12),
+      user("dave", null),
     ])
 
     // Pin the clock: the where clause embeds "now" as the lock-time cutoff
@@ -229,15 +186,16 @@ describe("getTourStandings", () => {
 
     const standings = await getTourStandings("tour-1")
 
-    expect(db.submission.findMany.mock.calls[0][0].where).toEqual(
-      tourSubmissionWhere("tour-1")
-    )
+    expect(db.user.findMany.mock.calls[0][0].where).toEqual({
+      submissions: { some: tourSubmissionWhere("tour-1") },
+    })
     expect(standings).toEqual([
       {
         userId: "alice",
         username: "alice",
         totalPoints: 12,
         showsPlayed: 2,
+        avgPoints: 6,
         rank: 1,
       },
       {
@@ -245,6 +203,7 @@ describe("getTourStandings", () => {
         username: "carol",
         totalPoints: 12,
         showsPlayed: 1,
+        avgPoints: 12,
         rank: 1,
       },
       {
@@ -252,6 +211,7 @@ describe("getTourStandings", () => {
         username: "bob",
         totalPoints: 7,
         showsPlayed: 1,
+        avgPoints: 7,
         rank: 3,
       },
       {
@@ -259,6 +219,7 @@ describe("getTourStandings", () => {
         username: "dave",
         totalPoints: 0,
         showsPlayed: 1,
+        avgPoints: 0,
         rank: 4,
       },
     ])

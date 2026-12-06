@@ -26,13 +26,18 @@ vi.mock("@/lib/prisma", async () => {
 })
 vi.mock("@/lib/leaderboard", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/leaderboard")>()),
-  getLeaderboard: vi.fn(async () => []),
-  getCurrentOrLastShow: vi.fn(async () => null),
+  tourLeaderboard: vi.fn(async () => []),
+  showLeaderboard: vi.fn(async () => []),
+}))
+vi.mock("@/lib/schedule", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/schedule")>()),
+  lastLockedShow: vi.fn(async () => null),
 }))
 
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
-import { getLeaderboard, getCurrentOrLastShow } from "@/lib/leaderboard"
+import { showLeaderboard, tourLeaderboard } from "@/lib/leaderboard"
+import { lastLockedShow } from "@/lib/schedule"
 import { resetPrismaMock, type PrismaMock } from "@/test-utils/prisma-mock"
 import { routeParams } from "@/test-utils/request"
 import HistoryPage from "./history/page"
@@ -45,6 +50,23 @@ beforeEach(() => {
   resetPrismaMock(db)
 })
 
+/** Players with their counted submissions, as the standings query loads them */
+function players(...subs: Array<[userId: string, totalPoints: number | null]>) {
+  const userIds = [...new Set(subs.map(([userId]) => userId))]
+  return userIds.map((id) => ({
+    id,
+    username: id,
+    submissions: subs
+      .filter(([userId]) => userId === id)
+      .map(([, totalPoints]) => ({
+        isScored: true,
+        totalPoints,
+        show: { lockTime: new Date("2024-01-01T00:00:00Z") },
+        picks: [],
+      })),
+  }))
+}
+
 describe("leaderboard history page", () => {
   it("shows an empty state when no closed tour has participants", async () => {
     db.tour.findMany.mockResolvedValue([])
@@ -55,7 +77,7 @@ describe("leaderboard history page", () => {
       status: "CLOSED",
       shows: { some: { submissions: { some: expect.anything() } } },
     })
-    expect(db.submission.findMany).not.toHaveBeenCalled()
+    expect(db.user.findMany).not.toHaveBeenCalled()
   })
 
   it("lists past tours with their podium", async () => {
@@ -75,20 +97,17 @@ describe("leaderboard history page", () => {
         _count: { shows: 1 },
       },
     ])
-    const sub = (userId: string, totalPoints: number | null) => ({
-      userId,
-      totalPoints,
-      user: { username: userId },
-    })
-    db.submission.findMany
-      .mockResolvedValueOnce([
-        sub("alice", 10),
-        sub("alice", 5),
-        sub("bob", 8),
-        sub("carol", 1),
-        sub("dave", null),
-      ])
-      .mockResolvedValueOnce([sub("erin", 1)])
+    db.user.findMany
+      .mockResolvedValueOnce(
+        players(
+          ["alice", 10],
+          ["alice", 5],
+          ["bob", 8],
+          ["carol", 1],
+          ["dave", null]
+        )
+      )
+      .mockResolvedValueOnce(players(["erin", 1]))
 
     render(await HistoryPage())
 
@@ -119,18 +138,9 @@ describe("leaderboard history page", () => {
         _count: { shows: 1 },
       },
     ])
-    const sub = (userId: string, totalPoints: number) => ({
-      userId,
-      totalPoints,
-      user: { username: userId },
-    })
-    db.submission.findMany.mockResolvedValueOnce([
-      sub("alice", 9),
-      sub("bob", 9),
-      sub("carol", 7),
-      sub("dave", 7),
-      sub("erin", 3),
-    ])
+    db.user.findMany.mockResolvedValueOnce(
+      players(["alice", 9], ["bob", 9], ["carol", 7], ["dave", 7], ["erin", 3])
+    )
 
     render(await HistoryPage())
 
@@ -179,7 +189,7 @@ describe("tour leaderboard page", () => {
         },
       ],
     })
-    vi.mocked(getCurrentOrLastShow).mockResolvedValue({
+    vi.mocked(lastLockedShow).mockResolvedValue({
       id: "s9",
       showDate: new Date("2024-10-31T00:00:00Z"),
       venue: "MSG",
@@ -200,15 +210,17 @@ describe("tour leaderboard page", () => {
     expect(
       screen.getByText("Tour Complete - Final Results")
     ).toBeInTheDocument()
-    expect(getLeaderboard).toHaveBeenCalledTimes(2)
+    expect(tourLeaderboard).toHaveBeenCalledWith("t1")
+    expect(showLeaderboard).toHaveBeenCalledWith("s9")
   })
 
   it("handles a tour with no shows or current show", async () => {
     vi.mocked(auth).mockResolvedValue(null as never)
     db.tour.findUnique.mockResolvedValue({ id: "t1", name: "Empty", shows: [] })
-    vi.mocked(getCurrentOrLastShow).mockResolvedValue(null)
+    vi.mocked(lastLockedShow).mockResolvedValue(null)
     render(await TourLeaderboardPage(routeParams({ tourId: "t1" })))
     expect(screen.getByText("No scores yet for this tour.")).toBeInTheDocument()
-    expect(getLeaderboard).toHaveBeenCalledTimes(1)
+    expect(tourLeaderboard).toHaveBeenCalledWith("t1")
+    expect(showLeaderboard).not.toHaveBeenCalled()
   })
 })

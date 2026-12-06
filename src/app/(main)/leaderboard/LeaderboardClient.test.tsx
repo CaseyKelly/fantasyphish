@@ -19,11 +19,7 @@ vi.mock("@/lib/prisma", async () => {
   const { createPrismaMock } = await import("@/test-utils/prisma-mock")
   return { prisma: createPrismaMock() }
 })
-vi.mock("@/lib/leaderboard", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/leaderboard")>()),
-  getLeaderboard: vi.fn(),
-  getCurrentOrLastShow: vi.fn(),
-}))
+vi.mock("./leaderboard-data", () => ({ loadLeaderboard: vi.fn() }))
 vi.mock("@/lib/schedule", () => ({
   currentTour: vi.fn(),
   currentShow: vi.fn(),
@@ -34,7 +30,7 @@ vi.mock("@/lib/schedule", () => ({
 import { useRouter } from "next/navigation"
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
-import { getLeaderboard, getCurrentOrLastShow } from "@/lib/leaderboard"
+import { loadLeaderboard } from "./leaderboard-data"
 import {
   currentShow,
   currentTour,
@@ -438,8 +434,12 @@ describe("leaderboard page", () => {
 
   beforeEach(() => {
     vi.mocked(auth).mockResolvedValue({ user: { id: "u1" } } as never)
-    vi.mocked(getLeaderboard).mockResolvedValue([])
-    vi.mocked(getCurrentOrLastShow).mockResolvedValue(null)
+    vi.mocked(loadLeaderboard).mockResolvedValue({
+      tourStandings: [],
+      show: null,
+      showStandings: [],
+      setlist: null,
+    })
     vi.mocked(currentTour).mockResolvedValue(null)
     vi.mocked(currentShow).mockResolvedValue(null)
     vi.mocked(nextOpenShow).mockResolvedValue(null)
@@ -460,7 +460,7 @@ describe("leaderboard page", () => {
     expect(currentShow).toHaveBeenCalledWith(expect.any(Date), {
       tourId: "t-live",
     })
-    expect(getCurrentOrLastShow).toHaveBeenCalledWith("t-live")
+    expect(loadLeaderboard).toHaveBeenCalledWith("t-live", expect.any(Date))
     expect(element.props.tourCard).toEqual({
       venue: "MSG",
       city: "New York",
@@ -497,58 +497,42 @@ describe("leaderboard page", () => {
     vi.mocked(auth).mockResolvedValue(null as never)
 
     const element = await LeaderboardPage(params())
-    expect(getCurrentOrLastShow).toHaveBeenLastCalledWith("t-next")
+    expect(loadLeaderboard).toHaveBeenLastCalledWith("t-next", expect.any(Date))
     expect(element.props.tourCard.id).toBe("next")
     expect(element.props.hasPastTours).toBe(true)
     expect(element.props.currentUserId).toBeNull()
     expect(currentShow).not.toHaveBeenCalled()
 
     await LeaderboardPage(params("t-manual"))
-    expect(getCurrentOrLastShow).toHaveBeenLastCalledWith("t-manual")
+    expect(loadLeaderboard).toHaveBeenLastCalledWith(
+      "t-manual",
+      expect.any(Date)
+    )
   })
 
-  it("passes the current show and its cleaned setlist", async () => {
-    vi.mocked(getCurrentOrLastShow).mockResolvedValue({
-      id: "show-1",
+  it("passes the tour's leaderboard to the client", async () => {
+    const show = {
       showDate: new Date("2025-07-04T00:00:00Z"),
       venue: "MSG",
       city: "NYC",
       state: "NY",
-      isComplete: true,
-      lockTime: new Date("2025-07-04T23:00:00Z"),
-      setlistJson: {
-        setlistnotes: "<p>Notes &amp; more</p>",
-        songs: [
-          { song: "Tweezer", set: "1", position: 1, footnote: "<i>tease</i>" },
-        ],
-      },
+      status: "final" as const,
+    }
+    const setlist = { setlistNotes: "", songs: [] }
+    vi.mocked(loadLeaderboard).mockResolvedValue({
+      tourStandings: [],
+      show,
+      showStandings: [],
+      setlist,
     })
     const element = await LeaderboardPage(params())
-    expect(element.props.currentShowSetlist).toEqual({
-      setlistNotes: "Notes & more",
-      songs: [
-        {
-          song: "Tweezer",
-          set: "1",
-          position: 1,
-          footnote: "tease",
-          pick: null,
-        },
-      ],
-    })
-    expect(element.props.currentShow.venue).toBe("MSG")
-    expect(element.props.currentShow.status).toBe("final")
-    expect(getLeaderboard).toHaveBeenCalledTimes(2)
+    expect(element.props.currentShow).toBe(show)
+    expect(element.props.currentShowSetlist).toBe(setlist)
     expect(element.props.tourCard).toBeNull()
   })
 
-  it("omits the setlist when the current show has none", async () => {
-    vi.mocked(getCurrentOrLastShow).mockResolvedValue({
-      id: "show-1",
-      setlistJson: null,
-    } as never)
-    expect(
-      (await LeaderboardPage(params())).props.currentShowSetlist
-    ).toBeNull()
+  it("loads no tour when there is none", async () => {
+    await LeaderboardPage(params())
+    expect(loadLeaderboard).toHaveBeenCalledWith(undefined, expect.any(Date))
   })
 })
