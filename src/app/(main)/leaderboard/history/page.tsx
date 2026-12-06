@@ -4,11 +4,8 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Trophy, Calendar, ArrowRight } from "lucide-react"
 import { parseUTCDate } from "@/lib/date-utils"
 import { pastTours } from "@/lib/schedule"
-import {
-  getTourStandings,
-  isOnPodium,
-  type TourStanding,
-} from "@/lib/leaderboard"
+import { getTourStandings, type TourStanding } from "@/lib/leaderboard"
+import { isOnPodium } from "@/lib/standings"
 
 export const metadata: Metadata = {
   title: "Leaderboard History",

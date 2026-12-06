@@ -3,10 +3,10 @@ import { prisma } from "@/lib/prisma"
 import { withRetry } from "@/lib/db-retry"
 import {
   getTourStandings,
-  isOnPodium,
   tourSubmissionWhere,
   type TourStanding,
 } from "@/lib/leaderboard"
+import { isOnPodium } from "@/lib/standings"
 import {
   grantAchievement,
   tourPlacementAchievement,

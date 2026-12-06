@@ -8,9 +8,8 @@ import { countedSubmissionWhere } from "@/lib/player-stats"
 /**
  * Which show and which tour the app is about right now (terms are defined in
  * `CONTEXT.md`). Every page that needs the current show, the next open show,
- * the current tour or the past tours asks here instead of writing its own
- * query. (The leaderboard's last locked show, `getCurrentOrLastShow()`, is a
- * different question and lives with Standings.)
+ * the current tour, the last locked show or the past tours asks here instead
+ * of writing its own query.
  */
 
 export type ShowWithTour = Show & { tour: Tour | null }
@@ -98,6 +97,47 @@ export async function nextOpenShow(
     { operationName: "find next open show" }
   )
 }
+
+/**
+ * The last locked show: a tour's latest show whose lock time has passed, final
+ * or not. By the clock only, like `hasLockTimePassed()`. The show the
+ * leaderboard's Show view is about.
+ */
+export async function lastLockedShow(
+  now: Date,
+  { tourId }: { tourId: string }
+): Promise<LastLockedShow | null> {
+  return withRetry(
+    () =>
+      prisma.show.findFirst({
+        where: { tourId, ...lockTimePassedWhere(now) },
+        orderBy: [{ showDate: "desc" }, { lockTime: "desc" }],
+        select: {
+          id: true,
+          showDate: true,
+          venue: true,
+          city: true,
+          state: true,
+          isComplete: true,
+          lockTime: true,
+          setlistJson: true,
+        },
+      }),
+    { operationName: "find last locked show" }
+  )
+}
+
+export type LastLockedShow = Pick<
+  Show,
+  | "id"
+  | "showDate"
+  | "venue"
+  | "city"
+  | "state"
+  | "isComplete"
+  | "lockTime"
+  | "setlistJson"
+>
 
 /**
  * The tour the main leaderboard is about. Tour status is set by hand on

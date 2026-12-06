@@ -999,6 +999,7 @@ describe("tours", () => {
         rank: 1,
         totalPoints: 12,
         showsPlayed: 3,
+        avgPoints: 4,
       },
     ])
     authMock.mockResolvedValueOnce(admin)
