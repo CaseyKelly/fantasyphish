@@ -56,6 +56,18 @@ export function showSubmissionWhere(
   return { AND: [countedSubmissionWhere(), { showId }] }
 }
 
+/**
+ * What `standingsFrom()` needs from each submission: the counted rule's
+ * fields and the points. Every standings query selects at least this, so a
+ * field the rule gains can't be missed by one of them.
+ */
+const standingsSelect = {
+  isScored: true,
+  totalPoints: true,
+  show: { select: { lockTime: true } },
+  picks: { select: { wasPlayed: true } },
+} satisfies Prisma.SubmissionSelect
+
 /** A tour's leaderboard: its Standings with each player's picks and streak. */
 export function tourLeaderboard(tourId: string): Promise<LeaderboardEntry[]> {
   return leaderboard(tourSubmissionWhere(tourId), "find tour leaderboard users")
@@ -80,12 +92,11 @@ async function leaderboard(
           submissions: {
             where,
             select: {
-              isScored: true,
-              totalPoints: true,
+              ...standingsSelect,
               show: {
                 select: {
+                  ...standingsSelect.show.select,
                   id: true,
-                  lockTime: true,
                   showDate: true,
                   venue: true,
                   city: true,
@@ -95,7 +106,7 @@ async function leaderboard(
               },
               picks: {
                 select: {
-                  wasPlayed: true,
+                  ...standingsSelect.picks.select,
                   pointsEarned: true,
                   pickType: true,
                   openerSet: true,
@@ -184,12 +195,7 @@ export async function getTourStandings(
           username: true,
           submissions: {
             where,
-            select: {
-              isScored: true,
-              totalPoints: true,
-              show: { select: { lockTime: true } },
-              picks: { select: { wasPlayed: true } },
-            },
+            select: standingsSelect,
           },
         },
       }),
