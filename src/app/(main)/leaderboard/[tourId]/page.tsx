@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma"
+import { clockShowStatus } from "@/lib/show-lock"
 import { auth } from "@/lib/auth"
 import { Metadata } from "next"
 import { notFound } from "next/navigation"
@@ -123,7 +124,7 @@ export default async function TourLeaderboardPage({
                 venue: currentShow.venue,
                 city: currentShow.city,
                 state: currentShow.state,
-                isComplete: currentShow.isComplete,
+                status: clockShowStatus(currentShow),
               }
             : null
         }

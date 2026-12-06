@@ -1,4 +1,5 @@
 import { auth } from "@/lib/auth"
+import { clockShowStatus } from "@/lib/show-lock"
 import { Metadata } from "next"
 import LeaderboardClient from "./LeaderboardClient"
 import {
@@ -87,7 +88,7 @@ export default async function LeaderboardPage({
               venue: lastLockedShow.venue,
               city: lastLockedShow.city,
               state: lastLockedShow.state,
-              isComplete: lastLockedShow.isComplete,
+              status: clockShowStatus(lastLockedShow),
             }
           : null
       }

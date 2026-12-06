@@ -33,6 +33,7 @@ vi.mock("@/lib/pickDraft", () => ({
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { readPickDraft, writePickDraft, clearPickDraft } from "@/lib/pickDraft"
+import type { ShowStatus } from "@/lib/show-state"
 import { SongPicker } from "./SongPicker"
 
 const push = vi.fn()
@@ -56,9 +57,16 @@ const show = {
   city: "New York",
   state: "NY",
   showDate: "2025-07-04T00:00:00.000Z",
+  country: "",
+  lockTime: "2099-07-04T23:00:00.000Z",
+  status: "open" as ShowStatus,
+  timezone: "America/New_York",
+  tour: null,
   // One set keeps these flows at one opener, one encore and 11 regular picks
   setCount: 1,
 }
+const locked = { ...show, status: "locked" as const }
+const final = { ...show, status: "final" as const }
 
 type PickType = "OPENER" | "ENCORE" | "REGULAR"
 function pick(
@@ -123,10 +131,13 @@ afterEach(() => {
 
 describe("SongPicker (desktop)", () => {
   it("renders the show header and gap hints", () => {
-    render(<SongPicker show={show} songs={songs} isLocked={false} />)
+    render(<SongPicker show={show} songs={songs} />)
     expect(screen.getByText("Make Your Picks")).toBeInTheDocument()
     expect(screen.getByText("July 4, 2025")).toBeInTheDocument()
     expect(screen.getByText("New York, NY")).toBeInTheDocument()
+    expect(
+      screen.getByText(/Picks lock at 7 PM ET on Jul 4/)
+    ).toBeInTheDocument()
     expect(
       within(songButton(name(0))).getByText(/played 1 show ago/)
     ).toBeInTheDocument()
@@ -139,9 +150,7 @@ describe("SongPicker (desktop)", () => {
 
   it("walks through opener, encore, and regular picks, then submits", async () => {
     fetchMock.mockResolvedValue(json({ message: "Saved!" }))
-    render(
-      <SongPicker show={show} songs={songs} isLocked={false} userId="u1" />
-    )
+    render(<SongPicker show={show} songs={songs} userId="u1" />)
 
     fireEvent.click(songButton(name(0)))
     // Opener chosen: the encore section opens next
@@ -183,12 +192,7 @@ describe("SongPicker (desktop)", () => {
     fetchMock.mockResolvedValue(json({}))
     const onSubmitSuccess = vi.fn()
     render(
-      <SongPicker
-        show={show}
-        songs={songs}
-        isLocked={false}
-        onSubmitSuccess={onSubmitSuccess}
-      />
+      <SongPicker show={show} songs={songs} onSubmitSuccess={onSubmitSuccess} />
     )
     selectAllDesktop()
     await act(async () => {
@@ -217,7 +221,7 @@ describe("SongPicker (desktop)", () => {
       .mockResolvedValueOnce(json({ error: "Show locked" }, false))
       .mockResolvedValueOnce(json({}, false))
       .mockRejectedValueOnce(new Error("offline"))
-    render(<SongPicker show={show} songs={songs} isLocked={false} />)
+    render(<SongPicker show={show} songs={songs} />)
     selectAllDesktop()
     const submit = screen.getByRole("button", { name: /Submit Picks/ })
     await act(async () => {
@@ -240,7 +244,6 @@ describe("SongPicker (desktop)", () => {
       <SongPicker
         show={show}
         songs={songs}
-        isLocked={false}
         guestMode
         onGuestSubmit={onGuestSubmit}
       />
@@ -253,8 +256,7 @@ describe("SongPicker (desktop)", () => {
   })
 
   it("removes opener and encore picks and toggles sections", () => {
-    render(<SongPicker show={show} songs={songs} isLocked={false} hideHeader />)
-    expect(screen.queryByText("Make Your Picks")).not.toBeInTheDocument()
+    render(<SongPicker show={show} songs={songs} />)
 
     fireEvent.click(songButton(name(0)))
     fireEvent.click(songButton(name(1)))
@@ -274,7 +276,7 @@ describe("SongPicker (desktop)", () => {
   })
 
   it("filters songs by name or artist and clears the search", () => {
-    render(<SongPicker show={show} songs={songs} isLocked={false} />)
+    render(<SongPicker show={show} songs={songs} />)
     const search = screen.getByRole("textbox", { name: "Search songs" })
     fireEvent.change(search, { target: { value: "trey" } })
     expect(songButton(name(14))).toBeInTheDocument()
@@ -286,14 +288,7 @@ describe("SongPicker (desktop)", () => {
   })
 
   it("tracks unsaved edits to an existing submission", () => {
-    render(
-      <SongPicker
-        show={show}
-        songs={songs}
-        isLocked={false}
-        existingPicks={fullPicks()}
-      />
-    )
+    render(<SongPicker show={show} songs={songs} existingPicks={fullPicks()} />)
     expect(screen.getByText("Picks saved")).toBeInTheDocument()
     expect(screen.getByText("All picks completed")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /Update Picks/ })).toBeEnabled()
@@ -308,14 +303,7 @@ describe("SongPicker (desktop)", () => {
   })
 
   it("detects a swapped regular pick as unsaved", () => {
-    render(
-      <SongPicker
-        show={show}
-        songs={songs}
-        isLocked={false}
-        existingPicks={fullPicks()}
-      />
-    )
+    render(<SongPicker show={show} songs={songs} existingPicks={fullPicks()} />)
     fireEvent.click(screen.getByText(/Regular Picks/))
     fireEvent.click(screen.getByRole("button", { name: `Remove ${name(2)}` }))
     fireEvent.click(songButton(name(13)))
@@ -331,46 +319,86 @@ describe("SongPicker (desktop)", () => {
 
 describe("SongPicker locked panel", () => {
   it("tells users without picks that picks are closed, with a guest sign-up link", () => {
-    const { rerender } = render(
-      <SongPicker show={show} songs={songs} isLocked />
-    )
-    expect(screen.getByText("Show In Progress")).toBeInTheDocument()
-    expect(screen.getByText("LIVE")).toBeInTheDocument()
+    const { rerender } = render(<SongPicker show={locked} songs={songs} />)
+    expect(screen.getByText("Picks Locked")).toBeInTheDocument()
+    expect(
+      screen.getByText("Live scoring starts with the first song")
+    ).toBeInTheDocument()
+    expect(screen.queryByText("LIVE")).toBeNull()
     expect(screen.getByText("Picks Are Closed")).toBeInTheDocument()
     expect(screen.queryByText("Sign Up To Play")).not.toBeInTheDocument()
     // Song buttons are disabled while locked
     expect(songButton(name(0))).toBeDisabled()
     fireEvent.click(songButton(name(0)))
 
-    rerender(
-      <SongPicker
-        show={{ ...show, isComplete: true }}
-        songs={songs}
-        isLocked
-        guestMode
-      />
-    )
+    rerender(<SongPicker show={final} songs={songs} guestMode />)
     expect(screen.getByText("Sign Up To Play")).toHaveAttribute(
       "href",
       "/register"
     )
   })
 
-  it("says the show is over for completed shows without picks", () => {
-    render(
-      <SongPicker show={{ ...show, isComplete: true }} songs={songs} isLocked />
+  it("doesn't say a locked show has started", () => {
+    const { rerender } = render(<SongPicker show={locked} songs={songs} />)
+    expect(
+      screen.getByText(/^Picks are closed for everyone\./)
+    ).toBeInTheDocument()
+    rerender(
+      <SongPicker show={locked} songs={songs} existingPicks={fullPicks()} />
     )
+    expect(
+      screen.getByText(
+        "Picks can no longer be changed. Scores update live once the show starts."
+      )
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/has started/)).toBeNull()
+  })
+
+  it("says a live show has started, with or without picks", () => {
+    const live = { ...show, status: "live" as const }
+    const { rerender } = render(<SongPicker show={live} songs={songs} />)
+    expect(
+      screen.getByText(/^This show has started, so picks are closed/)
+    ).toBeInTheDocument()
+    rerender(
+      <SongPicker show={live} songs={songs} existingPicks={fullPicks()} />
+    )
+    expect(
+      screen.getByText(/^The show has started and picks can no longer/)
+    ).toBeInTheDocument()
+  })
+
+  it("heads a live show with the LIVE badge", () => {
+    render(<SongPicker show={{ ...show, status: "live" }} songs={songs} />)
+    expect(screen.getByText("Show In Progress")).toBeInTheDocument()
+    expect(screen.getByText("LIVE")).toBeInTheDocument()
+    expect(screen.queryByText(/Picks lock at/)).toBeNull()
+  })
+
+  it("names the tour under the heading when the show has one", () => {
+    const tour = { id: "t", name: "NYE Run", startDate: "", endDate: null }
+    render(<SongPicker show={{ ...show, tour }} songs={songs} />)
+    expect(screen.getByText("NYE Run")).toBeInTheDocument()
+  })
+
+  it("heads a final show with a link to its results, not LIVE", () => {
+    render(<SongPicker show={final} songs={songs} />)
+    expect(screen.getByText("Final Results")).toBeInTheDocument()
+    expect(screen.queryByText("LIVE")).toBeNull()
+    expect(screen.getByText("See your results")).toHaveAttribute(
+      "href",
+      "/results_detail/show-1"
+    )
+  })
+
+  it("says the show is over for completed shows without picks", () => {
+    render(<SongPicker show={final} songs={songs} />)
     expect(screen.getByText("That One's In The Books")).toBeInTheDocument()
   })
 
   it("shows saved picks before scoring starts", () => {
     render(
-      <SongPicker
-        show={show}
-        songs={songs}
-        isLocked
-        existingPicks={fullPicks()}
-      />
+      <SongPicker show={locked} songs={songs} existingPicks={fullPicks()} />
     )
     expect(screen.getByText("Your Picks Are Locked In")).toBeInTheDocument()
     expect(screen.getByText("Your picks are saved")).toBeInTheDocument()
@@ -380,10 +408,10 @@ describe("SongPicker locked panel", () => {
   it("shows picks saved while the page was open", () => {
     const props = { show, songs }
     const { rerender } = render(
-      <SongPicker {...props} isLocked={false} existingPicks={fullPicks()} />
+      <SongPicker {...props} existingPicks={fullPicks()} />
     )
     const updated = [pick(13, "OPENER"), ...fullPicks().slice(1)]
-    rerender(<SongPicker {...props} isLocked existingPicks={updated} />)
+    rerender(<SongPicker {...props} show={locked} existingPicks={updated} />)
     const panel = screen.getByText("Your Picks Are Locked In").closest("div")!
     expect(within(panel).getByText(name(13))).toBeInTheDocument()
     expect(within(panel).queryByText(name(0))).toBeNull()
@@ -392,9 +420,8 @@ describe("SongPicker locked panel", () => {
   it("shows live scoring results", () => {
     render(
       <SongPicker
-        show={{ ...show, isComplete: true }}
+        show={final}
         songs={songs}
-        isLocked
         existingPicks={fullPicks((i) => ({
           wasPlayed: i === 0 || i === 2 ? true : i === 3 ? null : false,
           pointsEarned: i === 0 ? 3 : i === 2 ? 1 : 0,
@@ -411,9 +438,8 @@ describe("SongPicker locked panel", () => {
   it("shows the regular point for an opener played outside its slot", () => {
     render(
       <SongPicker
-        show={{ ...show, isComplete: true }}
+        show={final}
         songs={songs}
-        isLocked
         existingPicks={fullPicks((i) => ({
           wasPlayed: i === 0,
           pointsEarned: i === 0 ? 1 : 0,
@@ -432,7 +458,7 @@ describe("SongPicker locked panel", () => {
       .mockRejectedValueOnce(new Error("offline"))
       .mockResolvedValueOnce(
         json({
-          show: { isComplete: false },
+          show: { status: "live" },
           submission: {
             totalPoints: 3,
             picks: [
@@ -448,18 +474,13 @@ describe("SongPicker locked panel", () => {
       )
       .mockResolvedValueOnce(
         json({
-          show: { isComplete: true },
+          show: { status: "final" },
           submission: { totalPoints: null, picks: [] },
         })
       )
 
     render(
-      <SongPicker
-        show={show}
-        songs={songs}
-        isLocked
-        existingPicks={fullPicks()}
-      />
+      <SongPicker show={locked} songs={songs} existingPicks={fullPicks()} />
     )
 
     const tick = async () => {
@@ -473,10 +494,13 @@ describe("SongPicker locked panel", () => {
       "Error refreshing live scoring:",
       expect.any(Error)
     )
+    expect(screen.getByText("Picks Locked")).toBeInTheDocument()
     await tick()
     expect(screen.getByText("Score so far:")).toBeInTheDocument()
     expect(screen.getByText("3 pts")).toBeInTheDocument()
+    expect(screen.getByText("Show In Progress")).toBeInTheDocument()
     await tick()
+    expect(screen.getByText("Final Results")).toBeInTheDocument()
     expect(
       screen.getByText("The show is over — here's how you did!")
     ).toBeInTheDocument()
@@ -496,7 +520,7 @@ describe("SongPicker (mobile)", () => {
   })
 
   it("picks opener and encore through modal dialogs", () => {
-    render(<SongPicker show={show} songs={songs} isLocked={false} />)
+    render(<SongPicker show={show} songs={songs} />)
     expect(screen.queryByRole("textbox")).toBeNull()
 
     fireEvent.click(screen.getByText("Opener Pick").closest("button")!)
@@ -521,7 +545,7 @@ describe("SongPicker (mobile)", () => {
   })
 
   it("selects 11 regular picks in the modal, with search and removal", () => {
-    render(<SongPicker show={show} songs={songs} isLocked={false} />)
+    render(<SongPicker show={show} songs={songs} />)
     fireEvent.click(screen.getByText("Regular Picks").closest("button")!)
     const search = screen.getByRole("textbox", { name: "Search songs" })
     fireEvent.change(search, { target: { value: name(2) } })
@@ -541,13 +565,7 @@ describe("SongPicker (mobile)", () => {
   })
 
   it("gives each set its own opener slot with the short points hint", () => {
-    render(
-      <SongPicker
-        show={{ ...show, setCount: 2 }}
-        songs={songs}
-        isLocked={false}
-      />
-    )
+    render(<SongPicker show={{ ...show, setCount: 2 }} songs={songs} />)
     expect(screen.getByText("Set 1 Opener Pick")).toBeInTheDocument()
     expect(screen.getByText("Set 2 Opener Pick")).toBeInTheDocument()
     expect(screen.getAllByText("3 pts · 1 if played elsewhere")).toHaveLength(3)
@@ -559,18 +577,18 @@ describe("SongPicker (mobile)", () => {
 
   it("closes an open song modal when the show locks", () => {
     const props = { show, songs }
-    const { rerender } = render(<SongPicker {...props} isLocked={false} />)
+    const { rerender } = render(<SongPicker {...props} />)
     fireEvent.click(screen.getByText("Opener Pick").closest("button")!)
     expect(screen.getByRole("dialog")).toBeInTheDocument()
 
-    rerender(<SongPicker {...props} isLocked />)
+    rerender(<SongPicker {...props} show={locked} />)
     expect(screen.queryByRole("dialog")).toBeNull()
     expect(document.body.style.overflow).toBe("")
     expect(screen.getByText("Picks Are Closed")).toBeInTheDocument()
   })
 
   it("replaces the picker with the locked panel", () => {
-    render(<SongPicker show={show} songs={songs} isLocked />)
+    render(<SongPicker show={locked} songs={songs} />)
     expect(screen.getByText("Picks Are Closed")).toBeInTheDocument()
     expect(screen.queryByText("Opener Pick")).toBeNull()
   })
@@ -583,9 +601,7 @@ describe("SongPicker drafts", () => {
       encorePick: null,
       regularPicks: [pick(6, "REGULAR") as never],
     })
-    render(
-      <SongPicker show={show} songs={songs} isLocked={false} userId="u1" />
-    )
+    render(<SongPicker show={show} songs={songs} userId="u1" />)
     expect(toast.info).toHaveBeenCalledWith(
       "Restored your unsaved picks from last time"
     )
@@ -612,7 +628,6 @@ describe("SongPicker drafts", () => {
       <SongPicker
         show={show}
         songs={songs}
-        isLocked={false}
         userId="u1"
         existingPicks={fullPicks()}
       />
@@ -622,20 +637,16 @@ describe("SongPicker drafts", () => {
 
   it("waits for songs to load before restoring", async () => {
     const { rerender } = render(
-      <SongPicker show={show} songs={[]} isLocked={false} userId="u1" />
+      <SongPicker show={show} songs={[]} userId="u1" />
     )
     expect(readPickDraft).not.toHaveBeenCalled()
     expect(writePickDraft).not.toHaveBeenCalled()
-    rerender(
-      <SongPicker show={show} songs={songs} isLocked={false} userId="u1" />
-    )
+    rerender(<SongPicker show={show} songs={songs} userId="u1" />)
     await waitFor(() => expect(readPickDraft).toHaveBeenCalledTimes(1))
   })
 
   it("skips drafts for guests and locked shows", () => {
-    render(
-      <SongPicker show={show} songs={songs} isLocked guestMode userId="u1" />
-    )
+    render(<SongPicker show={locked} songs={songs} guestMode userId="u1" />)
     expect(readPickDraft).not.toHaveBeenCalled()
   })
 })

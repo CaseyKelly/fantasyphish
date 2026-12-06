@@ -17,6 +17,7 @@ import {
   Trash2,
 } from "lucide-react"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
+import type { ShowStatus } from "@/lib/show-state"
 import { LiveBadge } from "@/components/LiveBadge"
 import { LoadingDonut } from "@/components/LoadingDonut"
 import { useRefetchOnReturn } from "@/hooks/useRefetchOnReturn"
@@ -80,7 +81,7 @@ interface Show {
   state: string | null
   country: string | null
   showDate: Date
-  isComplete: boolean
+  status: ShowStatus
   setCount: number
   tour: {
     name: string
@@ -121,9 +122,9 @@ export default function ResultsClient({
     null
   )
 
-  // Check if any shows are in progress (not complete and have picks)
+  // Keep refreshing while any show with picks isn't final yet
   const hasInProgressShows = submissions.some(
-    (sub) => !sub.show.isComplete && sub.picks.length > 0
+    (sub) => sub.show.status !== "final" && sub.picks.length > 0
   )
 
   // Poll for updates if there are in-progress shows
@@ -312,8 +313,7 @@ export default function ResultsClient({
                           {submission.totalPoints}
                         </p>
                         <div className="flex items-center gap-2 justify-start sm:justify-end">
-                          {!submission.show.isComplete &&
-                          !submission.isScored ? (
+                          {submission.show.status === "live" ? (
                             <LiveBadge />
                           ) : (
                             <p className="text-sm text-slate-400">points</p>

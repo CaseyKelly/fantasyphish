@@ -10,7 +10,7 @@ import {
 } from "@testing-library/react"
 import { useFocusTrap } from "./useFocusTrap"
 import { useRefetchOnReturn } from "./useRefetchOnReturn"
-import { useShowLock } from "./useShowLock"
+import { useShowStatus } from "./useShowStatus"
 
 function setVisibility(state: DocumentVisibilityState) {
   Object.defineProperty(document, "visibilityState", {
@@ -125,45 +125,47 @@ describe("useFocusTrap", () => {
   })
 })
 
-describe("useShowLock", () => {
+describe("useShowStatus", () => {
   const DAY = 24 * 60 * 60 * 1000
 
   it("trusts the server, even before the lock time", () => {
     const lockTime = new Date(Date.now() + DAY).toISOString()
-    expect(
-      renderHook(() => useShowLock({ isLocked: true, lockTime })).result.current
-    ).toBe(true)
-    expect(renderHook(() => useShowLock(null)).result.current).toBe(false)
+    for (const status of ["locked", "live", "final"] as const) {
+      expect(
+        renderHook(() => useShowStatus({ status, lockTime })).result.current
+      ).toBe(status)
+    }
+    expect(renderHook(() => useShowStatus(null)).result.current).toBe("open")
   })
 
-  it("flips when the lock time passes, however far ahead it is", () => {
+  it("locks when the lock time passes, however far ahead it is", () => {
     vi.useFakeTimers()
     const lockTime = new Date(Date.now() + 40 * DAY).toISOString()
     const { result } = renderHook(() =>
-      useShowLock({ isLocked: false, lockTime })
+      useShowStatus({ status: "open", lockTime })
     )
     act(() => {
       vi.advanceTimersByTime(40 * DAY - 1)
     })
-    expect(result.current).toBe(false)
+    expect(result.current).toBe("open")
     act(() => {
       vi.advanceTimersByTime(1)
     })
-    expect(result.current).toBe(true)
+    expect(result.current).toBe("locked")
   })
 
   it("reopens when the lock time moves later", () => {
     vi.useFakeTimers()
     const at = (ms: number) => new Date(Date.now() + ms).toISOString()
     const { result, rerender } = renderHook(
-      (lockTime: string) => useShowLock({ isLocked: false, lockTime }),
+      (lockTime: string) => useShowStatus({ status: "open", lockTime }),
       { initialProps: at(1000) }
     )
     act(() => {
       vi.advanceTimersByTime(1000)
     })
-    expect(result.current).toBe(true)
+    expect(result.current).toBe("locked")
     rerender(at(DAY))
-    expect(result.current).toBe(false)
+    expect(result.current).toBe("open")
   })
 })

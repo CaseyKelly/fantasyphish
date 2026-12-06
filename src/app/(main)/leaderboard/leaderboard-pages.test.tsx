@@ -186,6 +186,7 @@ describe("tour leaderboard page", () => {
       city: "NYC",
       state: "NY",
       isComplete: true,
+      lockTime: new Date("2024-10-31T23:00:00Z"),
       setlistJson: {
         setlistnotes: "",
         songs: [{ song: "Tweezer", set: "1", position: 1, footnote: "" }],

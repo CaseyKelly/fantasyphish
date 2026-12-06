@@ -81,7 +81,7 @@ function submission(
       state: "NY",
       country: "USA",
       showDate: new Date("2025-07-04T00:00:00Z"),
-      isComplete: true,
+      status: "final",
       tour: null,
       ...show,
     },
@@ -155,7 +155,11 @@ describe("ResultsClient (results list)", () => {
             submission(
               "b",
               { isScored: false },
-              { isComplete: false, venue: "Pending Venue", state: null }
+              {
+                status: "live",
+                venue: "Pending Venue",
+                state: null,
+              }
             ),
             submission(
               "c",
@@ -191,7 +195,7 @@ describe("ResultsClient (results list)", () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] })
     render(
       <ResultsClient
-        submissions={[submission("a", {}, { isComplete: false })] as never}
+        submissions={[submission("a", {}, { status: "live" })] as never}
         stats={stats}
         isAdmin={false}
       />

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest"
 import {
+  clockShowStatus,
   computeLockTime,
   hasLockTimePassed,
   hasStarted,
@@ -143,5 +144,23 @@ describe("query fragments", () => {
     expect(lockTimeAheadWhere(SHOW_DAY)).toEqual({
       lockTime: { gt: SHOW_DAY },
     })
+  })
+})
+
+describe("clockShowStatus", () => {
+  const lockTime = new Date("2025-07-04T23:00:00Z")
+  const show = { lockTime, isComplete: false, setlistJson: null }
+
+  it("locks by the clock alone, never asking phish.net", () => {
+    expect(clockShowStatus(show, new Date("2025-07-04T22:59:59Z"))).toBe("open")
+    expect(clockShowStatus(show, lockTime)).toBe("locked")
+  })
+
+  it("is live with a saved song and final once complete", () => {
+    const setlistJson = { songs: [{ song: "Tweezer", set: "1", position: 1 }] }
+    expect(clockShowStatus({ ...show, setlistJson }, lockTime)).toBe("live")
+    expect(clockShowStatus({ ...show, isComplete: true }, lockTime)).toBe(
+      "final"
+    )
   })
 })

@@ -309,7 +309,7 @@ describe("LeaderboardClient — this show view", () => {
     venue: "MSG",
     city: "New York",
     state: "NY",
-    isComplete: false,
+    status: "live" as const,
   }
 
   it("defaults to the show view during an active tour and refreshes on return", () => {
@@ -343,6 +343,18 @@ describe("LeaderboardClient — this show view", () => {
     ).toBeInTheDocument()
   })
 
+  it("says a locked show is waiting for its setlist, not live", () => {
+    render(
+      <LeaderboardClient
+        {...baseProps}
+        tourCard={card()}
+        currentShow={{ ...liveShow, status: "locked" }}
+      />
+    )
+    expect(screen.getByText("Waiting for setlist")).toBeInTheDocument()
+    expect(screen.queryByText("Live Scoring")).toBeNull()
+  })
+
   it("tells you when no show has locked yet", () => {
     render(<LeaderboardClient {...baseProps} tourCard={card()} />)
     expect(screen.getByText(/No show has locked yet/)).toBeInTheDocument()
@@ -353,7 +365,7 @@ describe("LeaderboardClient — this show view", () => {
       <LeaderboardClient
         {...baseProps}
         tourCard={card()}
-        currentShow={{ ...liveShow, isComplete: true }}
+        currentShow={{ ...liveShow, status: "final" }}
         currentShowSetlist={{
           setlistNotes: "Great show",
           songs: [
@@ -397,7 +409,7 @@ describe("LeaderboardClient — this show view", () => {
       <LeaderboardClient
         {...baseProps}
         tourCard={card()}
-        currentShow={{ ...liveShow, isComplete: true }}
+        currentShow={{ ...liveShow, status: "final" }}
         currentShowSetlist={{ setlistNotes: "", songs: [] }}
         showLeaderboard={[entry("alice", 1, 0, { picksByShow: [] })]}
         currentUserId="alice"
@@ -503,6 +515,7 @@ describe("leaderboard page", () => {
       city: "NYC",
       state: "NY",
       isComplete: true,
+      lockTime: new Date("2025-07-04T23:00:00Z"),
       setlistJson: {
         setlistnotes: "<p>Notes &amp; more</p>",
         songs: [
@@ -524,6 +537,7 @@ describe("leaderboard page", () => {
       ],
     })
     expect(element.props.currentShow.venue).toBe("MSG")
+    expect(element.props.currentShow.status).toBe("final")
     expect(getLeaderboard).toHaveBeenCalledTimes(2)
     expect(element.props.tourCard).toBeNull()
   })

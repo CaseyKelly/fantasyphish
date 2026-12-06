@@ -6,8 +6,10 @@ import {
   hasEncore,
   isPastSetlistWait,
   isReadyToFinalize,
+  laterStatus,
   nextLastSongAt,
   setlistWaitCutoff,
+  showStatus,
 } from "./show-state"
 import type { PhishNetSetlist } from "./phishnet"
 
@@ -137,5 +139,46 @@ describe("setlist wait", () => {
     expect(
       isPastSetlistWait({ lockTime: recent, hasSetlist: false }, NOW)
     ).toBe(false)
+  })
+})
+
+describe("showStatus", () => {
+  const show = (overrides: Partial<Parameters<typeof showStatus>[0]>) => ({
+    isComplete: false,
+    isLocked: false,
+    setlistJson: null,
+    ...overrides,
+  })
+
+  it("is open before the lock and locked after it, until the first song", () => {
+    expect(showStatus(show({}))).toBe("open")
+    expect(showStatus(show({ isLocked: true }))).toBe("locked")
+    expect(
+      showStatus(show({ isLocked: true, setlistJson: { songs: [] } }))
+    ).toBe("locked")
+  })
+
+  it("is live once the saved setlist has a song, whatever the lock says", () => {
+    const setlistJson = setlist(["Chalk Dust Torture", "1"])
+    expect(showStatus(show({ isLocked: true, setlistJson }))).toBe("live")
+    expect(showStatus(show({ setlistJson }))).toBe("live")
+  })
+
+  it("is final once the show is complete, with or without a setlist", () => {
+    expect(showStatus(show({ isComplete: true }))).toBe("final")
+    expect(
+      showStatus(
+        show({ isComplete: true, setlistJson: setlist(["Tweezer", "2"]) })
+      )
+    ).toBe("final")
+  })
+})
+
+describe("laterStatus", () => {
+  it("keeps whichever status is further along", () => {
+    expect(laterStatus("open", "locked")).toBe("locked")
+    expect(laterStatus("live", "locked")).toBe("live")
+    expect(laterStatus("live", "final")).toBe("final")
+    expect(laterStatus("open", "open")).toBe("open")
   })
 })

@@ -4,6 +4,7 @@ import { isAdmin } from "@/lib/admin"
 import { prisma } from "@/lib/prisma"
 import { setlistView } from "@/lib/setlist-matching"
 import { withRetry } from "@/lib/db-retry"
+import { clockShowStatus } from "@/lib/show-lock"
 
 export async function GET(
   request: NextRequest,
@@ -74,10 +75,11 @@ export async function GET(
         city: show.city,
         state: show.state,
         showDate: show.showDate,
-        isComplete: show.isComplete,
         setCount: show.setCount,
         lockTime: show.lockTime,
         lastScoredAt: show.lastScoredAt,
+        // Clock-only lock: never calls phish.net
+        status: clockShowStatus(show),
       },
       submission: {
         id: submission.id,

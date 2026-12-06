@@ -3,7 +3,6 @@
 import { useState, useMemo, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
-import { format } from "date-fns"
 import { toast } from "sonner"
 import {
   Search,
@@ -23,7 +22,15 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
-import { LiveBadge } from "@/components/LiveBadge"
+import { ShowStatusHeading } from "@/components/ShowStatusHeading"
+import { useShowStatus } from "@/hooks/useShowStatus"
+import type { ClientShow } from "@/lib/client-show"
+import { laterStatus, type ShowStatus } from "@/lib/show-state"
+import {
+  getTimezoneAbbr,
+  parseUTCDate,
+  formatTimeOfDay,
+} from "@/lib/date-utils"
 import { useFocusTrap } from "@/hooks/useFocusTrap"
 import { readPickDraft, writePickDraft, clearPickDraft } from "@/lib/pickDraft"
 import {
@@ -80,24 +87,12 @@ function buildOpenerPicks(
   )
 }
 
-interface Show {
-  id: string
-  venue: string
-  city: string
-  state: string
-  showDate: string
-  isComplete?: boolean
-  setCount: number
-}
-
 interface SongPickerProps {
-  show: Show
+  show: ClientShow
   songs: Song[]
   existingPicks?: Pick[]
   totalPoints?: number | null
-  isLocked: boolean
   guestMode?: boolean
-  hideHeader?: boolean
   onGuestSubmit?: (picks: Pick[]) => void
   onSubmitSuccess?: () => void
   userId?: string
@@ -108,9 +103,7 @@ export function SongPicker({
   songs,
   existingPicks,
   totalPoints,
-  isLocked,
   guestMode = false,
-  hideHeader = false,
   onGuestSubmit,
   onSubmitSuccess,
   userId,
@@ -127,13 +120,17 @@ export function SongPicker({
   const [mobileModalOpen, setMobileModalOpen] = useState<Slot | null>(null)
   const [justSaved, setJustSaved] = useState(false)
   const mobileModalRef = useRef<HTMLDivElement>(null)
-  const activeModalSlot = isLocked ? null : mobileModalOpen
-
   // Live scoring state for the locked panel, refreshed periodically once
   // picks are locked. Until the first refresh the panel shows existingPicks,
   // which can still change if picks are saved while this page is open.
   const [livePicks, setLivePicks] = useState<Pick[]>()
-  const [liveIsComplete, setLiveIsComplete] = useState(show.isComplete ?? false)
+  // The status from the last refresh, so the header goes live, then final,
+  // without a reload. It never moves the show back (`laterStatus()`).
+  const [polledStatus, setPolledStatus] = useState<ShowStatus>("open")
+  const status = laterStatus(useShowStatus(show), polledStatus)
+  const isLocked = status !== "open"
+  const isFinal = status === "final"
+  const activeModalSlot = isLocked ? null : mobileModalOpen
   const [liveTotalPoints, setLiveTotalPoints] = useState<
     number | null | undefined
   >(totalPoints)
@@ -148,7 +145,7 @@ export function SongPicker({
       guestMode ||
       !existingPicks ||
       existingPicks.length === 0 ||
-      liveIsComplete
+      isFinal
     ) {
       return
     }
@@ -185,7 +182,7 @@ export function SongPicker({
             })
           )
           setLiveTotalPoints(data.submission.totalPoints)
-          setLiveIsComplete(Boolean(data.show.isComplete))
+          setPolledStatus(data.show.status)
         } catch (err) {
           console.error("Error refreshing live scoring:", err)
         }
@@ -194,7 +191,7 @@ export function SongPicker({
     )
 
     return () => clearInterval(interval)
-  }, [isLocked, guestMode, existingPicks, liveIsComplete, show.id])
+  }, [isLocked, guestMode, existingPicks, isFinal, show.id])
 
   // Detect mobile viewport
   useEffect(() => {
@@ -726,12 +723,14 @@ export function SongPicker({
               </div>
             </div>
             <h2 className="text-2xl sm:text-3xl font-bold text-white mb-4">
-              {liveIsComplete ? "That One's In The Books" : "Picks Are Closed"}
+              {isFinal ? "That One's In The Books" : "Picks Are Closed"}
             </h2>
             <p className="text-gray-400 mb-6">
-              {liveIsComplete
+              {isFinal
                 ? "This show has wrapped up. Check the results, then make sure you're picked in before the next one!"
-                : "This show has started, so picks are closed for everyone. Check back after the show for results, and don't miss your chance to pick next time!"}
+                : status === "live"
+                  ? "This show has started, so picks are closed for everyone. Check back after the show for results, and don't miss your chance to pick next time!"
+                  : "Picks are closed for everyone. Check back after the show for results, and don't miss your chance to pick next time!"}
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
               {guestMode && (
@@ -823,9 +822,11 @@ export function SongPicker({
             Your Picks Are Locked In
           </h2>
           <p className="text-gray-400 mb-6">
-            {liveIsComplete
+            {isFinal
               ? "The show is over — here's how you did!"
-              : "The show has started and picks can no longer be changed. Scores update live as songs are played."}
+              : status === "live"
+                ? "The show has started and picks can no longer be changed. Scores update live as songs are played."
+                : "Picks can no longer be changed. Scores update live once the show starts."}
           </p>
 
           <div className="text-left mb-6 space-y-2">
@@ -862,7 +863,7 @@ export function SongPicker({
           {hasScoringStarted ? (
             <div className="inline-flex items-center space-x-2 px-6 py-3 bg-[#3d5a6c]/50 rounded-xl border border-[#3d5a6c]/70 mb-6">
               <span className="text-gray-300 font-medium">
-                {liveIsComplete ? "Final score:" : "Score so far:"}
+                {isFinal ? "Final score:" : "Score so far:"}
               </span>
               <span className="text-white font-bold text-lg">
                 {liveTotalPoints ?? 0} pts
@@ -1038,12 +1039,14 @@ export function SongPicker({
       {isMobile && renderMobileModal()}
 
       {/* Show Header - only show if not in guest mode and not hidden */}
-      {!guestMode && !hideHeader && (
+      {!guestMode && (
         <div className="text-center">
-          <h1 className="text-2xl sm:text-3xl font-bold text-white mb-2">
-            {isLocked ? "Show In Progress" : "Make Your Picks"}
-          </h1>
-          {isLocked && <LiveBadge />}
+          <ShowStatusHeading
+            status={status}
+            className="text-2xl sm:text-3xl font-bold font-display text-white mb-2"
+            resultsHref={`/results_detail/${show.id}`}
+          />
+          {show.tour && <p className="text-slate-400 mb-2">{show.tour.name}</p>}
           <div className="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4 text-gray-400">
             <span className="flex items-center">
               <Music aria-hidden="true" className="h-4 w-4 mr-1" />
@@ -1051,16 +1054,22 @@ export function SongPicker({
             </span>
             <span className="flex items-center">
               <MapPin aria-hidden="true" className="h-4 w-4 mr-1" />
-              {show.city}, {show.state}
+              {show.city}
+              {show.state && `, ${show.state}`}
             </span>
             <span className="flex items-center">
               <Calendar aria-hidden="true" className="h-4 w-4 mr-1" />
-              {format(
-                new Date(show.showDate.split("T")[0] + "T12:00:00.000Z"),
-                "MMMM d, yyyy"
-              )}
+              {parseUTCDate(show.showDate, "MMMM d, yyyy")}
             </span>
           </div>
+          {status === "open" && show.timezone && (
+            <p className="text-sm text-gray-500 mt-2">
+              Picks lock at{" "}
+              {formatTimeOfDay(new Date(show.lockTime), show.timezone)}{" "}
+              {getTimezoneAbbr(show.timezone)} on{" "}
+              {parseUTCDate(show.showDate, "MMM d")}
+            </p>
+          )}
         </div>
       )}
 

@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client"
 import { formatInTimeZone } from "date-fns-tz"
 import { getSetlist, type PhishNetSetlist } from "@/lib/phishnet"
+import { showStatus, type ShowStatus } from "@/lib/show-state"
 import {
   getShowLockTime,
   getTimezoneForLocation,
@@ -81,6 +82,21 @@ export async function isShowLocked(
   return (
     hasLockTimePassed(show, options.now) || (await hasStarted(show, options))
   )
+}
+
+/**
+ * A show's status with the lock decided by the clock alone, never phish.net:
+ * for pages and endpoints that are polled or list many shows.
+ */
+export function clockShowStatus(
+  show: ShowLockTime & { isComplete: boolean; setlistJson: Prisma.JsonValue },
+  now: Date = new Date()
+): ShowStatus {
+  return showStatus({
+    isComplete: show.isComplete,
+    isLocked: hasLockTimePassed(show, now),
+    setlistJson: show.setlistJson,
+  })
 }
 
 export function lockTimePassedWhere(

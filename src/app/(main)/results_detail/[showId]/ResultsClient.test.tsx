@@ -50,7 +50,7 @@ function results(overrides: Record<string, unknown> = {}) {
       city: "New York",
       state: "NY",
       showDate: "2025-07-04T00:00:00.000Z",
-      isComplete: true,
+      status: "final",
       lockTime: "2025-07-04T23:00:00.000Z",
       lastScoredAt: null,
       setCount: 2,
@@ -206,7 +206,7 @@ describe("ResultsClient", () => {
 
   it("shows waiting state before the setlist", async () => {
     const data = results({ setlist: null })
-    data.show.isComplete = false
+    data.show.status = "locked"
     data.show.state = ""
     data.submission.totalPoints = 0
     fetchMock.mockResolvedValue(json(data))
@@ -221,7 +221,7 @@ describe("ResultsClient", () => {
   it("polls every minute while the show is in progress", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] })
     const data = results()
-    data.show.isComplete = false
+    data.show.status = "live"
     fetchMock.mockResolvedValue(json(data))
     await renderLoaded()
     expect(screen.getByText("Show In Progress")).toBeInTheDocument()
