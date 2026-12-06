@@ -165,7 +165,7 @@ describe("showLeaderboard", () => {
     expect(await showLeaderboard("show-1")).toEqual([])
     const query = db.user.findMany.mock.calls[0][0]
     expect(query.where).toEqual({
-      submissions: { some: showSubmissionWhere("show-1") },
+      submissions: { some: { AND: [COUNTED, { showId: "show-1" }] } },
     })
   })
 })
