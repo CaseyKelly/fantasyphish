@@ -4,8 +4,13 @@ vi.mock("@/lib/prisma", async () => {
   const { createPrismaMock } = await import("@/test-utils/prisma-mock")
   return { prisma: createPrismaMock() }
 })
+vi.mock("@/lib/streaks", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/streaks")>()
+  return { ...actual, getStreaksForUsers: vi.fn(actual.getStreaksForUsers) }
+})
 
 import { prisma } from "@/lib/prisma"
+import { getStreaksForUsers } from "@/lib/streaks"
 import { resetPrismaMock, type PrismaMock } from "@/test-utils/prisma-mock"
 import {
   tourSubmissionWhere,
@@ -140,6 +145,15 @@ describe("tourLeaderboard", () => {
       showsPlayed: 0,
       totalPoints: 0,
     })
+  })
+
+  it("shows no streak for a player the streak lookup left out", async () => {
+    db.user.findMany.mockResolvedValue([
+      { id: "u1", username: "alice", submissions: [] },
+    ])
+    vi.mocked(getStreaksForUsers).mockResolvedValueOnce(new Map())
+    const [entry] = await tourLeaderboard("tour-1")
+    expect(entry.showStreak).toBeNull()
   })
 })
 
