@@ -58,10 +58,13 @@ jobs:
           # the PR's base branch.
           fetch-depth: 0
 
-      # Lets the check below tell this run's comment from an older one.
+      # Lets the check below tell this run's comment from an older one. A
+      # minute early: this time comes from the runner's clock but the
+      # comment's updated_at from GitHub's, so a runner clock slightly ahead
+      # could make a freshly posted comment look older than the run.
       - name: Record start time
         id: start
-        run: echo "at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+        run: echo "at=$(date -u -d '-1 minute' +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
 
       - name: Review with mattpocock-skills:code-review
         id: review
@@ -128,16 +131,19 @@ jobs:
           EXECUTION_FILE: ${{ steps.review.outputs.execution_file }}
         run: |
           result='[.. | objects | select(.type? == "result")] | last'
+          # The result text, else the last assistant message's text.
+          last_message() {
+            jq -r "
+              ($result | .result // empty | tostring),
+              ([.. | objects | select(.type? == \"assistant\")] | last
+                | [.message.content[]? | select(.type == \"text\") | .text] | join(\"\\n\"))
+              | select(. != \"\")" "$EXECUTION_FILE" | head -c 2000
+          }
           turns=$(jq "$result | .num_turns // 0" "$EXECUTION_FILE")
           is_error=$(jq "$result | .is_error // false" "$EXECUTION_FILE")
           echo "Claude used $turns turn(s), is_error=$is_error"
           if [ "$is_error" = "true" ]; then
-            # The result text, else the last assistant message's text.
-            message=$(jq -r "
-              ($result | .result // empty | tostring),
-              ([.. | objects | select(.type? == \"assistant\")] | last
-                | [.message.content[]? | select(.type == \"text\") | .text] | join(\"\\n\"))
-              | select(. != \"\")" "$EXECUTION_FILE" | head -c 2000)
+            message=$(last_message)
             echo "::error::Claude run failed: ${message:-no error message in the execution file}"
             exit 1
           fi
@@ -157,14 +163,25 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           STARTED_AT: ${{ steps.start.outputs.at }}
+          EXECUTION_FILE: ${{ steps.review.outputs.execution_file }}
         run: |
+          # As in "Verify Claude actually reviewed": the result text, else the
+          # last assistant message's text.
+          last_message() {
+            jq -r '
+              ([.. | objects | select(.type? == "result")] | last | .result // empty | tostring),
+              ([.. | objects | select(.type? == "assistant")] | last
+                | [.message.content[]? | select(.type == "text") | .text] | join("\n"))
+              | select(. != "")' "$EXECUTION_FILE" | head -c 2000
+          }
           posted=$(gh api --paginate \
             "repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/comments?per_page=100" \
             --jq "[.[] | select((.body | startswith(\"## Claude code review\")) and .updated_at >= \"$STARTED_AT\")] | length" \
             | awk '{ n += $1 } END { print n + 0 }')
           echo "Review comments posted or updated since $STARTED_AT: $posted"
           if [ "$posted" -eq 0 ]; then
-            echo "::error::Claude finished without posting the review comment"
+            message=$(last_message)
+            echo "::error::Claude finished without posting the review comment. Its last message: ${message:-none}"
             exit 1
           fi
 
