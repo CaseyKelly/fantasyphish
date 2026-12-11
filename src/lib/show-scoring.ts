@@ -71,10 +71,11 @@ export type LockedShowResult = { showId: string } & ScoreShowResult
  * at a time: each is scored with a fresh setlist and made final when it's
  * time, as `scoreShow()` does.
  */
-export async function scoreLockedShows(
-  options: { logPrefix?: string } = {}
-): Promise<{ showsProcessed: number; results: LockedShowResult[] }> {
-  const logPrefix = options.logPrefix ?? "[ScoreShow]"
+export async function scoreLockedShows({
+  logPrefix,
+}: {
+  logPrefix: string
+}): Promise<{ showsProcessed: number; results: LockedShowResult[] }> {
   const shows = await withRetry(
     () =>
       prisma.show.findMany({

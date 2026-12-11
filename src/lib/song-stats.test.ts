@@ -116,8 +116,18 @@ describe("syncSongStats", () => {
       .mockRejectedValue(new Error("constraint"))
 
     expect(await syncSongStats()).toEqual({ updated: 0, errors: 7, total: 7 })
-    // Only the first 5 errors are logged
+    // Only the first 5 errors are logged, each with its message
     expect(console.error).toHaveBeenCalledTimes(5)
+    expect(console.error).toHaveBeenNthCalledWith(
+      1,
+      "[Sync Song Stats] Error updating s0:",
+      "not an Error"
+    )
+    expect(console.error).toHaveBeenNthCalledWith(
+      2,
+      "[Sync Song Stats] Error updating s1:",
+      "constraint"
+    )
   })
 
   it.each([
