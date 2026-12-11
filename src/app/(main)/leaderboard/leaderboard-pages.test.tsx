@@ -241,6 +241,17 @@ describe("tour leaderboard page", () => {
     expect(tourLeaderboard).toHaveBeenCalledWith("t1")
     expect(showLeaderboard).toHaveBeenCalledWith("s9")
   })
+
+  it("shows a completed tour to a signed-out visitor", async () => {
+    vi.mocked(auth).mockResolvedValue(null as never)
+    db.tour.findUnique.mockResolvedValue({ ...tour, status: "COMPLETED" })
+    render(await TourLeaderboardPage(routeParams({ tourId: "t1" })))
+    expect(
+      screen.getByText("Tour Complete - Final Results")
+    ).toBeInTheDocument()
+    expect(screen.getByText("No scores yet for this tour.")).toBeInTheDocument()
+    expect(screen.queryByText("Your Rank")).toBeNull()
+  })
 })
 
 describe("leaderboard page", () => {
