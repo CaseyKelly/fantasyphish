@@ -1,20 +1,11 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { render, screen, fireEvent, act } from "@testing-library/react"
-import userEvent from "@testing-library/user-event"
-
-vi.mock("next/navigation", () => ({
-  useRouter: vi.fn(),
-  useSearchParams: vi.fn(),
-}))
-
-import { useRouter, useSearchParams } from "next/navigation"
 import { LiveBadge } from "./LiveBadge"
 import { Footer } from "./Footer"
 import { FeedbackPanel } from "./FeedbackPanel"
 import { DonutLogo, DonutLogoWithText } from "./DonutLogo"
 import { LoadingDonut } from "./LoadingDonut"
-import { TourSelector } from "./TourSelector"
 import { AchievementBadge } from "./AchievementBadge"
 
 beforeEach(() => {
@@ -66,43 +57,6 @@ describe("static components", () => {
     expect(container.firstElementChild).toHaveAttribute("aria-hidden", "true")
     rerender(<LoadingDonut label="Loading picks" />)
     expect(screen.getByRole("status")).toHaveTextContent("Loading picks")
-  })
-})
-
-describe("TourSelector", () => {
-  const push = vi.fn()
-  const tours = [
-    {
-      id: "t1",
-      name: "Summer",
-      startDate: new Date("2025-07-01T12:00:00Z"),
-      endDate: null,
-    },
-  ]
-
-  beforeEach(() => {
-    push.mockReset()
-    vi.mocked(useRouter).mockReturnValue({ push } as never)
-    vi.mocked(useSearchParams).mockReturnValue(
-      new URLSearchParams("view=show") as never
-    )
-  })
-
-  it("sets and clears the tourId param", async () => {
-    render(<TourSelector tours={tours} />)
-    const select = screen.getByRole("combobox")
-    expect(screen.getByText("Summer (2025)")).toBeInTheDocument()
-
-    await userEvent.selectOptions(select, "t1")
-    expect(push).toHaveBeenLastCalledWith("/leaderboard?view=show&tourId=t1")
-
-    await userEvent.selectOptions(select, "")
-    expect(push).toHaveBeenLastCalledWith("/leaderboard?view=show")
-  })
-
-  it("reflects the current tour", () => {
-    render(<TourSelector tours={tours} currentTourId="t1" />)
-    expect(screen.getByRole("combobox")).toHaveValue("t1")
   })
 })
 

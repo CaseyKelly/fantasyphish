@@ -126,7 +126,8 @@ The live leaderboard, tour history (`/leaderboard/history`) and completing a tou
 - `tourSubmissionWhere()` / `showSubmissionWhere()` - What counts for one tour or one show: counted submissions (`countedSubmissionWhere()`, see Player Stats). Standings are always one tour's; there are no all-time standings
 - `tourLeaderboard(tourId)` / `showLeaderboard(showId)` - The leaderboard's two views, each player with their picks and streak
 - `getTourStandings()` - A tour's standings without picks; history recomputes these on every request (nothing is stored when a tour closes)
-- Both leaderboard pages load through `loadLeaderboard(tourId)` (`src/app/(main)/leaderboard/leaderboard-data.ts`): the tour's standings plus its last locked show (`lastLockedShow()`, see Schedule) with that show's standings and setlist. No tour, nothing to show
+- Both leaderboard pages load through `loadLeaderboard(tourId)` (`src/app/(main)/leaderboard/leaderboard-data.ts`), null for an unknown tour: the tour card (the tour with its next open show, and `podiumAwarded` once it's completed or closed), the tour's standings and podium (`isOnPodium()`), and its last locked show (`lastLockedShow()`, see Schedule) with that show's standings, podium and setlist. The same tour gets the same card on both pages, and `LeaderboardClient` only draws what the loader decided (it imports the loader's types, never a rule)
+- `/leaderboard` shows `currentTour()` only, and nothing when there is none. `/leaderboard/[tourId]` serves only a tour whose podium is awarded and 404s for any other
 
 ### Player Stats (`src/lib/player-stats.ts`)
 
@@ -199,7 +200,7 @@ The picker heading for each status is `ShowStatusHeading` (`src/components/ShowS
 Which show and which tour the app is about right now (terms are defined in `CONTEXT.md`). Every page asks here instead of writing its own show or tour query:
 
 - `currentShow(now, { tourId? })` / `currentShowWhere()` - The earliest show that isn't final, live or still open, skipping stalled shows (no setlist 24 hours after lock). `/picks`, the home page's guest picker and `/submissions` use it; `showsToScoreWhere()` builds on the same filter
-- `nextOpenShow(now, { lockWithinMs? })` / `openShowWhere()` - The earliest show not final whose lock time is still ahead (clock only, like `hasLockTimePassed()`). The leaderboard, the profile's streak prompt (`lockWithinMs`) and reminders (with their own "today" date range) use it
+- `nextOpenShow(now, { lockWithinMs?, tourId? })` / `openShowWhere()` - The earliest show not final whose lock time is still ahead (clock only, like `hasLockTimePassed()`). The leaderboard's tour card (`tourId`, its "Next"), the profile's streak prompt (`lockWithinMs`) and reminders (with their own "today" date range) use it
 - `lastLockedShow(now, { tourId })` - A tour's latest show past its lock time, final or not (clock only): the leaderboard's Show view
 - `currentTour(now)` - The main leaderboard's tour: an ACTIVE tour under way (a show's lock time has passed, so it stays current between show nights), else the most recent COMPLETED tour, else the earliest ACTIVE tour with a show not yet final. Tour status is set by hand on `/admin/tours`, only through `changeTourStatus()` (see Tour Status)
 - `pastTours()` / `hasPastTours()` - CLOSED tours with at least one counted submission, for the history page and the leaderboard's History link

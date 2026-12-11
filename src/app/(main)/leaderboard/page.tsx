@@ -1,12 +1,7 @@
 import { auth } from "@/lib/auth"
 import { Metadata } from "next"
 import LeaderboardClient from "./LeaderboardClient"
-import {
-  currentShow,
-  currentTour,
-  hasPastTours,
-  nextOpenShow,
-} from "@/lib/schedule"
+import { currentTour, hasPastTours } from "@/lib/schedule"
 import { loadLeaderboard } from "./leaderboard-data"
 
 export const metadata: Metadata = {
@@ -23,47 +18,19 @@ export const metadata: Metadata = {
   },
 }
 
-interface LeaderboardPageProps {
-  searchParams: Promise<{ tourId?: string }>
-}
-
-export default async function LeaderboardPage({
-  searchParams,
-}: LeaderboardPageProps) {
-  const session = await auth()
-  const params = await searchParams
-  const tourId = params.tourId
-
+/** The current tour's leaderboard; empty when there is no current tour. */
+export default async function LeaderboardPage() {
   const now = new Date()
-  const [nextShow, tour, showPastTours] = await Promise.all([
-    nextOpenShow(now),
+  const [session, tour, showPastTours] = await Promise.all([
+    auth(),
     currentTour(now),
     hasPastTours(now),
   ])
-  // Prioritize: manual tourId > current tour > next open show's tour
-  const currentTourId = tourId || tour?.id || nextShow?.tourId || undefined
-  const leaderboard = await loadLeaderboard(currentTourId, now)
-
-  // The tour card: the current tour, with its current show as "Next" (none
-  // once the tour is finished); else the next open show and its tour
-  const tourShow = tour ? await currentShow(now, { tourId: tour.id }) : null
-  const tourCard = tour
-    ? {
-        venue: tourShow?.venue ?? "",
-        city: tourShow?.city ?? null,
-        state: tourShow?.state ?? null,
-        showDate: tourShow?.showDate ?? tour.startDate,
-        tour,
-      }
-    : nextShow
+  const leaderboard = tour ? await loadLeaderboard(tour.id, now) : null
 
   return (
     <LeaderboardClient
-      tourLeaderboard={leaderboard.tourStandings}
-      showLeaderboard={leaderboard.showStandings}
-      currentShow={leaderboard.show}
-      currentShowSetlist={leaderboard.setlist}
-      tourCard={tourCard}
+      leaderboard={leaderboard}
       currentUserId={session?.user?.id || null}
       hasPastTours={showPastTours}
     />

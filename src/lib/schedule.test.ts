@@ -91,6 +91,15 @@ describe("nextOpenShow", () => {
       ],
     })
   })
+
+  it("can be limited to one tour", async () => {
+    db.show.findFirst.mockResolvedValue(null)
+    expect(await nextOpenShow(NOW, { tourId: "t1" })).toBeNull()
+    expect(db.show.findFirst.mock.calls[0][0].where).toEqual({
+      AND: [openShowWhere(NOW), {}],
+      tourId: "t1",
+    })
+  })
 })
 
 describe("lastLockedShow", () => {

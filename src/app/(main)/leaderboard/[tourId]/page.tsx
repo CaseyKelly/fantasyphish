@@ -43,45 +43,22 @@ export async function generateMetadata({
   }
 }
 
+/**
+ * A completed or closed tour's own leaderboard. An active tour is only on the
+ * main leaderboard, so any other tour is not found here.
+ */
 export default async function TourLeaderboardPage({
   params,
 }: TourLeaderboardPageProps) {
   const { tourId } = await params
-  const session = await auth()
+  const [session, leaderboard] = await Promise.all([
+    auth(),
+    loadLeaderboard(tourId),
+  ])
 
-  const tour = await withRetry(
-    () =>
-      prisma.tour.findUnique({
-        where: { id: tourId },
-        include: {
-          shows: {
-            orderBy: { showDate: "asc" },
-            take: 1,
-          },
-        },
-      }),
-    { operationName: "find tour" }
-  )
-
-  if (!tour) {
+  if (!leaderboard?.tour.podiumAwarded) {
     notFound()
   }
-
-  const leaderboard = await loadLeaderboard(tourId)
-
-  const showForDisplay =
-    tour.shows.length > 0
-      ? {
-          ...tour.shows[0],
-          tour: {
-            id: tour.id,
-            name: tour.name,
-            startDate: tour.startDate,
-            endDate: tour.endDate,
-            status: tour.status,
-          },
-        }
-      : null
 
   return (
     <div className="space-y-6">
@@ -96,11 +73,7 @@ export default async function TourLeaderboardPage({
 
       {/* Leaderboard */}
       <LeaderboardClient
-        tourLeaderboard={leaderboard.tourStandings}
-        showLeaderboard={leaderboard.showStandings}
-        currentShow={leaderboard.show}
-        currentShowSetlist={leaderboard.setlist}
-        tourCard={showForDisplay}
+        leaderboard={leaderboard}
         currentUserId={session?.user?.id || null}
         hasPastTours={false}
       />

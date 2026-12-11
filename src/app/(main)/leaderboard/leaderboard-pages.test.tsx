@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from "vitest"
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen } from "@testing-library/react"
 
 vi.mock("next/navigation", () => ({
   useRouter: vi.fn(() => ({ refresh: vi.fn() })),
@@ -32,18 +32,35 @@ vi.mock("@/lib/leaderboard", async (importOriginal) => ({
 vi.mock("@/lib/schedule", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/schedule")>()),
   lastLockedShow: vi.fn(async () => null),
+  nextOpenShow: vi.fn(async () => null),
+  currentTour: vi.fn(async () => null),
+  hasPastTours: vi.fn(async () => false),
 }))
 
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { showLeaderboard, tourLeaderboard } from "@/lib/leaderboard"
-import { lastLockedShow } from "@/lib/schedule"
+import {
+  currentTour,
+  hasPastTours,
+  lastLockedShow,
+  nextOpenShow,
+} from "@/lib/schedule"
 import { resetPrismaMock, type PrismaMock } from "@/test-utils/prisma-mock"
 import { routeParams } from "@/test-utils/request"
 import HistoryPage from "./history/page"
 import TourLeaderboardPage, { generateMetadata } from "./[tourId]/page"
+import LeaderboardPage from "./page"
 
 const db = prisma as unknown as PrismaMock
+
+const tour = {
+  id: "t1",
+  name: "Summer Tour",
+  startDate: new Date("2025-07-01T00:00:00Z"),
+  endDate: null,
+  status: "ACTIVE",
+}
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -172,6 +189,16 @@ describe("tour leaderboard page", () => {
     ).rejects.toThrow("NOT_FOUND")
   })
 
+  it.each(["ACTIVE", "FUTURE"])(
+    "404s for a %s tour, which is only on the main leaderboard",
+    async (status) => {
+      db.tour.findUnique.mockResolvedValue({ ...tour, status })
+      await expect(
+        TourLeaderboardPage(routeParams({ tourId: "t1" }))
+      ).rejects.toThrow("NOT_FOUND")
+    }
+  )
+
   it("renders the closed tour's final standings with a back link", async () => {
     vi.mocked(auth).mockResolvedValue({ user: { id: "u1" } } as never)
     db.tour.findUnique.mockResolvedValue({
@@ -180,14 +207,6 @@ describe("tour leaderboard page", () => {
       startDate: new Date("2024-10-01T00:00:00Z"),
       endDate: new Date("2024-10-31T00:00:00Z"),
       status: "CLOSED",
-      shows: [
-        {
-          venue: "MSG",
-          city: "NYC",
-          state: "NY",
-          showDate: new Date("2024-10-01T00:00:00Z"),
-        },
-      ],
     })
     vi.mocked(lastLockedShow).mockResolvedValue({
       id: "s9",
@@ -210,17 +229,60 @@ describe("tour leaderboard page", () => {
     expect(
       screen.getByText("Tour Complete - Final Results")
     ).toBeInTheDocument()
+    expect(screen.queryByText(/Next:/)).toBeNull()
     expect(tourLeaderboard).toHaveBeenCalledWith("t1")
     expect(showLeaderboard).toHaveBeenCalledWith("s9")
   })
+})
 
-  it("handles a tour with no shows or current show", async () => {
-    vi.mocked(auth).mockResolvedValue(null as never)
-    db.tour.findUnique.mockResolvedValue({ id: "t1", name: "Empty", shows: [] })
+describe("leaderboard page", () => {
+  beforeEach(() => {
+    vi.mocked(currentTour).mockResolvedValue(null)
+    vi.mocked(hasPastTours).mockResolvedValue(false)
     vi.mocked(lastLockedShow).mockResolvedValue(null)
-    render(await TourLeaderboardPage(routeParams({ tourId: "t1" })))
-    expect(screen.getByText("No scores yet for this tour.")).toBeInTheDocument()
+    vi.mocked(nextOpenShow).mockResolvedValue(null)
+  })
+
+  it("shows the current tour, with its next open show on the card", async () => {
+    vi.mocked(auth).mockResolvedValue({ user: { id: "u1" } } as never)
+    vi.mocked(currentTour).mockResolvedValue(tour as never)
+    db.tour.findUnique.mockResolvedValue(tour)
+    vi.mocked(nextOpenShow).mockResolvedValue({
+      id: "s2",
+      showDate: new Date("2025-07-06T00:00:00Z"),
+      venue: "MSG",
+      city: "New York",
+      state: "NY",
+    } as never)
+
+    render(await LeaderboardPage())
+
+    expect(db.tour.findUnique).toHaveBeenCalledWith({ where: { id: "t1" } })
     expect(tourLeaderboard).toHaveBeenCalledWith("t1")
-    expect(showLeaderboard).not.toHaveBeenCalled()
+    expect(nextOpenShow).toHaveBeenCalledWith(expect.any(Date), {
+      tourId: "t1",
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Tour Standings" }))
+    expect(screen.getByText("Summer Tour")).toBeInTheDocument()
+    expect(
+      screen.getByText(/Next: MSG, New York, NY • Jul 6/)
+    ).toBeInTheDocument()
+  })
+
+  it("is empty with no current tour, without looking for an upcoming one", async () => {
+    vi.mocked(auth).mockResolvedValue(null as never)
+    vi.mocked(hasPastTours).mockResolvedValue(true)
+
+    render(await LeaderboardPage())
+
+    expect(
+      screen.getByText(
+        "No tour is under way. Check back when the next tour starts."
+      )
+    ).toBeInTheDocument()
+    expect(screen.getByText("View Past Tour Winners")).toBeInTheDocument()
+    expect(db.tour.findUnique).not.toHaveBeenCalled()
+    expect(tourLeaderboard).not.toHaveBeenCalled()
+    expect(nextOpenShow).not.toHaveBeenCalled()
   })
 })
