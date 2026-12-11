@@ -38,8 +38,11 @@ scores itself.
 Points are fixed: each set opener pick (first song of the set it was picked
 for, one opener pick per set) = 3, encore (any encore song) = 3, each regular
 pick played anywhere = 1. An opener/encore pick that misses its slot but is
-played anywhere still earns 1 (the slot is a bonus, never a penalty), and
-`wasPlayed` means "played anywhere" - slot hits come from `isSlotHit()`. A show's `setCount` (1-3, default 2) decides how
+played anywhere still earns 1 (the slot is a bonus, never a penalty).
+`wasPlayed` is the pick's outcome (CONTEXT.md): `true` once played anywhere,
+`false` once missed (its full points are out of reach), `null` while pending.
+Slot hits come from `isSlotHit()`. Pages draw picks from `pickView()`
+(`src/lib/pick-view.ts`) and never read `wasPlayed`/`pointsEarned` themselves. A show's `setCount` (1-3, default 2) decides how
 many opener picks it has; regular picks fill out the 13 (11 / 10 / 9), so the
 max is 17 / 19 / 21 per show. Pick composition rules live in
 `src/lib/pick-rules.ts`. Flag:
@@ -55,12 +58,14 @@ max is 17 / 19 / 21 per show. Pick composition rules live in
 - Changes that reset or ignore `Submission.lastSongCount` (outside
   `resetShow()`), or that overwrite
   `Pick.wasPlayed` from `true` back to `false`/`null` on a later scoring pass.
-- Code that treats `Pick.wasPlayed === false` as a final miss. During a live
-  show `scoreSubmission()` sets unplayed REGULAR picks to `false` on every
-  pass (opener/encore picks stay `null` until that part of the show starts),
-  so `false` is provisional. Only `Submission.isScored` (set once the show
-  becomes final) means a submission's results are final — UI or logic that
-  shows a pick as a definite miss must check it.
+- Scoring that stores `Pick.wasPlayed = false` before the pick's full points
+  are out of reach. An opener pick is missed once its slot settles; encore and
+  regular picks stay `null` (pending) until the show is final, since more
+  songs can follow. A missed opener pick still flips to `true` (1 point) if
+  it's played later, so `false` never means 0 points for good until
+  `Submission.isScored`.
+- A page that works out a pick's outcome or label itself instead of drawing
+  the row `pickView()` built for it.
 
 ## When a show becomes final
 

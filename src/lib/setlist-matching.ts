@@ -132,8 +132,11 @@ export function matchPick(
 /** A setlist song as the results and leaderboard pages show it. */
 export interface SetlistViewSong extends SetlistSongRef {
   footnote: string
-  /** The pick that matched this song, if any (see `matchPick()`). */
-  pick: { id: string; inSlot: boolean } | null
+  /**
+   * The id of the pick that matched this song, if any (see `matchPick()`).
+   * How that pick did is its row in the pick view (`pickView()`).
+   */
+  pickId: string | null
 }
 
 export interface SetlistView {
@@ -153,11 +156,11 @@ export function setlistView(
   const setlist = setlistJson as unknown as PhishNetSetlist
   const songs = songsInPlayOrder(setlist.songs ?? [])
 
-  const pickAt = new Map<number, SetlistViewSong["pick"]>()
+  const pickAt = new Map<number, string>()
   for (const pick of picks) {
     const match = matchPick(pick, songs)
     if (match && !pickAt.has(match.index)) {
-      pickAt.set(match.index, { id: pick.id, inSlot: match.inSlot })
+      pickAt.set(match.index, pick.id)
     }
   }
 
@@ -168,7 +171,7 @@ export function setlistView(
       set: song.set,
       position: song.position,
       footnote: stripSetlistHtml(song.footnote),
-      pick: pickAt.get(index) ?? null,
+      pickId: pickAt.get(index) ?? null,
     })),
   }
 }

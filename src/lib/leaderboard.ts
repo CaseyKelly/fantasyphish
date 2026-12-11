@@ -4,18 +4,11 @@ import { withRetry } from "@/lib/db-retry"
 import { countedSubmissionWhere } from "@/lib/player-stats"
 import { getStreaksForUsers, STREAK_HIGHLIGHT_MIN } from "@/lib/streaks"
 import { standingsFrom, type StandingTotals } from "@/lib/standings"
+import { pickView, type PickView, type ViewablePick } from "@/lib/pick-view"
 
 // The Standings queries (terms are defined in CONTEXT.md): which submissions
 // count for a tour or a show, loaded and handed to the pure rules in
 // standings.ts to total and rank.
-
-export interface LeaderboardPick {
-  songName: string
-  wasPlayed: boolean | null
-  pointsEarned: number
-  pickType: string
-  openerSet: number | null
-}
 
 export interface LeaderboardShowPicks {
   show: {
@@ -24,10 +17,8 @@ export interface LeaderboardShowPicks {
     venue: string
     city: string | null
     state: string | null
-    setCount: number
   }
-  totalPoints: number
-  picks: LeaderboardPick[]
+  pickView: PickView
 }
 
 export interface LeaderboardEntry {
@@ -107,6 +98,7 @@ async function leaderboard(
               picks: {
                 select: {
                   ...standingsSelect.picks.select,
+                  id: true,
                   pointsEarned: true,
                   pickType: true,
                   openerSet: true,
@@ -140,14 +132,9 @@ async function leaderboard(
 function picksByShow(
   submissions: ReadonlyArray<{
     totalPoints: number | null
-    show: LeaderboardShowPicks["show"]
-    picks: Array<{
-      wasPlayed: boolean | null
-      pointsEarned: number | null
-      pickType: string
-      openerSet: number | null
-      song: { name: string }
-    }>
+    // setCount labels the opener picks; the page gets the labels, not it
+    show: LeaderboardShowPicks["show"] & { setCount: number }
+    picks: ViewablePick[]
   }>
 ): LeaderboardShowPicks[] {
   return submissions
@@ -158,16 +145,8 @@ function picksByShow(
         venue: sub.show.venue,
         city: sub.show.city,
         state: sub.show.state,
-        setCount: sub.show.setCount,
       },
-      totalPoints: sub.totalPoints || 0,
-      picks: sub.picks.map((pick) => ({
-        songName: pick.song.name,
-        wasPlayed: pick.wasPlayed,
-        pointsEarned: pick.pointsEarned || 0,
-        pickType: pick.pickType,
-        openerSet: pick.openerSet,
-      })),
+      pickView: pickView(sub, sub.show),
     }))
     .sort((a, b) => b.show.showDate.getTime() - a.show.showDate.getTime())
 }

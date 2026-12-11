@@ -253,23 +253,11 @@ describe("setlistView", () => {
           set: "1",
           position: 1,
           footnote: "1",
-          pick: { id: "p3", inSlot: false },
+          pickId: "p3",
         },
-        { song: "Ghost", set: "1", position: 2, footnote: "", pick: null },
-        {
-          song: "Ghost",
-          set: "2",
-          position: 3,
-          footnote: "",
-          pick: { id: "p2", inSlot: true },
-        },
-        {
-          song: "Tweezer",
-          set: "e",
-          position: 4,
-          footnote: "",
-          pick: { id: "p1", inSlot: true },
-        },
+        { song: "Ghost", set: "1", position: 2, footnote: "", pickId: null },
+        { song: "Ghost", set: "2", position: 3, footnote: "", pickId: "p2" },
+        { song: "Tweezer", set: "e", position: 4, footnote: "", pickId: "p1" },
       ],
     })
   })

@@ -22,6 +22,7 @@ const baseShow = {
   state: "NY",
   showDate: new Date("2025-07-04T00:00:00Z"),
   isComplete: true,
+  setCount: 2,
   lockTime: new Date("2025-07-04T23:00:00Z"),
   lastScoredAt: null,
   setlistJson: null,
@@ -36,6 +37,7 @@ const baseShow = {
           id: "p1",
           song: { name: "Tweezer" },
           pickType: "OPENER",
+          openerSet: 1,
           wasPlayed: true,
           pointsEarned: 3,
         },
@@ -73,27 +75,27 @@ describe("GET /api/results/[showId]", () => {
     expect((await res.json()).error).toContain("No submission")
   })
 
-  it("returns picks without a setlist when none is stored", async () => {
+  it("returns the pick view without a setlist when none is stored", async () => {
     db.show.findUnique.mockResolvedValue(baseShow)
     const json = await (await get()).json()
     expect(json.setlist).toBeNull()
     // 7 PM venue time when none is stored
     expect(json.show.lockTime).toBe("2025-07-04T23:00:00.000Z")
     expect(json.show.status).toBe("final")
-    expect(json.submission).toEqual({
-      id: "sub-1",
-      totalPoints: 5,
-      isScored: true,
-      username: "alice",
-      picks: [
+    expect(json.submission).toEqual({ id: "sub-1", username: "alice" })
+    expect(json.pickView).toEqual({
+      openers: [
         {
           id: "p1",
-          song: "Tweezer",
-          pickType: "OPENER",
-          wasPlayed: true,
-          pointsEarned: 3,
+          songName: "Tweezer",
+          label: "Set 1 Opener",
+          outcome: "slotHit",
+          points: 3,
         },
       ],
+      encore: null,
+      regulars: [],
+      totalPoints: 5,
     })
     expect(
       db.show.findUnique.mock.calls[0][0].include.submissions.where
@@ -140,7 +142,7 @@ describe("GET /api/results/[showId]", () => {
           set: "1",
           position: 1,
           footnote: "tease",
-          pick: { id: "p1", inSlot: true },
+          pickId: "p1",
         },
       ],
     })

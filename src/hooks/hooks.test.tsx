@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react"
 import { useFocusTrap } from "./useFocusTrap"
 import { useRefetchOnReturn } from "./useRefetchOnReturn"
+import { LIVE_REFRESH_MS, useLiveRefresh } from "./useLiveRefresh"
 import { useShowStatus } from "./useShowStatus"
 
 function setVisibility(state: DocumentVisibilityState) {
@@ -82,6 +83,38 @@ function EmptyModal({ onClose }: { onClose: () => void }) {
   useFocusTrap(ref, true, onClose)
   return <div ref={ref}>no focusables</div>
 }
+
+describe("useLiveRefresh", () => {
+  it("refetches every minute and on return while active, then stops", () => {
+    vi.useFakeTimers()
+    const first = vi.fn()
+    const latest = vi.fn()
+    const { rerender } = renderHook(
+      ({ refetch, active }) => useLiveRefresh(refetch, active),
+      { initialProps: { refetch: first, active: true } }
+    )
+
+    vi.advanceTimersByTime(LIVE_REFRESH_MS - 1)
+    expect(first).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(first).toHaveBeenCalledTimes(1)
+
+    // A new callback is used on the next tick, without restarting the timer
+    rerender({ refetch: latest, active: true })
+    vi.advanceTimersByTime(LIVE_REFRESH_MS)
+    expect(latest).toHaveBeenCalledTimes(1)
+
+    window.dispatchEvent(new Event("focus"))
+    expect(latest).toHaveBeenCalledTimes(2)
+
+    rerender({ refetch: latest, active: false })
+    vi.advanceTimersByTime(LIVE_REFRESH_MS * 3)
+    vi.advanceTimersByTime(1001)
+    window.dispatchEvent(new Event("focus"))
+    expect(latest).toHaveBeenCalledTimes(2)
+    expect(first).toHaveBeenCalledTimes(1)
+  })
+})
 
 describe("useFocusTrap", () => {
   it("focuses the first element, wraps Tab in both directions, and closes on Escape", () => {

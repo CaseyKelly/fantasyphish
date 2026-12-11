@@ -28,9 +28,12 @@
 - **Maximum**: 17 / 19 / 21 points for 1 / 2 / 3-set shows (see
   `getMaxPoints()` in `src/lib/pick-rules.ts`)
 - An opener pick's slot settles once its set starts, a later set or the encore
-  starts without that set, or the show is final; an unplayed pick then shows
-  as a miss, but still flips to 1 point if the song is played later
-- `wasPlayed` means "played anywhere in the show" for every pick type; an
+  starts without that set, or the show is final; an unplayed pick is then
+  missed, but still flips to 1 point if the song is played later
+- An encore or regular pick that hasn't been played stays pending until the
+  show is final, since more songs can follow
+- `wasPlayed` is the pick's outcome for every pick type: `true` once played
+  anywhere in the show, `false` once missed, `null` while pending; an
   opener/encore slot hit is `pointsEarned` reaching the full 3 (`isSlotHit()`),
   which is what Perfect Opener / Perfect Closer and the profile hit rates use
 

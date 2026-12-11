@@ -262,9 +262,11 @@ describe("/pick/[showId]", () => {
           totalPoints: 4,
           picks: [
             {
+              id: "p1",
               songId: "a",
               song: { name: "Tweezer" },
               pickType: "OPENER",
+              openerSet: 1,
               wasPlayed: true,
               pointsEarned: 3,
             },
@@ -282,16 +284,13 @@ describe("/pick/[showId]", () => {
 
     const props = pickerProps()
     expect(props.show.status).toBe("locked")
-    expect(props.totalPoints).toBe(4)
     expect(props.existingPicks).toEqual([
-      {
-        songId: "a",
-        songName: "Tweezer",
-        pickType: "OPENER",
-        wasPlayed: true,
-        pointsEarned: 3,
-      },
+      { songId: "a", songName: "Tweezer", pickType: "OPENER", openerSet: 1 },
     ])
+    expect(props.pickView).toMatchObject({
+      openers: [{ id: "p1", outcome: "slotHit", points: 3 }],
+      totalPoints: 4,
+    })
     expect(props.show.showDate).toBe("2025-07-04T00:00:00.000Z")
     expect(screen.queryByText("your profile")).toBeNull()
   })

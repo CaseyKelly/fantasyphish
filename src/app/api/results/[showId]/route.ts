@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth"
 import { isAdmin } from "@/lib/admin"
 import { prisma } from "@/lib/prisma"
 import { setlistView } from "@/lib/setlist-matching"
+import { pickView } from "@/lib/pick-view"
 import { withRetry } from "@/lib/db-retry"
 import { clockShowStatus } from "@/lib/show-lock"
 
@@ -36,14 +37,8 @@ export async function GET(
                 ? { id: submissionId } // Admin viewing specific submission
                 : { userId: session.user.id }, // User viewing their own
               include: {
-                picks: {
-                  include: { song: true },
-                  orderBy: [
-                    { pickType: "asc" },
-                    { openerSet: "asc" },
-                    { song: { name: "asc" } },
-                  ],
-                },
+                // pickView() puts them in slot order
+                picks: { include: { song: true } },
                 user: {
                   // Include user info for admin context
                   select: { username: true },
@@ -83,19 +78,10 @@ export async function GET(
       },
       submission: {
         id: submission.id,
-        totalPoints: submission.totalPoints,
-        isScored: submission.isScored,
         username: submission.user.username, // Include username for admin context
-        picks: submission.picks.map((pick) => ({
-          id: pick.id,
-          song: pick.song.name,
-          pickType: pick.pickType,
-          openerSet: pick.openerSet,
-          wasPlayed: pick.wasPlayed,
-          pointsEarned: pick.pointsEarned,
-        })),
       },
-      // Each setlist song marks the pick that matched it
+      pickView: pickView(submission, show),
+      // Each setlist song carries the id of the pick that matched it
       setlist: setlistView(show.setlistJson, submission.picks),
     })
   } catch (error) {

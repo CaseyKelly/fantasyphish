@@ -166,7 +166,7 @@ describe("loadLeaderboard", () => {
           set: "1",
           position: 1,
           footnote: "tease",
-          pick: null,
+          pickId: null,
         },
       ],
     })

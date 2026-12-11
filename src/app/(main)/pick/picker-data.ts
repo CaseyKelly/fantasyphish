@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma"
 import { withRetry } from "@/lib/db-retry"
 import { toClientShow, type ClientShow } from "@/lib/client-show"
+import { pickView, type PickView } from "@/lib/pick-view"
 
 /**
  * Everything the song picker needs for one show and one player. Both pick
@@ -9,15 +10,15 @@ import { toClientShow, type ClientShow } from "@/lib/client-show"
  */
 export interface PickerData {
   show: ClientShow
+  /** The player's saved picks, to edit before the show locks */
   existingPicks?: Array<{
     songId: string
     songName: string
     pickType: "OPENER" | "ENCORE" | "REGULAR"
     openerSet: number | null
-    wasPlayed: boolean | null
-    pointsEarned: number | null
   }>
-  totalPoints?: number | null
+  /** How those picks are doing, for the locked panel */
+  pickView?: PickView
   songs: Awaited<ReturnType<typeof getAllSongs>>
   notificationsEnabled: boolean
 }
@@ -99,10 +100,8 @@ export async function loadPicker(
       songName: pick.song.name,
       pickType: pick.pickType,
       openerSet: pick.openerSet,
-      wasPlayed: pick.wasPlayed,
-      pointsEarned: pick.pointsEarned,
     })),
-    totalPoints: existingSubmission?.totalPoints,
+    pickView: existingSubmission && pickView(existingSubmission, show),
     songs,
     notificationsEnabled,
   }

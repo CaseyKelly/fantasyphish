@@ -72,7 +72,7 @@ export default async function PickPage({ params }: PickPageProps) {
         show={picker.show}
         songs={picker.songs}
         existingPicks={picker.existingPicks}
-        totalPoints={picker.totalPoints}
+        pickView={picker.pickView}
         userId={session.user.id}
       />
       {!picker.notificationsEnabled && (

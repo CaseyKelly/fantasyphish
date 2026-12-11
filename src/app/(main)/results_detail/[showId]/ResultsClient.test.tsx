@@ -21,25 +21,24 @@ const db = prisma as unknown as PrismaMock
 const push = vi.fn()
 const fetchMock = vi.fn()
 
-function pick(
+function row(
   id: string,
-  song: string,
-  pickType: string,
-  wasPlayed: boolean | null,
-  pointsEarned = 0,
-  openerSet: number | null = null
+  songName: string,
+  label: string,
+  outcome: string,
+  points = 0
 ) {
-  return { id, song, pickType, wasPlayed, pointsEarned, openerSet }
+  return { id, songName, label, outcome, points }
 }
 
 function song(
   name: string,
   set: string,
   position: number,
-  pick: { id: string; inSlot: boolean } | null = null,
+  pickId: string | null = null,
   footnote = ""
 ) {
-  return { song: name, set, position, footnote, pick }
+  return { song: name, set, position, footnote, pickId }
 }
 
 function results(overrides: Record<string, unknown> = {}) {
@@ -55,30 +54,31 @@ function results(overrides: Record<string, unknown> = {}) {
       lastScoredAt: null,
       setCount: 2,
     },
-    submission: {
-      id: "sub-1",
-      totalPoints: 7,
-      isScored: true,
-      username: "bob",
-      picks: [
-        pick("p1", "Tweezer", "OPENER", true, 3, 1),
-        pick("p2", "Harpua", "ENCORE", false),
-        pick("p3", "Fee", "REGULAR", true, 1),
-        pick("p4", "Mike's Song", "REGULAR", null),
+    submission: { id: "sub-1", username: "bob" },
+    // The server's pick view (see pickView())
+    pickView: {
+      openers: [
+        row("p1", "Tweezer", "Set 1 Opener", "slotHit", 3),
         // Set 2 opener pick played later in set 2: regular points only
-        pick("p5", "Ghost", "OPENER", true, 1, 2),
+        row("p5", "Ghost", "Set 2 Opener", "played", 1),
       ],
+      encore: row("p2", "Harpua", "Encore", "missed"),
+      regulars: [
+        row("p3", "Fee", "Regular", "played", 1),
+        row("p4", "Mike's Song", "Regular", "pending"),
+      ],
+      totalPoints: 7,
     },
     setlist: {
       setlistNotes: "Fee debut",
       // The server marks which pick each song matched (see matchPick())
       songs: [
-        song("Tweezer", "1", 1, { id: "p1", inSlot: true }),
-        song("Fee", "1", 2, { id: "p3", inSlot: false }, "With a tease"),
-        song("Mike's Song", "2", 3, { id: "p4", inSlot: false }),
-        song("Ghost", "2", 4, { id: "p5", inSlot: false }),
+        song("Tweezer", "1", 1, "p1"),
+        song("Fee", "1", 2, "p3", "With a tease"),
+        song("Mike's Song", "2", 3, "p4"),
+        song("Ghost", "2", 4, "p5"),
         song("Tweezer", "e", 5),
-        song("Harpua", "e", 6, { id: "p2", inSlot: true }),
+        song("Harpua", "e", 6, "p2"),
       ],
     },
     ...overrides,
@@ -128,66 +128,46 @@ describe("ResultsClient", () => {
     expect(screen.queryByText("Delete Submission")).toBeNull()
   })
 
-  it("labels the setlist songs the server matched to a pick", async () => {
+  it("badges each setlist song from the row of the pick it matched", async () => {
     fetchMock.mockResolvedValue(json(results()))
     await renderLoaded()
-    // Tweezer opened set 1 and repeats in the encore unlabeled; Ghost was
-    // picked to open set 2 but came later in the set
-    expect(screen.getByText("Set 1 Opener")).toBeInTheDocument()
+    // Tweezer opened set 1 and repeats in the encore unbadged; Ghost was
+    // picked to open set 2 but its row says it was played elsewhere
+    expect(screen.getAllByText("Set 1 Opener")).toHaveLength(1)
     expect(
       screen.getByText("Set 2 Opener pick (played elsewhere)")
     ).toBeInTheDocument()
-    expect(screen.getByText("Encore")).toBeInTheDocument()
     expect(screen.getAllByText("Pick")).toHaveLength(2)
-    // Shown both in the setlist and the picks summary
-    expect(screen.getAllByText("+3")).toHaveLength(2)
     expect(screen.getByTitle("With a tease")).toBeInTheDocument()
-    // Pick summary icons: correct, missed, pending
-    expect(
-      screen.getByText("✓", {
-        selector: ".text-xl.text-green-400.font-semibold",
-      })
-    ).toBeInTheDocument()
-    expect(
-      screen.getByText("○", { selector: "span.text-xl.text-slate-500" })
-    ).toBeInTheDocument()
   })
 
-  it("labels an opener pick played in a different set as played elsewhere", async () => {
-    const data = results()
-    data.setlist.songs = [
-      song("Fee", "1", 1),
-      song("Ghost", "1", 2, { id: "p5", inSlot: false }),
-    ]
-    fetchMock.mockResolvedValue(json(data))
+  it("draws each pick with its label and outcome mark", async () => {
+    fetchMock.mockResolvedValue(json(results()))
     await renderLoaded()
-    expect(
-      screen.getByText("Set 2 Opener pick (played elsewhere)")
-    ).toBeInTheDocument()
-  })
-
-  it("labels an encore pick played in the main set as played elsewhere, with its point", async () => {
-    const data = results()
-    data.submission.picks = [pick("p2", "Harpua", "ENCORE", true, 1)]
-    data.setlist.songs = [song("Harpua", "1", 3, { id: "p2", inSlot: false })]
-    fetchMock.mockResolvedValue(json(data))
-    await renderLoaded()
-    expect(
-      screen.getByText("Encore pick (played elsewhere)")
-    ).toBeInTheDocument()
-    expect(screen.getAllByText("+1").length).toBeGreaterThan(0)
+    expect(screen.getByText("Set 1 Opener (3 pts)")).toBeInTheDocument()
+    expect(screen.getByText("Set 2 Opener (3 pts)")).toBeInTheDocument()
+    expect(screen.getByText("Slot hit, 3 points")).toBeInTheDocument()
+    expect(screen.getByText("Missed, 0 points")).toBeInTheDocument()
+    expect(screen.getAllByText("Played, 1 point")).toHaveLength(2)
+    expect(screen.getByText("Pending")).toBeInTheDocument()
   })
 
   it("badges only the song the server matched, not other plays of it", async () => {
     const data = results()
-    data.submission.picks = [pick("p5", "Ghost", "OPENER", true, 3, 2)]
+    data.pickView = {
+      openers: [row("p5", "Ghost", "Set 2 Opener", "slotHit", 3)],
+      encore: null,
+      regulars: [],
+      totalPoints: 3,
+    } as never
     data.setlist.songs = [
       song("Fee", "1", 1),
       song("Ghost", "1", 2),
-      song("Ghost", "2", 3, { id: "p5", inSlot: true }),
+      song("Ghost", "2", 3, "p5"),
     ]
     fetchMock.mockResolvedValue(json(data))
     await renderLoaded()
+    // The badge, besides the picks list heading
     expect(screen.getByText("Set 2 Opener")).toBeInTheDocument()
     expect(screen.queryByText(/played elsewhere/)).toBeNull()
   })
@@ -208,7 +188,7 @@ describe("ResultsClient", () => {
     const data = results({ setlist: null })
     data.show.status = "locked"
     data.show.state = ""
-    data.submission.totalPoints = 0
+    data.pickView.totalPoints = 0
     fetchMock.mockResolvedValue(json(data))
     await renderLoaded()
     expect(screen.getByText("Waiting for Show")).toBeInTheDocument()
@@ -218,7 +198,7 @@ describe("ResultsClient", () => {
     expect(screen.queryByText("Setlist")).toBeNull()
   })
 
-  it("polls every minute while the show is in progress", async () => {
+  it("refreshes while the show is in progress, and stops once it's final", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] })
     const data = results()
     data.show.status = "live"
@@ -226,8 +206,16 @@ describe("ResultsClient", () => {
     await renderLoaded()
     expect(screen.getByText("Show In Progress")).toBeInTheDocument()
     expect(screen.getByText(/Last updated:/)).toBeInTheDocument()
+
+    fetchMock.mockResolvedValue(json(results()))
     await act(async () => {
       vi.advanceTimersByTime(60_000)
+    })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(screen.getByText("Final Score")).toBeInTheDocument()
+
+    await act(async () => {
+      vi.advanceTimersByTime(60_000 * 3)
     })
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })

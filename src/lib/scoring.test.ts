@@ -169,7 +169,7 @@ describe("scoreSubmission", () => {
       [pick("p1", "OPENER", "Tweezer"), pick("p2", "REGULAR", "Fee")],
       setlist
     )
-    expect(scoredPicks.map((p) => p.wasPlayed)).toEqual([null, false])
+    expect(scoredPicks.map((p) => p.wasPlayed)).toEqual([null, null])
     expect(totalPoints).toBe(0)
   })
 
@@ -215,10 +215,23 @@ describe("scoreSubmission", () => {
     expect(scoredPicks[0].pointsEarned).toBe(POINTS.REGULAR)
   })
 
-  it("settles an encore pick as a miss once the encore starts without it", () => {
+  it("keeps an encore pick pending after the first encore song, since more can follow", () => {
     const { scoredPicks } = scoreSubmission(
       [pick("p1", "ENCORE", "Rocky Top")],
       makeSetlist([makeSong({ song: "Character Zero", set: "e" })])
+    )
+    expect(scoredPicks[0]).toEqual({
+      id: "p1",
+      wasPlayed: null,
+      pointsEarned: 0,
+    })
+  })
+
+  it("settles an encore pick as a miss when the show is final without it", () => {
+    const { scoredPicks } = scoreSubmission(
+      [pick("p1", "ENCORE", "Rocky Top")],
+      makeSetlist([makeSong({ song: "Character Zero", set: "e" })]),
+      { isFinal: true }
     )
     expect(scoredPicks[0]).toEqual({
       id: "p1",
@@ -252,6 +265,27 @@ describe("scoreSubmission", () => {
       pointsEarned: POINTS.REGULAR,
     })
     expect(totalPoints).toBe(POINTS.REGULAR)
+  })
+
+  it("keeps an unplayed regular pick pending until the show is final", () => {
+    const setlist = makeSetlist([makeSong({ song: "Tweezer", set: "1" })])
+    const live = scoreSubmission([pick("p1", "REGULAR", "Harry Hood")], setlist)
+    expect(live.scoredPicks[0]).toEqual({
+      id: "p1",
+      wasPlayed: null,
+      pointsEarned: 0,
+    })
+
+    const final = scoreSubmission(
+      [pick("p1", "REGULAR", "Harry Hood")],
+      setlist,
+      { isFinal: true }
+    )
+    expect(final.scoredPicks[0]).toEqual({
+      id: "p1",
+      wasPlayed: false,
+      pointsEarned: 0,
+    })
   })
 
   it("scores duplicate picks of the same song independently", () => {

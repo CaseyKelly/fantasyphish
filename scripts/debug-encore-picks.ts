@@ -26,15 +26,15 @@ async function main() {
   console.log(`\nTotal ENCORE picks: ${encorePicks.length}`)
 
   const played = encorePicks.filter((p) => p.wasPlayed === true)
-  const notPlayed = encorePicks.filter((p) => p.wasPlayed === false)
-  const notScored = encorePicks.filter((p) => p.wasPlayed === null)
+  const missed = encorePicks.filter((p) => p.wasPlayed === false)
+  const pending = encorePicks.filter((p) => p.wasPlayed === null)
 
-  console.log(`- Correctly picked (wasPlayed=true): ${played.length}`)
-  console.log(`- Incorrect (wasPlayed=false): ${notPlayed.length}`)
-  console.log(`- Not yet scored (wasPlayed=null): ${notScored.length}`)
+  console.log(`- Played (wasPlayed=true): ${played.length}`)
+  console.log(`- Missed (wasPlayed=false): ${missed.length}`)
+  console.log(`- Pending (wasPlayed=null): ${pending.length}`)
 
   if (played.length > 0) {
-    console.log(`\nCorrect encore picks:`)
+    console.log(`\nPlayed encore picks:`)
     played.forEach((p) => {
       console.log(
         `  - ${p.submission.user.username}: ${p.song.name} at ${p.submission.show.venue}`
@@ -42,9 +42,9 @@ async function main() {
     })
   }
 
-  if (notScored.length > 0) {
-    console.log(`\nUnscored encore picks (shows may not be complete):`)
-    notScored.slice(0, 5).forEach((p) => {
+  if (pending.length > 0) {
+    console.log(`\nPending encore picks (their shows aren't final yet):`)
+    pending.slice(0, 5).forEach((p) => {
       console.log(
         `  - ${p.submission.user.username}: ${p.song.name} at ${p.submission.show.venue} (complete: ${p.submission.show.isComplete})`
       )

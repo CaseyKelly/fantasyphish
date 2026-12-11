@@ -11,7 +11,6 @@ import {
   TrendingUp,
   Calendar,
   MapPin,
-  Check,
   ChevronDown,
   ChevronRight,
   Radio,
@@ -21,7 +20,14 @@ import {
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { parseUTCDate } from "@/lib/date-utils"
 import { useRefetchOnReturn } from "@/hooks/useRefetchOnReturn"
-import { getOpenerLabel, getOpenerSet, TOTAL_PICKS } from "@/lib/pick-rules"
+import { TOTAL_PICKS } from "@/lib/pick-rules"
+import {
+  pickRows,
+  type PickOutcome,
+  type PickRow,
+  type PickView,
+} from "@/lib/pick-view"
+import { PickOutcomeMark } from "@/components/PickOutcomeMark"
 import type { LeaderboardEntry, LeaderboardShowPicks } from "@/lib/leaderboard"
 import type { SetlistView, SetlistViewSong } from "@/lib/setlist-matching"
 import type { LeaderboardData } from "./leaderboard-data"
@@ -239,8 +245,35 @@ function Podium({ podium }: { podium: LeaderboardEntry[] }) {
   )
 }
 
+/** How many of a player's picks for a show have been played. */
+function playedCount(view: PickView | undefined): number {
+  if (!view) return 0
+  return pickRows(view).filter(
+    (row) => row.outcome === "played" || row.outcome === "slotHit"
+  ).length
+}
+
 function formatPoints(points: number): string {
   return `${points} ${points === 1 ? "pt" : "pts"}`
+}
+
+// A pick's chip: green once it has earned points
+const PICK_CHIP_CLASS: Record<PickOutcome, string> = {
+  pending: "bg-[#4a6b7d]/30 text-slate-400 border-2 border-[#4a6b7d]/40",
+  missed: "bg-[#4a6b7d]/30 text-slate-400 border-2 border-[#4a6b7d]/40",
+  played: "bg-green-500/20 text-green-400 border-2 border-green-500/30",
+  slotHit: "bg-green-500/20 text-green-400 border-2 border-green-500/30",
+}
+
+function PickChip({ row }: { row: PickRow }) {
+  return (
+    <div
+      className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-xs ${PICK_CHIP_CLASS[row.outcome]}`}
+    >
+      <span>{row.songName}</span>
+      <PickOutcomeMark outcome={row.outcome} points={row.points} />
+    </div>
+  )
 }
 
 // Expanded rows start with only the most recent shows so a full-tour
@@ -264,113 +297,65 @@ function ShowPickDetail({
 
   return (
     <div className="space-y-4">
-      {visibleShows.map((showPicks) => {
-        const openerPicks = showPicks.picks
-          .filter((p) => p.pickType === "OPENER")
-          .sort((a, b) => getOpenerSet(a) - getOpenerSet(b))
-        const encorePicks = showPicks.picks.filter(
-          (p) => p.pickType === "ENCORE"
-        )
-        const regularPicks = showPicks.picks.filter(
-          (p) => p.pickType === "REGULAR"
-        )
+      {visibleShows.map(({ show, pickView }) => (
+        <div
+          key={show.id}
+          className="border-2 border-[#4a6b7d]/40 rounded-lg p-3 bg-[#233d4d]/30"
+        >
+          <div className="flex items-start justify-between gap-3 mb-3 pb-2 border-b-2 border-[#4a6b7d]/40">
+            <Link
+              href={`/results_detail/${show.id}`}
+              className="group min-w-0 text-xs text-slate-400 hover:text-white transition-colors"
+            >
+              {new Date(show.showDate).toLocaleDateString("en-US", {
+                month: "short",
+                day: "numeric",
+                year: "numeric",
+                timeZone: "UTC",
+              })}{" "}
+              • {locationLabel(show)}
+              <span className="ml-1.5 inline-flex items-center gap-0.5 font-medium text-[#d64545] group-hover:underline whitespace-nowrap">
+                Setlist
+                <ChevronRight aria-hidden="true" className="h-3 w-3" />
+              </span>
+            </Link>
+            <div className="text-xs font-semibold text-orange-400 whitespace-nowrap">
+              {formatPoints(pickView.totalPoints ?? 0)}
+            </div>
+          </div>
 
-        return (
-          <div
-            key={showPicks.show.id}
-            className="border-2 border-[#4a6b7d]/40 rounded-lg p-3 bg-[#233d4d]/30"
-          >
-            <div className="flex items-start justify-between gap-3 mb-3 pb-2 border-b-2 border-[#4a6b7d]/40">
-              <Link
-                href={`/results_detail/${showPicks.show.id}`}
-                className="group min-w-0 text-xs text-slate-400 hover:text-white transition-colors"
-              >
-                {new Date(showPicks.show.showDate).toLocaleDateString("en-US", {
-                  month: "short",
-                  day: "numeric",
-                  year: "numeric",
-                  timeZone: "UTC",
-                })}{" "}
-                • {locationLabel(showPicks.show)}
-                <span className="ml-1.5 inline-flex items-center gap-0.5 font-medium text-[#d64545] group-hover:underline whitespace-nowrap">
-                  Setlist
-                  <ChevronRight aria-hidden="true" className="h-3 w-3" />
-                </span>
-              </Link>
-              <div className="text-xs font-semibold text-orange-400 whitespace-nowrap">
-                {formatPoints(showPicks.totalPoints)}
+          {pickView.openers.map((row) => (
+            <div key={row.id} className="mb-2">
+              <div className="text-xs font-medium text-slate-500 mb-1">
+                {row.label}
+              </div>
+              <PickChip row={row} />
+            </div>
+          ))}
+
+          {pickView.regulars.length > 0 && (
+            <div className="mb-2">
+              <div className="text-xs font-medium text-slate-500 mb-1">
+                Regular Picks
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {pickView.regulars.map((row) => (
+                  <PickChip key={row.id} row={row} />
+                ))}
               </div>
             </div>
+          )}
 
-            {openerPicks.map((openerPick) => (
-              <div key={getOpenerSet(openerPick)} className="mb-2">
-                <div className="text-xs font-medium text-slate-500 mb-1">
-                  {getOpenerLabel(
-                    openerPick.openerSet,
-                    showPicks.show.setCount
-                  )}
-                </div>
-                <div
-                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs ${
-                    openerPick.pointsEarned > 0
-                      ? "bg-green-500/20 text-green-400 border-2 border-green-500/30"
-                      : "bg-[#4a6b7d]/30 text-slate-400 border-2 border-[#4a6b7d]/40"
-                  }`}
-                >
-                  {openerPick.pointsEarned > 0 && <Check className="h-3 w-3" />}
-                  <span>{openerPick.songName}</span>
-                </div>
+          {pickView.encore && (
+            <div>
+              <div className="text-xs font-medium text-slate-500 mb-1">
+                {pickView.encore.label}
               </div>
-            ))}
-
-            {regularPicks.length > 0 && (
-              <div className="mb-2">
-                <div className="text-xs font-medium text-slate-500 mb-1">
-                  Regular Picks
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {regularPicks.map((pick, idx) => (
-                    <div
-                      key={idx}
-                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs ${
-                        pick.pointsEarned > 0
-                          ? "bg-green-500/20 text-green-400 border-2 border-green-500/30"
-                          : "bg-[#4a6b7d]/30 text-slate-400 border-2 border-[#4a6b7d]/40"
-                      }`}
-                    >
-                      {pick.pointsEarned > 0 && <Check className="h-3 w-3" />}
-                      <span>{pick.songName}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {encorePicks.length > 0 && (
-              <div>
-                <div className="text-xs font-medium text-slate-500 mb-1">
-                  Encore
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {encorePicks.map((pick, idx) => (
-                    <div
-                      key={idx}
-                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs ${
-                        pick.pointsEarned > 0
-                          ? "bg-green-500/20 text-green-400 border-2 border-green-500/30"
-                          : "bg-[#4a6b7d]/30 text-slate-400 border-2 border-[#4a6b7d]/40"
-                      }`}
-                    >
-                      {pick.pointsEarned > 0 && <Check className="h-3 w-3" />}
-                      <span>{pick.songName}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        )
-      })}
+              <PickChip row={pickView.encore} />
+            </div>
+          )}
+        </div>
+      ))}
       {isCollapsible && (
         <button
           type="button"
@@ -888,11 +873,9 @@ export default function LeaderboardClient({
           {currentUserShowEntry && (
             <YourRankCard
               entry={currentUserShowEntry}
-              subtitle={`${
-                currentUserShowEntry.picksByShow[0]?.picks.filter(
-                  (p) => p.wasPlayed
-                ).length ?? 0
-              } of ${TOTAL_PICKS} picks correct`}
+              subtitle={`${playedCount(
+                currentUserShowEntry.picksByShow[0]?.pickView
+              )} of ${TOTAL_PICKS} picks correct`}
             />
           )}
 
