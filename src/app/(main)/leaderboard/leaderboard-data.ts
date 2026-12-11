@@ -1,64 +1,112 @@
+import type { TourStatus } from "@prisma/client"
+import { prisma } from "@/lib/prisma"
+import { withRetry } from "@/lib/db-retry"
 import { clockShowStatus } from "@/lib/show-lock"
 import type { ShowStatus } from "@/lib/show-state"
-import { lastLockedShow } from "@/lib/schedule"
+import { lastLockedShow, nextOpenShow } from "@/lib/schedule"
 import {
   showLeaderboard,
   tourLeaderboard,
   type LeaderboardEntry,
 } from "@/lib/leaderboard"
+import { isOnPodium } from "@/lib/standings"
 import { setlistView, type SetlistView } from "@/lib/setlist-matching"
 
-/** The last locked show as the leaderboard's Show view gets it. */
-export interface LeaderboardShow {
+/** A show as the leaderboard names it: where and when. */
+export interface LeaderboardShowPlace {
   showDate: Date
   venue: string
   city: string | null
   state: string | null
+}
+
+/**
+ * The tour card: the tour the leaderboard is about, as it stands now. The
+ * same tour gets the same card on both leaderboard pages.
+ */
+export interface LeaderboardTour {
+  name: string
+  startDate: Date
+  endDate: Date | null
+  status: TourStatus
+  /** Completed or closed: the card shows final results, not a next show */
+  podiumAwarded: boolean
+  /** The tour's next open show, or null when it has none left */
+  nextShow: LeaderboardShowPlace | null
+}
+
+/** The last locked show as the leaderboard's Show view gets it. */
+export interface LeaderboardShow extends LeaderboardShowPlace {
   status: ShowStatus
 }
 
 export interface LeaderboardData {
+  tour: LeaderboardTour
   tourStandings: LeaderboardEntry[]
+  /** The tour's podium: everyone ranked 1 to 3, ties included */
+  tourPodium: LeaderboardEntry[]
   /** The tour's last locked show, or null before any show has locked */
   show: LeaderboardShow | null
   showStandings: LeaderboardEntry[]
+  /** The last locked show's podium, the same way */
+  showPodium: LeaderboardEntry[]
   setlist: SetlistView | null
 }
 
-const NO_LEADERBOARD: LeaderboardData = {
-  tourStandings: [],
-  show: null,
-  showStandings: [],
-  setlist: null,
+/**
+ * Completed or closed: the tour's podium is awarded, and it has a leaderboard
+ * page of its own.
+ */
+export function isPodiumAwarded(status: TourStatus): boolean {
+  return status === "COMPLETED" || status === "CLOSED"
+}
+
+function place(show: LeaderboardShowPlace): LeaderboardShowPlace {
+  return {
+    showDate: show.showDate,
+    venue: show.venue,
+    city: show.city,
+    state: show.state,
+  }
 }
 
 /**
- * Everything both leaderboard pages show about one tour: its standings, its
- * last locked show with that show's standings and setlist. Standings are
- * always one tour's, so with no tour there is nothing to show.
+ * Everything both leaderboard pages show about one tour: its card, its
+ * standings and podium, and its last locked show with that show's standings,
+ * podium and setlist. Null when there is no such tour.
  */
 export async function loadLeaderboard(
-  tourId: string | undefined,
+  tourId: string,
   now: Date = new Date()
-): Promise<LeaderboardData> {
-  if (!tourId) return NO_LEADERBOARD
-
-  const [tourStandings, show] = await Promise.all([
+): Promise<LeaderboardData | null> {
+  const [tour, tourStandings, nextShow, lockedShow] = await Promise.all([
+    withRetry(() => prisma.tour.findUnique({ where: { id: tourId } }), {
+      operationName: "find tour for leaderboard",
+    }),
     tourLeaderboard(tourId),
+    nextOpenShow(now, { tourId }),
     lastLockedShow(now, { tourId }),
   ])
-  if (!show) return { ...NO_LEADERBOARD, tourStandings }
+  if (!tour) return null
+
+  const showStandings = lockedShow ? await showLeaderboard(lockedShow.id) : []
 
   return {
-    tourStandings,
-    show: {
-      showDate: show.showDate,
-      venue: show.venue,
-      city: show.city,
-      state: show.state,
-      status: clockShowStatus(show, now),
+    tour: {
+      name: tour.name,
+      startDate: tour.startDate,
+      endDate: tour.endDate,
+      status: tour.status,
+      podiumAwarded: isPodiumAwarded(tour.status),
+      nextShow: nextShow ? place(nextShow) : null,
     },
-    showStandings: await showLeaderboard(show.id),
-    setlist: setlistView(show.setlistJson),
+    tourStandings,
+    tourPodium: tourStandings.filter(isOnPodium),
+    show: lockedShow
+      ? { ...place(lockedShow), status: clockShowStatus(lockedShow, now) }
+      : null,
+    showStandings,
+    showPodium: showStandings.filter(isOnPodium),
+    setlist: lockedShow ? setlistView(lockedShow.setlistJson) : null,
   }
 }

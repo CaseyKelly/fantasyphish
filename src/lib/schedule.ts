@@ -77,11 +77,11 @@ export async function currentShow(
  * The next open show: the earliest show whose lock time is still ahead (see
  * `openShowWhere()`).
  * `lockWithinMs` keeps only one locking that soon (the profile's streak
- * prompt).
+ * prompt). `tourId` limits it to one tour (the leaderboard's tour card).
  */
 export async function nextOpenShow(
   now: Date = new Date(),
-  options: { lockWithinMs?: number } = {}
+  options: { lockWithinMs?: number; tourId?: string } = {}
 ): Promise<ShowWithTour | null> {
   const lockWithin =
     options.lockWithinMs === undefined
@@ -90,7 +90,10 @@ export async function nextOpenShow(
   return withRetry(
     () =>
       prisma.show.findFirst({
-        where: { AND: [openShowWhere(now), lockWithin] },
+        where: {
+          AND: [openShowWhere(now), lockWithin],
+          ...(options.tourId ? { tourId: options.tourId } : {}),
+        },
         orderBy: scheduleOrder,
         include: { tour: true },
       }),

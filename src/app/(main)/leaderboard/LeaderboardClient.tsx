@@ -21,84 +21,14 @@ import {
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { parseUTCDate } from "@/lib/date-utils"
 import { useRefetchOnReturn } from "@/hooks/useRefetchOnReturn"
-import { getOpenerLabel, getOpenerSet } from "@/lib/pick-rules"
-import type { ShowStatus } from "@/lib/show-state"
-
-interface Pick {
-  songName: string
-  wasPlayed: boolean | null
-  pointsEarned: number
-  pickType: string
-  openerSet: number | null
-}
-
-interface ShowPicks {
-  show: {
-    id: string
-    showDate: Date
-    venue: string
-    city: string | null
-    state: string | null
-    setCount: number
-  }
-  totalPoints: number
-  picks: Pick[]
-}
-
-interface LeaderboardEntry {
-  userId: string
-  username: string
-  totalPoints: number
-  showsPlayed: number
-  avgPoints: number
-  rank: number
-  showStreak: number | null
-  picksByShow: ShowPicks[]
-}
-
-/**
- * The tour card: the tour the leaderboard is about, and its show still to
- * come (an empty venue when there is none).
- */
-interface TourCard {
-  venue: string
-  city: string | null
-  state: string | null
-  showDate: Date
-  tour: {
-    name: string
-    startDate: Date
-    endDate: Date | null
-    status: "FUTURE" | "ACTIVE" | "COMPLETED" | "CLOSED"
-  } | null
-}
-
-interface CurrentShowInfo {
-  showDate: Date
-  venue: string
-  city: string | null
-  state: string | null
-  status: ShowStatus
-}
-
-interface SetlistSong {
-  song: string
-  set: string
-  position: number
-  footnote: string
-}
-
-interface CurrentShowSetlist {
-  songs: SetlistSong[]
-  setlistNotes: string
-}
+import { getOpenerLabel, getOpenerSet, TOTAL_PICKS } from "@/lib/pick-rules"
+import type { LeaderboardEntry, LeaderboardShowPicks } from "@/lib/leaderboard"
+import type { SetlistView, SetlistViewSong } from "@/lib/setlist-matching"
+import type { LeaderboardData } from "./leaderboard-data"
 
 interface LeaderboardClientProps {
-  tourLeaderboard: LeaderboardEntry[]
-  showLeaderboard: LeaderboardEntry[]
-  currentShow: CurrentShowInfo | null
-  currentShowSetlist: CurrentShowSetlist | null
-  tourCard: TourCard | null
+  /** The tour's leaderboard, or null when there is no tour to show */
+  leaderboard: LeaderboardData | null
   currentUserId: string | null
   hasPastTours: boolean
 }
@@ -214,12 +144,12 @@ const PODIUM_SPOT_STYLES = {
   },
 } as const
 
-function Podium({ entries }: { entries: LeaderboardEntry[] }) {
+/** Draws a podium the server worked out (everyone ranked 1 to 3). */
+function Podium({ podium }: { podium: LeaderboardEntry[] }) {
   // Group entries by their actual competition rank (1, 2, 3) so ties land in
   // the same podium spot instead of being spread across positions 0/1/2.
   const groupedByRank = new Map<number, LeaderboardEntry[]>()
-  for (const entry of entries) {
-    if (entry.rank > 3) continue
+  for (const entry of podium) {
     const group = groupedByRank.get(entry.rank)
     if (group) {
       group.push(entry)
@@ -318,7 +248,11 @@ function formatPoints(points: number): string {
 // pixels down the page
 const INITIAL_SHOWS_VISIBLE = 3
 
-function ShowPickDetail({ picksByShow }: { picksByShow: ShowPicks[] }) {
+function ShowPickDetail({
+  picksByShow,
+}: {
+  picksByShow: LeaderboardShowPicks[]
+}) {
   const [showAll, setShowAll] = useState(false)
   // Hiding a single show saves nothing over just showing it
   const isCollapsible = picksByShow.length > INITIAL_SHOWS_VISIBLE + 1
@@ -460,7 +394,7 @@ function formatSetName(set: string): string {
   return `Set ${set}`
 }
 
-function SetlistSection({ setlist }: { setlist: CurrentShowSetlist }) {
+function SetlistSection({ setlist }: { setlist: SetlistView }) {
   const [isOpen, setIsOpen] = useState(false)
 
   const setlistBySets = setlist.songs.reduce(
@@ -471,7 +405,7 @@ function SetlistSection({ setlist }: { setlist: CurrentShowSetlist }) {
       acc[song.set].push(song)
       return acc
     },
-    {} as Record<string, SetlistSong[]>
+    {} as Record<string, SetlistViewSong[]>
   )
 
   return (
@@ -769,22 +703,23 @@ function YourRankCard({
   )
 }
 
+const NO_ENTRIES: LeaderboardEntry[] = []
+
 export default function LeaderboardClient({
-  tourLeaderboard,
-  showLeaderboard,
-  currentShow,
-  currentShowSetlist,
-  tourCard,
+  leaderboard,
   currentUserId,
   hasPastTours,
 }: LeaderboardClientProps) {
   const router = useRouter()
-  const isActiveTour = tourCard?.tour?.status === "ACTIVE"
-  // Past tours linked from History are CLOSED rather than COMPLETED; both
-  // mean final results, not an upcoming "Next" show
-  const isTourFinished =
-    tourCard?.tour?.status === "COMPLETED" ||
-    tourCard?.tour?.status === "CLOSED"
+  const tour = leaderboard?.tour ?? null
+  const tourLeaderboard = leaderboard?.tourStandings ?? NO_ENTRIES
+  const tourPodium = leaderboard?.tourPodium ?? NO_ENTRIES
+  const currentShow = leaderboard?.show ?? null
+  const showLeaderboard = leaderboard?.showStandings ?? NO_ENTRIES
+  const showPodium = leaderboard?.showPodium ?? NO_ENTRIES
+  const currentShowSetlist = leaderboard?.setlist ?? null
+  const isActiveTour = tour?.status === "ACTIVE"
+  const podiumAwarded = tour?.podiumAwarded ?? false
   const [view, setView] = useState<View>(isActiveTour ? "show" : "tour")
   const [expandedShow, setExpandedShow] = useState<Set<string>>(new Set())
   const [expandedTour, setExpandedTour] = useState<Set<string>>(new Set())
@@ -947,9 +882,7 @@ export default function LeaderboardClient({
 
           {currentShow &&
             (hasShowScores
-              ? showLeaderboard.length >= 3 && (
-                  <Podium entries={showLeaderboard} />
-                )
+              ? showLeaderboard.length >= 3 && <Podium podium={showPodium} />
               : currentShow.status !== "final" && <WaitingForScores />)}
 
           {currentUserShowEntry && (
@@ -959,7 +892,7 @@ export default function LeaderboardClient({
                 currentUserShowEntry.picksByShow[0]?.picks.filter(
                   (p) => p.wasPlayed
                 ).length ?? 0
-              } of 13 picks correct`}
+              } of ${TOTAL_PICKS} picks correct`}
             />
           )}
 
@@ -984,10 +917,10 @@ export default function LeaderboardClient({
       ) : (
         <>
           {/* Current Tour Info */}
-          {tourCard?.tour && (
+          {tour && (
             <Card
               className={
-                isTourFinished
+                podiumAwarded
                   ? "bg-gradient-to-r from-yellow-500/20 to-orange-500/20 border-2 border-yellow-500/50"
                   : "bg-[#233d4d]/90 border-2 border-[#4a6b7d]/60"
               }
@@ -997,12 +930,12 @@ export default function LeaderboardClient({
                   <div className="flex items-center space-x-4">
                     <div
                       className={
-                        isTourFinished
+                        podiumAwarded
                           ? "p-2 bg-yellow-500/20 rounded-lg"
                           : "p-2 bg-orange-500/20 rounded-lg"
                       }
                     >
-                      {isTourFinished ? (
+                      {podiumAwarded ? (
                         <Trophy className="h-5 w-5 text-yellow-500" />
                       ) : (
                         <Calendar className="h-5 w-5 text-orange-500" />
@@ -1011,26 +944,22 @@ export default function LeaderboardClient({
                     <div>
                       <p
                         className={
-                          isTourFinished
+                          podiumAwarded
                             ? "font-semibold text-yellow-400"
                             : "font-semibold text-white"
                         }
                       >
-                        {tourCard.tour.name}
+                        {tour.name}
                       </p>
                       <p className="text-sm text-slate-400">
-                        {parseUTCDate(tourCard.tour.startDate, "MMM d, yyyy")}
-                        {tourCard.tour.endDate && (
-                          <>
-                            {" "}
-                            -{" "}
-                            {parseUTCDate(tourCard.tour.endDate, "MMM d, yyyy")}
-                          </>
+                        {parseUTCDate(tour.startDate, "MMM d, yyyy")}
+                        {tour.endDate && (
+                          <> - {parseUTCDate(tour.endDate, "MMM d, yyyy")}</>
                         )}
                       </p>
                     </div>
                   </div>
-                  {isTourFinished ? (
+                  {podiumAwarded ? (
                     <div className="flex items-center space-x-2 text-sm">
                       <Trophy className="h-4 w-4 text-yellow-500" />
                       <span className="font-semibold text-yellow-400">
@@ -1038,12 +967,12 @@ export default function LeaderboardClient({
                       </span>
                     </div>
                   ) : (
-                    tourCard.venue && (
+                    tour.nextShow && (
                       <div className="flex items-center space-x-2 text-sm text-slate-400">
                         <MapPin className="h-4 w-4" />
                         <span>
-                          Next: {locationLabel(tourCard)} •{" "}
-                          {parseUTCDate(tourCard.showDate, "MMM d")}
+                          Next: {locationLabel(tour.nextShow)} •{" "}
+                          {parseUTCDate(tour.nextShow.showDate, "MMM d")}
                         </span>
                       </div>
                     )
@@ -1054,8 +983,8 @@ export default function LeaderboardClient({
           )}
 
           {/* Podium Display for Completed Tours */}
-          {isTourFinished && tourLeaderboard.length >= 3 && (
-            <Podium entries={tourLeaderboard} />
+          {podiumAwarded && tourLeaderboard.length >= 3 && (
+            <Podium podium={tourPodium} />
           )}
 
           {/* Current User Rank */}
@@ -1067,7 +996,9 @@ export default function LeaderboardClient({
           )}
 
           {/* Leaderboard Table */}
-          {tourLeaderboard.length === 0 ? (
+          {!leaderboard ? (
+            <EmptyState message="No tour is under way. Check back when the next tour starts." />
+          ) : tourLeaderboard.length === 0 ? (
             <EmptyState message="No scores yet for this tour." />
           ) : (
             <LeaderboardTable

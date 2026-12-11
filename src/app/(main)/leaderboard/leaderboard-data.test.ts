@@ -1,43 +1,69 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 
+vi.mock("@/lib/prisma", async () => {
+  const { createPrismaMock } = await import("@/test-utils/prisma-mock")
+  return { prisma: createPrismaMock() }
+})
 vi.mock("@/lib/leaderboard", () => ({
   tourLeaderboard: vi.fn(),
   showLeaderboard: vi.fn(),
 }))
-vi.mock("@/lib/schedule", () => ({ lastLockedShow: vi.fn() }))
+vi.mock("@/lib/schedule", () => ({
+  lastLockedShow: vi.fn(),
+  nextOpenShow: vi.fn(),
+}))
 
+import { prisma } from "@/lib/prisma"
+import { resetPrismaMock, type PrismaMock } from "@/test-utils/prisma-mock"
 import { showLeaderboard, tourLeaderboard } from "@/lib/leaderboard"
-import { lastLockedShow } from "@/lib/schedule"
+import { lastLockedShow, nextOpenShow } from "@/lib/schedule"
 import { loadLeaderboard } from "./leaderboard-data"
 
+const db = prisma as unknown as PrismaMock
 const NOW = new Date("2025-07-05T03:00:00Z")
-const entry = (userId: string) =>
-  ({ userId, username: userId, totalPoints: 1, rank: 1 }) as never
+const entry = (userId: string, rank = 1) =>
+  ({ userId, username: userId, totalPoints: 1, rank }) as never
+
+const tour = (status: string) => ({
+  id: "t1",
+  name: "Summer Tour",
+  startDate: new Date("2025-07-01T00:00:00Z"),
+  endDate: new Date("2025-07-31T00:00:00Z"),
+  status,
+})
 
 beforeEach(() => {
   vi.clearAllMocks()
+  resetPrismaMock(db)
+  db.tour.findUnique.mockResolvedValue(tour("ACTIVE"))
   vi.mocked(tourLeaderboard).mockResolvedValue([entry("tour")])
   vi.mocked(showLeaderboard).mockResolvedValue([entry("show")])
   vi.mocked(lastLockedShow).mockResolvedValue(null)
+  vi.mocked(nextOpenShow).mockResolvedValue(null)
 })
 
 describe("loadLeaderboard", () => {
-  it("is empty without a tour, with no all-time standings", async () => {
-    expect(await loadLeaderboard(undefined, NOW)).toEqual({
-      tourStandings: [],
-      show: null,
-      showStandings: [],
-      setlist: null,
-    })
-    expect(tourLeaderboard).not.toHaveBeenCalled()
-    expect(lastLockedShow).not.toHaveBeenCalled()
+  it("is null for a tour that doesn't exist", async () => {
+    db.tour.findUnique.mockResolvedValue(null)
+    expect(await loadLeaderboard("nope", NOW)).toBeNull()
+    expect(db.tour.findUnique).toHaveBeenCalledWith({ where: { id: "nope" } })
   })
 
-  it("has the tour's standings and no Show view before any show locks", async () => {
+  it("has the tour's card, standings and no Show view before any show locks", async () => {
     expect(await loadLeaderboard("t1", NOW)).toEqual({
+      tour: {
+        name: "Summer Tour",
+        startDate: new Date("2025-07-01T00:00:00Z"),
+        endDate: new Date("2025-07-31T00:00:00Z"),
+        status: "ACTIVE",
+        podiumAwarded: false,
+        nextShow: null,
+      },
       tourStandings: [entry("tour")],
+      tourPodium: [entry("tour")],
       show: null,
       showStandings: [],
+      showPodium: [],
       setlist: null,
     })
     expect(tourLeaderboard).toHaveBeenCalledWith("t1")
@@ -45,7 +71,61 @@ describe("loadLeaderboard", () => {
     expect(showLeaderboard).not.toHaveBeenCalled()
   })
 
-  it("adds the last locked show with its status, standings and cleaned setlist", async () => {
+  it("puts the tour's next open show on its card", async () => {
+    vi.mocked(nextOpenShow).mockResolvedValue({
+      id: "show-2",
+      showDate: new Date("2025-07-06T00:00:00Z"),
+      venue: "MSG",
+      city: "New York",
+      state: "NY",
+    } as never)
+
+    const data = await loadLeaderboard("t1", NOW)
+
+    expect(nextOpenShow).toHaveBeenCalledWith(NOW, { tourId: "t1" })
+    expect(data?.tour.nextShow).toEqual({
+      showDate: new Date("2025-07-06T00:00:00Z"),
+      venue: "MSG",
+      city: "New York",
+      state: "NY",
+    })
+  })
+
+  it.each(["COMPLETED", "CLOSED"])(
+    "marks a %s tour's podium awarded",
+    async (status) => {
+      db.tour.findUnique.mockResolvedValue(tour(status))
+      const data = await loadLeaderboard("t1", NOW)
+      expect(data?.tour.podiumAwarded).toBe(true)
+    }
+  )
+
+  it.each(["FUTURE", "ACTIVE"])(
+    "doesn't mark a %s tour's podium awarded",
+    async (status) => {
+      db.tour.findUnique.mockResolvedValue(tour(status))
+      const data = await loadLeaderboard("t1", NOW)
+      expect(data?.tour.podiumAwarded).toBe(false)
+    }
+  )
+
+  it("puts everyone ranked 1 to 3 on the podium, ties included", async () => {
+    const standings = [
+      entry("a", 1),
+      entry("b", 2),
+      entry("c", 3),
+      entry("d", 3),
+      entry("e", 5),
+    ]
+    vi.mocked(tourLeaderboard).mockResolvedValue(standings)
+
+    const data = await loadLeaderboard("t1", NOW)
+
+    expect(data?.tourStandings).toEqual(standings)
+    expect(data?.tourPodium).toEqual(standings.slice(0, 4))
+  })
+
+  it("adds the last locked show with its status, standings, podium and cleaned setlist", async () => {
     vi.mocked(lastLockedShow).mockResolvedValue({
       id: "show-1",
       showDate: new Date("2025-07-04T00:00:00Z"),
@@ -61,10 +141,14 @@ describe("loadLeaderboard", () => {
         ],
       },
     })
+    vi.mocked(showLeaderboard).mockResolvedValue([
+      entry("show", 1),
+      entry("late", 4),
+    ])
 
     const data = await loadLeaderboard("t1", NOW)
 
-    expect(data.show).toEqual({
+    expect(data?.show).toEqual({
       showDate: new Date("2025-07-04T00:00:00Z"),
       venue: "MSG",
       city: "NYC",
@@ -72,8 +156,9 @@ describe("loadLeaderboard", () => {
       status: "live",
     })
     expect(showLeaderboard).toHaveBeenCalledWith("show-1")
-    expect(data.showStandings).toEqual([entry("show")])
-    expect(data.setlist).toEqual({
+    expect(data?.showStandings).toEqual([entry("show", 1), entry("late", 4)])
+    expect(data?.showPodium).toEqual([entry("show", 1)])
+    expect(data?.setlist).toEqual({
       setlistNotes: "Notes & more",
       songs: [
         {
