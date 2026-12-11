@@ -45,7 +45,7 @@ A tour synced from phish.net that isn't on the leaderboard yet, not even between
 _Avoid_: Future, scheduled
 
 **Active**:
-A tour that's on the main leaderboard once it's the current tour. Scoring runs only while at least one tour is active.
+A tour that's on the main leaderboard once it's the current tour. Scoring, song stats and pick reminders run only while at least one tour is active; tour sync and achievement checks run every day.
 _Avoid_: Open, current, live (that's a show)
 
 **Completed**:
@@ -149,6 +149,14 @@ _Avoid_: Award, trophy, unlock
 **Earned**:
 The moment a player first qualifies for an achievement. Qualifying again later changes nothing.
 _Avoid_: Unlocked, awarded (for the player's side)
+
+**Rule-based achievement**:
+An achievement the app can check for at any time from what players have done, such as Perfect Opener, Sample in a Jar or Couch Tour. Everyone who qualifies is caught up once a day, so a missed moment or a newly added achievement still reaches them.
+_Avoid_: Automatic achievement
+
+**Manual grant**:
+An achievement given by a one-off admin action rather than a rule, such as Founding Member or a tour's podium placements. Nothing checks for it later.
+_Avoid_: Special achievement, manual award
 
 ### Admin
 
