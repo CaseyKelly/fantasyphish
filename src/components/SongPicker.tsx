@@ -214,6 +214,31 @@ export function SongPicker({
     existingPicks?.filter((p) => p.pickType === "REGULAR") || []
   )
 
+  // Track if the current on-screen picks differ from what's saved on the
+  // server - true both for edits to an already-submitted set, and for a
+  // first-time selection that's never been submitted at all.
+  const hasUnsavedChanges = useMemo(() => {
+    const existingOpeners = buildOpenerPicks(setCount, existingPicks)
+    const existingEncore = existingPicks?.find((p) => p.pickType === "ENCORE")
+    const existingRegular =
+      existingPicks?.filter((p) => p.pickType === "REGULAR") ?? []
+
+    if (openerPicks.some((p, i) => p?.songId !== existingOpeners[i]?.songId)) {
+      return true
+    }
+    if (encorePick?.songId !== existingEncore?.songId) return true
+    if (regularPicks.length !== existingRegular.length) return true
+
+    const regularSongIds = new Set(regularPicks.map((p) => p.songId))
+    const existingRegularIds = new Set(existingRegular.map((p) => p.songId))
+
+    for (const id of regularSongIds) {
+      if (!existingRegularIds.has(id)) return true
+    }
+
+    return false
+  }, [openerPicks, encorePick, regularPicks, existingPicks, setCount])
+
   const restoredDraftKeyRef = useRef<string | null>(null)
   const [draftHydrated, setDraftHydrated] = useState(false)
 
@@ -270,8 +295,16 @@ export function SongPicker({
   // Persist every pick change once the initial restore pass has run.
   // Gated on `draftHydrated` so this effect doesn't overwrite the
   // just-restored draft with the stale pre-restore values on mount.
+  // A draft is only ever unsaved changes: once the picks on screen match
+  // the saved ones (such as the /picks page a save redirects to) it's
+  // dropped, so a later visit never restores picks that were already
+  // saved, or that have since been replaced from another device.
   useEffect(() => {
     if (guestMode || isLocked || !userId || !draftHydrated) return
+    if (!hasUnsavedChanges) {
+      clearPickDraft(userId, show.id)
+      return
+    }
     writePickDraft(userId, show.id, { openerPicks, encorePick, regularPicks })
   }, [
     userId,
@@ -279,6 +312,7 @@ export function SongPicker({
     guestMode,
     isLocked,
     draftHydrated,
+    hasUnsavedChanges,
     openerPicks,
     encorePick,
     regularPicks,
@@ -329,31 +363,6 @@ export function SongPicker({
     regularPicks.forEach((p) => ids.add(p.songId))
     return ids
   }, [openerPicks, encorePick, regularPicks])
-
-  // Track if the current on-screen picks differ from what's saved on the
-  // server - true both for edits to an already-submitted set, and for a
-  // first-time selection that's never been submitted at all.
-  const hasUnsavedChanges = useMemo(() => {
-    const existingOpeners = buildOpenerPicks(setCount, existingPicks)
-    const existingEncore = existingPicks?.find((p) => p.pickType === "ENCORE")
-    const existingRegular =
-      existingPicks?.filter((p) => p.pickType === "REGULAR") ?? []
-
-    if (openerPicks.some((p, i) => p?.songId !== existingOpeners[i]?.songId)) {
-      return true
-    }
-    if (encorePick?.songId !== existingEncore?.songId) return true
-    if (regularPicks.length !== existingRegular.length) return true
-
-    const regularSongIds = new Set(regularPicks.map((p) => p.songId))
-    const existingRegularIds = new Set(existingRegular.map((p) => p.songId))
-
-    for (const id of regularSongIds) {
-      if (!existingRegularIds.has(id)) return true
-    }
-
-    return false
-  }, [openerPicks, encorePick, regularPicks, existingPicks, setCount])
 
   const handleSelectSong = (song: Song, slot: Slot) => {
     if (isLocked) return
