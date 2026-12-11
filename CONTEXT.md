@@ -41,7 +41,7 @@ _Avoid_: Unfinalize, reopen, rescore
 ### Tours
 
 **Upcoming**:
-A tour synced from phish.net that isn't on the leaderboard yet.
+A tour synced from phish.net that isn't on the leaderboard yet, not even between tours: it gets there when an admin makes it active.
 _Avoid_: Future, scheduled
 
 **Active**:
@@ -49,7 +49,7 @@ A tour that's on the main leaderboard once it's the current tour. Scoring runs o
 _Avoid_: Open, current, live (that's a show)
 
 **Completed**:
-A tour whose shows are all final and whose podium has been awarded. The main leaderboard shows its final results until it is closed or the next active tour gets under way.
+A tour whose shows are all final and whose podium has been awarded. The main leaderboard shows its final results until it is closed or the next active tour gets under way. Only a completed or closed tour has a leaderboard page of its own; an active tour is only on the main leaderboard.
 _Avoid_: Finalized, final (that's a show), finished
 
 **Closed**:
@@ -65,7 +65,7 @@ The earliest show that isn't final, live or still open for picks: the show the g
 _Avoid_: Next show (ambiguous), upcoming show
 
 **Next open show**:
-The earliest show that isn't final and whose lock time is still ahead. Clock only: a show that started early still counts until its lock time. During a live show this is the one after it.
+The earliest show that isn't final and whose lock time is still ahead. Clock only: a show that started early still counts until its lock time. During a live show this is the one after it. The leaderboard's Tour view shows a tour's next open show as Next; a tour with none shows no Next.
 _Avoid_: Next show (ambiguous), upcoming show
 
 **Stalled**:
