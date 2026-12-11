@@ -117,9 +117,10 @@ export async function syncSongStats(): Promise<SongStatsSyncSummary> {
       errors++
       if (errors <= 5) {
         // Only log first 5 errors to avoid spam
+        // withRetry() always rethrows an Error
         console.error(
           `[Sync Song Stats] Error updating ${song.slug}:`,
-          error instanceof Error ? error.message : "Unknown error"
+          (error as Error).message
         )
       }
     }

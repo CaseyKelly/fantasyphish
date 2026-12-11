@@ -402,7 +402,7 @@ describe("scoreLockedShows", () => {
 
   it("scores nothing when no show needs it", async () => {
     db.show.findMany.mockResolvedValue([])
-    expect(await scoreLockedShows()).toEqual({
+    expect(await scoreLockedShows({ logPrefix: "[Test]" })).toEqual({
       showsProcessed: 0,
       results: [],
     })
