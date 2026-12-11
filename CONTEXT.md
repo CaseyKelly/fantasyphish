@@ -100,6 +100,18 @@ _Avoid_: Hit, correct
 An opener pick whose song opened the set it was picked for, or an encore pick whose song was in the encore. It earns the full 3 points; a pick played outside its slot earns 1, like a regular pick.
 _Avoid_: Perfect, exact
 
+**Outcome**:
+Where a pick stands in its show: pending, missed, played or slot hit. A slot hit is also played, but its outcome is the slot hit.
+_Avoid_: Result (that's the page), status (that's a show's)
+
+**Pending**:
+A pick that hasn't been played and can still earn its full points: its show isn't final, and for an opener pick its set hasn't opened yet.
+_Avoid_: Unscored (a scored pick can still be pending), open (that's a show)
+
+**Missed**:
+A pick that hasn't been played and can no longer earn its full points: an opener pick once its set opened with another song or the show moved past it, any other pick once the show is final. A missed opener pick still earns 1 point if it's played later.
+_Avoid_: Wrong, incorrect
+
 ### Stats
 
 **Counted**:
