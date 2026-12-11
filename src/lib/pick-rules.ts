@@ -65,7 +65,8 @@ export function getOpenerLabel(
 /**
  * Whether an opener/encore pick landed in its slot (and earned the full
  * bonus), as opposed to only being played somewhere else in the show.
- * `wasPlayed` means "played anywhere", so the slot hit comes from points.
+ * `wasPlayed` only says whether it was played (anywhere), so the slot hit
+ * comes from points.
  */
 export function isSlotHit(pick: {
   pickType: PickTypeName

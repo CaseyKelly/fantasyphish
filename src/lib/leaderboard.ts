@@ -132,6 +132,7 @@ async function leaderboard(
 function picksByShow(
   submissions: ReadonlyArray<{
     totalPoints: number | null
+    // setCount labels the opener picks; the page gets the labels, not it
     show: LeaderboardShowPicks["show"] & { setCount: number }
     picks: ViewablePick[]
   }>

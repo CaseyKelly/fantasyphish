@@ -135,7 +135,7 @@ The live leaderboard, tour history (`/leaderboard/history`) and completing a tou
 A player's numbers on the leaderboard, `/results` and the profile all come from here (terms are defined in `CONTEXT.md`). Every function takes all of a player's submissions and keeps only the counted ones itself, so no caller decides what counts:
 
 - `isCounted()` / `countedSubmissionWhere()` - Counted: scored, or the show's lock time has passed. The same rule in memory and as a Prisma filter; Standings builds on the filter
-- `playerStats()` - Shows played, total and average points, accuracy (played picks over the picks actually made) and best show
+- `playerStats()` - Shows played, total and average points, accuracy (played picks over the picks actually made, so a pending pick counts as not played yet) and best show
 - `pickBreakdown()` - The profile's hit rates by pick type (slot hits for opener and encore) and song stats
 
 ### phish.net API Integration (`src/lib/phishnet.ts`)
