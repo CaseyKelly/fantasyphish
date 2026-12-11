@@ -44,10 +44,12 @@ beforeEach(() => {
   // Show day, before the lock time
   vi.useFakeTimers({ toFake: ["Date"] })
   vi.setSystemTime(new Date("2025-07-04T16:00:00Z"))
+  vi.spyOn(console, "log").mockImplementation(() => {})
 })
 
 afterEach(() => {
   vi.useRealTimers()
+  vi.restoreAllMocks()
 })
 
 describe("sendPickReminders", () => {

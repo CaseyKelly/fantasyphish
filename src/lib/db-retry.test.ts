@@ -9,7 +9,7 @@ describe("withRetry", () => {
     expect(operation).toHaveBeenCalledTimes(1)
   })
 
-  it.each(["ECONNREFUSED", "P1001"])(
+  it.each(["ECONNREFUSED", "P1001", "Engine is not yet connected"])(
     "retries on a connection error (%s) and succeeds on a later attempt",
     async (errorSubstring) => {
       const operation = vi

@@ -3,6 +3,29 @@
  * Common with serverless functions and Neon connection pooler
  */
 
+const CONNECTION_ERROR_MESSAGES = [
+  "Can't reach database server",
+  "Connection",
+  "P1001",
+  "ECONNREFUSED",
+  "ETIMEDOUT",
+  "Error in PostgreSQL connection",
+  "Engine is not yet connected",
+  "Response from the Engine was empty",
+]
+
+/**
+ * Whether `error` means the database couldn't be reached (including Prisma
+ * cold starts), the only kind of failure `withRetry()` retries. The one
+ * connection-error rule: anything that survives the retries is a real
+ * failure, so don't catch these elsewhere to treat them as anything else.
+ */
+export function isConnectionError(error: Error): boolean {
+  return CONNECTION_ERROR_MESSAGES.some((message) =>
+    error.message.includes(message)
+  )
+}
+
 export async function withRetry<T>(
   operation: () => Promise<T>,
   options: {
@@ -24,18 +47,7 @@ export async function withRetry<T>(
     } catch (error) {
       lastError = error instanceof Error ? error : new Error(String(error))
 
-      // Check if it's a connection error that should be retried
-      const isConnectionError =
-        lastError.message.includes("Can't reach database server") ||
-        lastError.message.includes("Connection") ||
-        lastError.message.includes("P1001") ||
-        lastError.message.includes("ECONNREFUSED") ||
-        lastError.message.includes("ETIMEDOUT") ||
-        lastError.message.includes("Error in PostgreSQL connection") ||
-        lastError.message.includes("Engine is not yet connected") ||
-        lastError.message.includes("Response from the Engine was empty")
-
-      if (!isConnectionError || attempt === maxRetries) {
+      if (!isConnectionError(lastError) || attempt === maxRetries) {
         throw lastError
       }
 

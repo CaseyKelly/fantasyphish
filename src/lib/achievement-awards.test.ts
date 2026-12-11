@@ -7,8 +7,13 @@ vi.mock("@/lib/prisma", async () => {
   const { createPrismaMock } = await import("@/test-utils/prisma-mock")
   return { prisma: createPrismaMock() }
 })
+vi.mock("@/lib/streaks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/streaks")>()),
+  getStreaksForAllUsers: vi.fn(),
+}))
 
 import { prisma } from "@/lib/prisma"
+import { getStreaksForAllUsers } from "@/lib/streaks"
 import { resetPrismaMock, type PrismaMock } from "@/test-utils/prisma-mock"
 import {
   sanitizeTourName,
@@ -16,13 +21,14 @@ import {
   grantAchievement,
   earnAchievement,
   awardShowPickAchievements,
-  awardPlayerAchievements,
+  awardRuleAchievements,
   tourPlacementAchievement,
   SHOW_PICK_RULES,
   PLAYER_RULES,
 } from "./achievement-awards"
 
 const db = prisma as unknown as PrismaMock
+const streaksMock = vi.mocked(getStreaksForAllUsers)
 
 beforeEach(() => {
   resetPrismaMock(db)
@@ -245,14 +251,46 @@ describe("awardShowPickAchievements", () => {
   })
 })
 
-describe("awardPlayerAchievements", () => {
+describe("awardRuleAchievements", () => {
+  // Results come back in this order: the three show-pick achievements, the
+  // three player achievements, then the four streak milestones
+  const PLAYER = [3, 6] as const
+  const STREAKS = [6, 10] as const
+
+  beforeEach(() => {
+    db.user.findMany.mockResolvedValue([])
+    streaksMock.mockReset()
+    streaksMock.mockResolvedValue(new Map())
+  })
+
+  it("checks show-pick rules on every show, then player rules, then streak milestones", async () => {
+    const { results } = await awardRuleAchievements()
+
+    expect(results.map((r) => r.achievement)).toEqual([
+      "Perfect Opener",
+      "Perfect Closer",
+      "Jackpot",
+      "Helping Friendly Book",
+      "Sample in a Jar",
+      "Donut Devotee",
+      "Couch Tour",
+      "Tour Rat",
+      "Lot Lifer",
+      "Never Miss a Sunday Show",
+    ])
+    // Show-pick rules run across every show, not one
+    for (const [args] of db.pick.findMany.mock.calls) {
+      expect(args.where.AND).toHaveLength(1)
+    }
+  })
+
   it("grants each player achievement to everyone its rule matches", async () => {
     db.user.findMany
       .mockResolvedValueOnce([{ id: "u1" }, { id: "u2" }])
       .mockResolvedValueOnce([{ id: "u3" }])
       .mockResolvedValueOnce([])
 
-    const results = await awardPlayerAchievements()
+    const { results } = await awardRuleAchievements()
 
     expect(db.user.findMany).toHaveBeenNthCalledWith(1, {
       where: PLAYER_RULES.ICCULUS,
@@ -266,10 +304,41 @@ describe("awardPlayerAchievements", () => {
       where: { easterEggScore: { score: { gte: 20 } } },
       select: { id: true },
     })
-    expect(results).toEqual([
+    expect(results.slice(...PLAYER)).toEqual([
       { achievement: "Helping Friendly Book", awarded: 2, skipped: 0 },
       { achievement: "Sample in a Jar", awarded: 1, skipped: 0 },
       { achievement: "Donut Devotee", awarded: 0, skipped: 0 },
+    ])
+  })
+
+  it("awards streak milestones from each player's best streak, never their current one", async () => {
+    streaksMock.mockResolvedValue(
+      new Map([
+        ["u1", { current: 0, best: 12 }],
+        ["u2", { current: 5, best: 5 }],
+        ["u3", { current: 1, best: 1 }],
+      ])
+    )
+
+    const { results } = await awardRuleAchievements()
+
+    expect(results.slice(...STREAKS).map((r) => r.awarded)).toEqual([
+      2, 1, 0, 0,
+    ])
+    const couchTour = db.userAchievement.createMany.mock.calls.find(
+      ([args]) => args.data[0]?.achievementId === "id-streak-5"
+    )
+    expect(couchTour?.[0].data).toEqual([
+      {
+        userId: "u1",
+        achievementId: "id-streak-5",
+        metadata: { streakLength: 5 },
+      },
+      {
+        userId: "u2",
+        achievementId: "id-streak-5",
+        metadata: { streakLength: 5 },
+      },
     ])
   })
 })

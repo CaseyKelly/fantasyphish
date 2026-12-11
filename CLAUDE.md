@@ -75,7 +75,7 @@ Unit tests mock Prisma with `createPrismaMock()` from `src/test-utils/prisma-moc
 
 - `scoreSubmission(picks, parseSetlist(setlist), { isFinal })` - Pure: what each pick earns against the setlist so far (opener, encore, regular). Which setlist song a pick matches comes from `matchPick()` (see Setlist Matching)
 - `scoreShow(showOrId, { finalize })` (`src/lib/show-scoring.ts`) - Fetches the setlist fresh from phish.net (`noCache`, UTC date), scores every submission (each submission's picks and total in one transaction) and makes the show final when it's time. Returns `not_found`/`already_final`/`no_setlist` without writing anything. The cron and the admin "Finalize" action are thin callers
-- `findShowsToScore()` - The shows the cron checks, loaded ready for `scoreShow()`
+- `scoreLockedShows()` - The scoring cron's job: `scoreShow()` on every show the cron checks (`showsToScoreWhere()`), one at a time
 - `resetShow(showId)` - The admin "Reset": clears every pick, total and the saved setlist in one transaction (see Show State)
 - `Submission.lastSongCount` is each submission's progress marker, so a run that dies partway still rescores the submissions it didn't reach
 - When a show becomes final is decided in `src/lib/show-state.ts` (see Show State)
@@ -168,7 +168,7 @@ How a player's picks for one show are doing, built on the server for every page 
 
 ### Progressive Scoring Cron (`/api/score/route.ts`)
 
-Runs every 10 minutes during active tours (checks `shouldRunCronJobs()`):
+Runs every 10 minutes while a tour is active (`needsActiveTour`, see Cron Jobs), as `scoreLockedShows()`:
 
 1. Find shows with `lockTime <= now` and `isComplete = false`
 2. Fetch fresh setlist with `{ noCache: true }`
@@ -223,12 +223,13 @@ An achievement is earned once and kept for good (terms are defined in `CONTEXT.m
 
 - `grantAchievement()` - The only way a player gets an achievement. It refreshes the achievement row from its definition, then inserts with `skipDuplicates`, so it is safe to repeat. Takes one player or many
 - `earnAchievement()` - One player earning one achievement for something they just did (poll vote, notifications, Donut Catch). Never throws; a failure is logged, and the daily cron catches it up for achievements it has a rule for
-- `PLAYER_RULES` / `awardPlayerAchievements()` - Which players have earned Helping Friendly Book (notifications on), Sample in a Jar (voted in a poll) and Donut Devotee (best Donut Catch score of `DONUT_DEVOTEE_THRESHOLD` or more); used by the daily cron
+- `PLAYER_RULES` - Which players have earned Helping Friendly Book (notifications on), Sample in a Jar (voted in a poll) and Donut Devotee (best Donut Catch score of `DONUT_DEVOTEE_THRESHOLD` or more); used by the daily cron
 - `SHOW_PICK_RULES` - Which picks earn Perfect Opener (opener in its slot), Perfect Closer (encore in its slot) and Jackpot (Harpua, matched by song slug, played anywhere). Both paths below use these rules
 - `awardShowPickAchievements(showId?)` - Awards those from one show's picks (called by `scoreShow()` whenever a submission changes) or from every show (daily cron). The metadata records the first show a player earned it at
+- `awardRuleAchievements()` - Every rule-based achievement: show-pick rules on every show, `PLAYER_RULES`, then streak milestones (from each player's best streak). The daily cron's whole job; a new rule family goes in here, never in the route
 - `tourPlacementAchievement()` - The achievement for a podium rank in a tour, granted by `changeTourStatus()` when an admin completes the tour (see Tour Status)
 
-The daily cron (`/api/award-achievements`) checks every rule-based achievement (show picks, `PLAYER_RULES`, streak milestones) whether or not a tour is active, so it backfills new ones and catches inline awards that failed. Streak milestones are awarded only there. Manual grants (Founding Member, NYE Run, Fee-dback, tour placements) have no rule, so the cron doesn't check them.
+The daily cron (`/api/award-achievements`) runs `awardRuleAchievements()` whether or not a tour is active, so it backfills new achievements and catches inline awards that failed. Streak milestones are awarded only there. Manual grants (Founding Member, NYE Run, Fee-dback, tour placements) have no rule, so the cron doesn't check them.
 
 ### No Test Shows
 
@@ -285,13 +286,18 @@ Login (Credentials `authorize`), register, forgot-password, reset-password and r
 
 ### Cron Jobs (vercel.json)
 
-All cron endpoints require `Authorization: Bearer <CRON_SECRET>` via `verifyCronRequest()` (`src/lib/cron-auth.ts`), and reject every request when `CRON_SECRET` is unset. Vercel sends this header on cron invocations automatically; never trust the `User-Agent` header.
+Every cron is an entry in `CRON_JOBS` (`src/lib/cron.ts`): its path, log prefix, Sentry monitor, whether it `needsActiveTour` (required), and optionally `onlyAtLocalHour`. Its route file is one line, `cronRoute(CRON_JOBS.<job>, <library call>)`, exported as GET (Vercel sends GET) and POST (manual triggers); a route holds no logic of its own, and the job lives in the module that owns its concept. Keep one route file per cron rather than one dynamic route (see `docs/adr/0002-one-route-file-per-cron.md`). `cronRoute()` owns everything around the job:
 
-Each cron route's handler goes through `runMonitoredCron()` (`src/lib/cron-monitor.ts`), which does that auth check first and then runs the job inside a Sentry cron monitor (`CRON_MONITORS`). Unauthorized requests never check in, a non-2xx response marks the check-in failed, early "skipped" 200s count as healthy, and runs outside production (`isProduction()`) skip the monitor since Vercel only schedules crons there. When you add or reschedule a cron in `vercel.json`, update `CRON_MONITORS` to match (a unit test enforces it):
+- Requires `Authorization: Bearer <CRON_SECRET>` and rejects every request while `CRON_SECRET` is unset. Vercel sends this header on cron invocations automatically; never trust the `User-Agent` header. Unauthorized requests never run the job or check in
+- Inside the job's Sentry cron monitor, skips the run (a healthy check-in) when it isn't `onlyAtLocalHour`, then when `needsActiveTour` and no tour is active, and otherwise runs the job. Runs outside production (`isProduction()`) skip the monitor, since Vercel only schedules crons there
+- Responds 200 `{ success: true, duration, ...summary }` with the job's summary, 200 `{ skipped: true, reason, duration }`, or 500 `{ success: false, error, duration }` when anything throws (a failed check-in). Jobs never build a response or catch their own failures
+- A database connection error that survives `withRetry()` is a failed run, the active-tour check included. Never turn it into a skip: a skip checks in healthy, so a database outage mid-show would never alert. Score's monitor already tolerates one flaky run (`failureIssueThreshold: 2`)
+
+When you add or reschedule a cron in `vercel.json`, update `CRON_JOBS` to match. A unit test (`src/lib/cron.test.ts`) checks every path and schedule against `vercel.json`, and that each route runs its own job under its own monitor:
 
 1. **Scoring** (`/api/score`) - Every 10 minutes
-   - Only runs when active tours exist (via `shouldRunCronJobs()`)
-   - Progressive scoring with fresh setlist data
+   - Only runs while a tour is active
+   - Progressive scoring with fresh setlist data (`scoreLockedShows()`)
    - Awards achievements inline
 
 2. **Tour Sync** (`/api/sync-tours`) - Daily at 6 AM UTC
@@ -303,13 +309,19 @@ Each cron route's handler goes through `runMonitoredCron()` (`src/lib/cron-monit
    - Fully idempotent
 
 3. **Song Stats Sync** (`/api/sync-song-stats`) - Daily at 7 AM UTC
-   - Updates `timesPlayed`, `gap`, `lastPlayed` for all songs
+   - Only runs while a tour is active
+   - Updates `timesPlayed`, `gap`, `lastPlayed` for all songs (`syncSongStats()`, `src/lib/song-stats.ts`)
    - Powers "played X shows ago" UI feature
 
 4. **Award Achievements** (`/api/award-achievements`) - Daily at 8 AM UTC
-   - Awards every rule-based achievement a player has earned but doesn't have yet (see Achievements)
+   - Awards every rule-based achievement a player has earned but doesn't have yet (`awardRuleAchievements()`, see Achievements)
    - Runs whether or not a tour is active
    - Fully idempotent
+
+5. **Send Reminders** (`/api/send-reminders`) - Daily at 18:00 and 19:00 UTC
+   - Only runs while a tour is active
+   - Show-day pick reminders by email and push (`sendPickReminders()`, `src/lib/reminders.ts`)
+   - Scheduled at both hours because Vercel schedules are fixed UTC; `onlyAtLocalHour` lets only the run at noon Mountain send, so it follows daylight saving time
 
 ### Route Structure
 
@@ -328,6 +340,7 @@ src/app/
 │   ├── sync-tours       # Tour/show sync cron
 │   ├── sync-song-stats  # Song stats sync cron
 │   ├── award-achievements # Achievement backup cron
+│   ├── send-reminders   # Show-day pick reminders cron
 │   ├── picks            # Submit/fetch picks
 │   ├── results/[showId] # Scored picks and setlist
 │   ├── songs            # All songs with stats
@@ -366,7 +379,7 @@ await withRetry(
 )
 ```
 
-Handles transient connection errors (exponential backoff, 3 retries).
+Retries only connection errors (`isConnectionError()`, the one list of them), 3 attempts with a fixed delay. An error that survives the retries is a real failure: don't catch connection errors anywhere else to treat them differently.
 
 ### Critical Implementation Notes
 
@@ -388,7 +401,7 @@ Handles transient connection errors (exponential backoff, 3 retries).
    - Never write `UserAchievement` rows directly
 
 5. **Cron jobs only run when tours are active**
-   - `shouldRunCronJobs()` checks for an ACTIVE tour
+   - Each `CRON_JOBS` entry declares `needsActiveTour`, and `cronRoute()` skips the run when it's true and no tour is ACTIVE
    - Reduces API calls when Phish is on break
    - Except `/api/award-achievements`, which only reads the database and runs every day so it can backfill new achievements between tours
    - And `/api/sync-tours`, which runs every day so the next tour arrives as upcoming for an admin to activate
@@ -439,7 +452,7 @@ Required for development:
 5. **Achievement idempotency:** Award only through `grantAchievement()`/`earnAchievement()`, which skip players who already have it
 6. **Database retries:** Wrap all cron job Prisma calls in `withRetry()`
 7. **Finalizing:** Only `scoreShow()` makes a show final, so every pick is settled and every submission scored
-8. **Active tours check:** Cron jobs should check `shouldRunCronJobs()` first (except `/api/award-achievements` and `/api/sync-tours`, see note 5)
+8. **Active tours check:** Declare `needsActiveTour` on a cron's `CRON_JOBS` entry instead of checking for active tours in its job (see note 5)
 9. **Manual Prisma migrate commands need the direct (non-pooled) connection string:** Running `prisma migrate resolve` or `migrate deploy` by hand against a Neon branch's pooled URL can leave an idle backend holding Prisma's advisory lock forever, since pgbouncer's transaction-pooling mode doesn't release session-level locks cleanly — this hangs every future migration on that database until the stuck backend is found (`pg_locks` joined to `pg_stat_activity` where `locktype = 'advisory'`) and terminated with `pg_terminate_backend()`. Always use the direct URL (`neonctl connection-string <branch>`, no `--pooled`) for these commands
 
 ## Agent skills
