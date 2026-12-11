@@ -67,11 +67,14 @@ describe("tourLeaderboard", () => {
         venue: "V",
         city: null,
         state: null,
+        setCount: 2,
       },
       picks: played.map((wasPlayed, i) => ({
+        id: `${showId}-p${i}`,
         wasPlayed,
         pointsEarned: wasPlayed ? 1 : null,
         pickType: "REGULAR",
+        openerSet: null,
         song: { name: `Song ${i}` },
       })),
     }
@@ -123,14 +126,15 @@ describe("tourLeaderboard", () => {
     expect(alice.avgPoints).toBe(4.5)
     expect(alice.showStreak).toBe(3)
     expect(alice.picksByShow.map((p) => p.show.id)).toEqual(["s2", "s1"])
-    expect(alice.picksByShow[1].picks[2]).toEqual({
+    expect(alice.picksByShow[1].pickView.regulars[2]).toEqual({
+      id: "s1-p2",
       songName: "Song 2",
-      wasPlayed: false,
-      pointsEarned: 0,
-      pickType: "REGULAR",
+      label: "Regular",
+      outcome: "missed",
+      points: 0,
     })
     expect(board[1].showStreak).toBeNull()
-    expect(board[2].picksByShow[0].totalPoints).toBe(0)
+    expect(board[2].picksByShow[0].pickView.totalPoints).toBeNull()
   })
 
   it("handles users with no submissions in scope", async () => {

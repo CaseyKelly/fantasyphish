@@ -37,43 +37,23 @@ const refresh = vi.fn()
 const fetchMock = vi.fn()
 const originalLocation = window.location
 
-function pick(
+function row(
   id: string,
-  name: string,
-  pickType: string,
-  wasPlayed: boolean | null,
-  // A played opener/encore defaults to a slot hit (3); pass 1 for one
-  // played elsewhere in the show
-  pointsEarned = wasPlayed ? (pickType === "REGULAR" ? 1 : 3) : 0
+  songName: string,
+  label: string,
+  outcome: string,
+  points = 0
 ) {
-  return {
-    id,
-    pickType,
-    song: {
-      id,
-      name,
-      slug: id,
-      artist: "Phish",
-      timesPlayed: 0,
-      gap: null,
-      lastPlayed: null,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    },
-    wasPlayed,
-    pointsEarned,
-  }
+  return { id, songName, label, outcome, points }
 }
 
 function submission(
   id: string,
-  overrides: Record<string, unknown> = {},
+  pickView: Record<string, unknown> = {},
   show: Record<string, unknown> = {}
 ) {
   return {
     id,
-    totalPoints: 5,
-    isScored: true,
     show: {
       id: `show-${id}`,
       venue: "MSG",
@@ -82,19 +62,24 @@ function submission(
       country: "USA",
       showDate: new Date("2025-07-04T00:00:00Z"),
       status: "final",
-      tour: null,
       ...show,
     },
-    picks: [
-      pick("o", "Tweezer", "OPENER", true),
-      pick("e", "Harpua", "ENCORE", false),
-      pick("x", "Ghost", "ENCORE", null),
-      pick("o2", "Carini", "OPENER", true, 1),
-      pick("r1", "Fee", "REGULAR", true),
-      pick("r2", "Slave", "REGULAR", false),
-      pick("r3", "Bowie", "REGULAR", null),
-    ],
-    ...overrides,
+    // The server's pick view (see pickView())
+    pickView: {
+      openers: [
+        row("o", "Tweezer", "Set 1 Opener", "slotHit", 3),
+        // Played outside its slot: the regular point it earned
+        row("o2", "Carini", "Set 2 Opener", "played", 1),
+      ],
+      encore: row("e", "Harpua", "Encore", "missed"),
+      regulars: [
+        row("r3", "Bowie", "Regular", "pending"),
+        row("r1", "Fee", "Regular", "played", 1),
+        row("r2", "Slave", "Regular", "missed"),
+      ],
+      totalPoints: 5,
+      ...pickView,
+    },
   }
 }
 
@@ -154,7 +139,7 @@ describe("ResultsClient (results list)", () => {
             submission("a"),
             submission(
               "b",
-              { isScored: false },
+              {},
               {
                 status: "live",
                 venue: "Pending Venue",
@@ -163,7 +148,8 @@ describe("ResultsClient (results list)", () => {
             ),
             submission(
               "c",
-              { totalPoints: null },
+              // Not scored yet, with no encore row
+              { totalPoints: null, encore: null },
               { showDate: "2025-07-06T00:00:00.000Z" }
             ),
             submission("d", {}, { showDate: "not-a-date" }),
@@ -181,9 +167,12 @@ describe("ResultsClient (results list)", () => {
     expect(screen.getAllByText("Jul 4, 2025").length).toBeGreaterThan(0)
     expect(screen.getByText("Jul 6, 2025")).toBeInTheDocument()
     expect(screen.getAllByText("Invalid date")).toHaveLength(2)
-    expect(screen.getAllByText("+3").length).toBeGreaterThan(0)
-    // An opener played outside its slot shows the regular point it earned
-    expect(screen.getAllByText("+1").length).toBeGreaterThan(0)
+    // Each pick with its label and outcome mark
+    expect(screen.getAllByText("Set 2 Opener").length).toBe(5)
+    expect(screen.getAllByText("Slot hit, 3 points").length).toBe(5)
+    expect(screen.getAllByText("Played, 1 point").length).toBe(10)
+    expect(screen.getAllByText("Missed, 0 points").length).toBe(9)
+    expect(screen.getAllByText("Pending").length).toBe(5)
     expect(screen.getAllByText("View Details")[0]).toHaveAttribute(
       "href",
       "/results_detail/show-a"
@@ -191,9 +180,9 @@ describe("ResultsClient (results list)", () => {
     expect(screen.queryByText("Delete")).toBeNull()
   })
 
-  it("refreshes every minute while a show is in progress", () => {
+  it("refreshes while a show is in progress, not once every show is final", () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] })
-    render(
+    const { rerender } = render(
       <ResultsClient
         submissions={[submission("a", {}, { status: "live" })] as never}
         stats={stats}
@@ -201,6 +190,16 @@ describe("ResultsClient (results list)", () => {
       />
     )
     vi.advanceTimersByTime(60_000)
+    expect(refresh).toHaveBeenCalledTimes(1)
+
+    rerender(
+      <ResultsClient
+        submissions={[submission("a")] as never}
+        stats={stats}
+        isAdmin={false}
+      />
+    )
+    vi.advanceTimersByTime(60_000 * 3)
     expect(refresh).toHaveBeenCalledTimes(1)
   })
 

@@ -1,30 +1,21 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Card } from "@/components/ui/card"
 import { LoadingDonut } from "@/components/LoadingDonut"
 import { format, parseISO } from "date-fns"
 import { Trash2, ScrollText, ChevronDown } from "lucide-react"
-import { useRefetchOnReturn } from "@/hooks/useRefetchOnReturn"
+import { useLiveRefresh } from "@/hooks/useLiveRefresh"
+import { PickOutcomeMark } from "@/components/PickOutcomeMark"
 import type { ShowStatus } from "@/lib/show-state"
-import { getOpenerLabel, getOpenerSet, POINTS } from "@/lib/pick-rules"
-
-interface Pick {
-  id: string
-  song: string
-  pickType: string
-  openerSet: number | null
-  wasPlayed: boolean | null
-  pointsEarned: number
-}
+import type { PickOutcome, PickRow, PickView } from "@/lib/pick-view"
+import type { SetlistView, SetlistViewSong } from "@/lib/setlist-matching"
+import { POINTS } from "@/lib/pick-rules"
 
 interface Submission {
   id: string
-  totalPoints: number
-  isScored: boolean
   username?: string
-  picks: Pick[]
 }
 
 interface Show {
@@ -39,24 +30,19 @@ interface Show {
   lastScoredAt: string | null
 }
 
-interface SetlistSong {
-  song: string
-  set: string
-  position: number
-  footnote: string
-  // The pick that matched this song, worked out by the server
-  pick: { id: string; inSlot: boolean } | null
-}
-
-interface Setlist {
-  songs: SetlistSong[]
-  setlistNotes: string
-}
-
 interface ResultsData {
   show: Show
   submission: Submission
-  setlist: Setlist | null
+  pickView: PickView
+  setlist: SetlistView | null
+}
+
+// How a pick's song name looks in the picks list
+const SONG_CLASS: Record<PickOutcome, string> = {
+  pending: "text-slate-300",
+  missed: "text-slate-500",
+  played: "text-green-400 font-semibold",
+  slotHit: "text-green-400 font-semibold",
 }
 
 interface ResultsClientProps {
@@ -148,21 +134,19 @@ export default function ResultsClient({ showId, isAdmin }: ResultsClientProps) {
   }, [showId, fetchResults])
 
   const isFinal = data?.show.status === "final"
+  useLiveRefresh(fetchResults, !isFinal)
 
-  // Poll every 60 seconds until the show is final
-  useEffect(() => {
-    if (!isFinal) {
-      const interval = setInterval(() => {
-        fetchResults()
-      }, 60000) // 60 seconds
-
-      return () => clearInterval(interval)
+  // Each pick row by id, with whether it's for a slot, for the setlist badges
+  const rowsById = useMemo(() => {
+    const rows = new Map<string, { row: PickRow; hasSlot: boolean }>()
+    if (!data) return rows
+    const { openers, encore, regulars } = data.pickView
+    for (const row of [...openers, ...(encore ? [encore] : [])]) {
+      rows.set(row.id, { row, hasSlot: true })
     }
-  }, [isFinal, showId, fetchResults])
-
-  // Refetch immediately when the user returns to the tab/app instead of
-  // waiting for the next 60s interval tick
-  useRefetchOnReturn(fetchResults, !isFinal)
+    for (const row of regulars) rows.set(row.id, { row, hasSlot: false })
+    return rows
+  }, [data])
 
   if (loading) {
     return (
@@ -186,20 +170,13 @@ export default function ResultsClient({ showId, isAdmin }: ResultsClientProps) {
     return null
   }
 
-  const { show, submission, setlist } = data
+  const { show, pickView, setlist } = data
   // Parse as UTC to avoid timezone conversion issues
   // The showDate is stored as UTC midnight (e.g., "2025-07-23T00:00:00.000Z")
   // We need to display it as the actual show date, not convert to local timezone
   const showDateStr = show.showDate.split("T")[0] // Extract YYYY-MM-DD from ISO string
   const showDate = parseISO(showDateStr + "T12:00:00.000Z") // Parse at noon UTC to avoid timezone issues
   const isLive = show.status === "live"
-
-  // Group picks by type
-  const openerPicks = submission.picks
-    .filter((p) => p.pickType === "OPENER")
-    .sort((a, b) => getOpenerSet(a) - getOpenerSet(b))
-  const encorePicks = submission.picks.filter((p) => p.pickType === "ENCORE")
-  const regularPicks = submission.picks.filter((p) => p.pickType === "REGULAR")
 
   // Group setlist by set
   const setlistBySets = setlist?.songs?.reduce(
@@ -210,53 +187,39 @@ export default function ResultsClient({ showId, isAdmin }: ResultsClientProps) {
       acc[song.set].push(song)
       return acc
     },
-    {} as Record<string, SetlistSong[]>
+    {} as Record<string, SetlistViewSong[]>
   )
 
-  const getPickStatus = (pick: Pick) => {
-    if (pick.wasPlayed === null) {
-      return "text-slate-500"
-    }
-    return pick.wasPlayed ? "text-green-400 font-semibold" : "text-slate-600"
-  }
+  // The badge for a setlist song the server matched to one of the picks,
+  // drawn from that pick's row so it always agrees with the picks list
+  const getSongPickInfo = (song: SetlistViewSong) => {
+    const match = song.pickId ? rowsById.get(song.pickId) : undefined
+    if (!match) return null // Song was not picked
 
-  const getPickIcon = (pick: Pick) => {
-    if (pick.wasPlayed === null) {
-      return "○"
-    }
-    return pick.wasPlayed ? "✓" : "✗"
-  }
-
-  // The badge for a setlist song the server matched to one of the picks
-  const getSongPickInfo = (song: SetlistSong) => {
-    const userPick =
-      song.pick && submission.picks.find((pick) => pick.id === song.pick?.id)
-    if (!song.pick || !userPick) {
-      return null // Song was not picked
-    }
-
-    const isCorrectPosition =
-      song.pick.inSlot || userPick.pickType === "REGULAR"
-    const points = userPick.pointsEarned || 0
-    let pickType: string
-    if (userPick.pickType === "REGULAR") {
-      pickType = "Pick"
-    } else if (userPick.pickType === "ENCORE") {
-      pickType = song.pick.inSlot ? "Encore" : "Encore pick (played elsewhere)"
-    } else {
-      // An opener pick played outside its slot still earns regular points,
-      // the slot bonus just didn't land
-      const label = getOpenerLabel(userPick.openerSet, show.setCount)
-      pickType = song.pick.inSlot ? label : `${label} pick (played elsewhere)`
-    }
-
+    const { row, hasSlot } = match
+    // An opener or encore pick played outside its slot still earns regular
+    // points, the slot bonus just didn't land
+    const playedElsewhere = hasSlot && row.outcome === "played"
     return {
-      pickType,
-      points,
-      isCorrectPosition,
-      wasPlayed: userPick.wasPlayed,
+      pickType: !hasSlot
+        ? "Pick"
+        : playedElsewhere
+          ? `${row.label} pick (played elsewhere)`
+          : row.label,
+      points: row.points,
+      isCorrectPosition: !playedElsewhere,
     }
   }
+
+  const renderPickRow = (row: PickRow) => (
+    <div
+      key={row.id}
+      className="flex items-center justify-between gap-3 py-2 border-b-2 border-[#4a6b7d]/40"
+    >
+      <span className={SONG_CLASS[row.outcome]}>{row.songName}</span>
+      <PickOutcomeMark outcome={row.outcome} points={row.points} />
+    </div>
+  )
 
   return (
     <div className="max-w-7xl mx-auto space-y-6">
@@ -302,7 +265,7 @@ export default function ResultsClient({ showId, isAdmin }: ResultsClientProps) {
           </div>
           <div className="text-right">
             <div className="text-3xl font-bold text-white">
-              {submission.totalPoints || 0}
+              {pickView.totalPoints || 0}
             </div>
             <div className="text-sm text-slate-400">points</div>
           </div>
@@ -457,20 +420,12 @@ export default function ResultsClient({ showId, isAdmin }: ResultsClientProps) {
           </div>
 
           {/* Openers - one per set */}
-          {openerPicks.map((pick) => (
-            <div key={pick.id} className="mb-6">
+          {pickView.openers.map((row) => (
+            <div key={row.id} className="mb-6">
               <h3 className="text-sm font-semibold text-slate-400 uppercase mb-2">
-                {getOpenerLabel(pick.openerSet, show.setCount)} ({POINTS.OPENER}{" "}
-                pts)
+                {row.label} ({POINTS.OPENER} pts)
               </h3>
-              <div className="flex items-center justify-between py-2 border-b-2 border-[#4a6b7d]/40">
-                <div className="flex items-center gap-3">
-                  <span className={getPickStatus(pick)}>{pick.song}</span>
-                </div>
-                <span className={`font-semibold ${getPickStatus(pick)}`}>
-                  {pick.pointsEarned > 0 ? `+${pick.pointsEarned}` : ""}
-                </span>
-              </div>
+              {renderPickRow(row)}
             </div>
           ))}
 
@@ -479,21 +434,7 @@ export default function ResultsClient({ showId, isAdmin }: ResultsClientProps) {
             <h3 className="text-sm font-semibold text-slate-400 uppercase mb-2">
               Encore ({POINTS.ENCORE} pts)
             </h3>
-            <div className="space-y-2">
-              {encorePicks.map((pick) => (
-                <div
-                  key={pick.id}
-                  className="flex items-center justify-between py-2 border-b-2 border-[#4a6b7d]/40"
-                >
-                  <div className="flex items-center gap-3">
-                    <span className={getPickStatus(pick)}>{pick.song}</span>
-                  </div>
-                  <span className={`font-semibold ${getPickStatus(pick)}`}>
-                    {pick.pointsEarned > 0 ? `+${pick.pointsEarned}` : ""}
-                  </span>
-                </div>
-              ))}
-            </div>
+            {pickView.encore && renderPickRow(pickView.encore)}
           </div>
 
           {/* Regular Picks */}
@@ -502,24 +443,7 @@ export default function ResultsClient({ showId, isAdmin }: ResultsClientProps) {
               Regular Picks (1 pt each)
             </h3>
             <div className="space-y-2">
-              {regularPicks.map((pick) => (
-                <div
-                  key={pick.id}
-                  className="flex items-center gap-3 py-2 border-b-2 border-[#4a6b7d]/40"
-                >
-                  <span className={`text-xl ${getPickStatus(pick)}`}>
-                    {getPickIcon(pick)}
-                  </span>
-                  <span className={getPickStatus(pick)}>{pick.song}</span>
-                  {pick.pointsEarned > 0 && (
-                    <span
-                      className={`ml-auto font-semibold ${getPickStatus(pick)}`}
-                    >
-                      +{pick.pointsEarned}
-                    </span>
-                  )}
-                </div>
-              ))}
+              {pickView.regulars.map(renderPickRow)}
             </div>
           </div>
         </Card>

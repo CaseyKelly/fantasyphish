@@ -35,7 +35,13 @@ function hasShowMovedPastSet(
 /**
  * The points rule: what each pick earns against a setlist so far (see
  * `parseSetlist()`). Pure, so the same setlist always scores the same way.
- * `isFinal` settles every slot that never happened as a miss.
+ *
+ * `wasPlayed` is the pick's outcome (terms are defined in CONTEXT.md): true
+ * once it's played, false once it's missed (it can no longer earn its full
+ * points), and null while it's pending. An opener pick is missed once its
+ * slot settles; every other pick only once the show is final (`isFinal`),
+ * since a regular pick can turn up any time and an encore can have more
+ * songs.
  */
 export function scoreSubmission(
   picks: PickToScore[],
@@ -55,12 +61,14 @@ export function scoreSubmission(
       // the full bonus. Otherwise the pick still counts like a regular pick
       // if the song is played anywhere - a slot pick is never a penalty.
       const openerSet = getOpenerSet(pick)
+      // An encore can have more songs after its first, so an encore pick's
+      // slot only settles when the show is final
       const slotSettled =
         pick.pickType === "OPENER"
           ? openerSet in parsed.setOpeners ||
             Boolean(options.isFinal) ||
             hasShowMovedPastSet(parsed, openerSet)
-          : parsed.encoreSongs.length > 0 || Boolean(options.isFinal)
+          : Boolean(options.isFinal)
 
       if (match?.inSlot) {
         wasPlayed = true
@@ -72,11 +80,14 @@ export function scoreSubmission(
         wasPlayed = false
       }
       // Otherwise the slot hasn't happened yet, so wasPlayed stays null
-    } else {
+    } else if (match) {
       // Regular pick - just needs to be played anywhere
-      wasPlayed = match !== null
-      pointsEarned = wasPlayed ? POINTS.REGULAR : 0
+      wasPlayed = true
+      pointsEarned = POINTS.REGULAR
+    } else if (options.isFinal) {
+      wasPlayed = false
     }
+    // Otherwise a regular pick can still be played, so wasPlayed stays null
 
     totalPoints += pointsEarned
     scoredPicks.push({

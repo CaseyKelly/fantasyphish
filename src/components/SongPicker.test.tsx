@@ -34,6 +34,7 @@ import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { readPickDraft, writePickDraft, clearPickDraft } from "@/lib/pickDraft"
 import type { ShowStatus } from "@/lib/show-state"
+import type { PickOutcome, PickView } from "@/lib/pick-view"
 import { SongPicker } from "./SongPicker"
 
 const push = vi.fn()
@@ -84,6 +85,24 @@ function fullPicks(extra: (i: number) => Record<string, unknown> = () => ({})) {
       pick(k + 2, "REGULAR", extra(k + 2))
     ),
   ]
+}
+
+/** The server's pick view of fullPicks(), with outcomes by song index. */
+function lockedView(
+  scored: Record<number, [PickOutcome, number]> = {},
+  totalPoints: number | null = null,
+  openerSong = 0
+): PickView {
+  const row = (i: number, label: string) => {
+    const [outcome, points] = scored[i] ?? ["pending", 0]
+    return { id: `p${i}`, songName: name(i), label, outcome, points }
+  }
+  return {
+    openers: [row(openerSong, "Opener")],
+    encore: row(1, "Encore"),
+    regulars: Array.from({ length: 11 }, (_, k) => row(k + 2, "Regular")),
+    totalPoints,
+  }
 }
 
 function songButton(songName: string): HTMLElement {
@@ -344,7 +363,12 @@ describe("SongPicker locked panel", () => {
       screen.getByText(/^Picks are closed for everyone\./)
     ).toBeInTheDocument()
     rerender(
-      <SongPicker show={locked} songs={songs} existingPicks={fullPicks()} />
+      <SongPicker
+        show={locked}
+        songs={songs}
+        existingPicks={fullPicks()}
+        pickView={lockedView()}
+      />
     )
     expect(
       screen.getByText(
@@ -361,7 +385,12 @@ describe("SongPicker locked panel", () => {
       screen.getByText(/^This show has started, so picks are closed/)
     ).toBeInTheDocument()
     rerender(
-      <SongPicker show={live} songs={songs} existingPicks={fullPicks()} />
+      <SongPicker
+        show={live}
+        songs={songs}
+        existingPicks={fullPicks()}
+        pickView={lockedView()}
+      />
     )
     expect(
       screen.getByText(/^The show has started and picks can no longer/)
@@ -398,7 +427,12 @@ describe("SongPicker locked panel", () => {
 
   it("shows saved picks before scoring starts", () => {
     render(
-      <SongPicker show={locked} songs={songs} existingPicks={fullPicks()} />
+      <SongPicker
+        show={locked}
+        songs={songs}
+        existingPicks={fullPicks()}
+        pickView={lockedView()}
+      />
     )
     expect(screen.getByText("Your Picks Are Locked In")).toBeInTheDocument()
     expect(screen.getByText("Your picks are saved")).toBeInTheDocument()
@@ -408,50 +442,48 @@ describe("SongPicker locked panel", () => {
   it("shows picks saved while the page was open", () => {
     const props = { show, songs }
     const { rerender } = render(
-      <SongPicker {...props} existingPicks={fullPicks()} />
+      <SongPicker
+        {...props}
+        existingPicks={fullPicks()}
+        pickView={lockedView()}
+      />
     )
+    // Saving reloads the page's data, pick view included
     const updated = [pick(13, "OPENER"), ...fullPicks().slice(1)]
-    rerender(<SongPicker {...props} show={locked} existingPicks={updated} />)
+    rerender(
+      <SongPicker
+        {...props}
+        show={locked}
+        existingPicks={updated}
+        pickView={lockedView({}, null, 13)}
+      />
+    )
     const panel = screen.getByText("Your Picks Are Locked In").closest("div")!
     expect(within(panel).getByText(name(13))).toBeInTheDocument()
     expect(within(panel).queryByText(name(0))).toBeNull()
   })
 
-  it("shows live scoring results", () => {
+  it("draws each pick with its label, outcome mark and the total", () => {
     render(
       <SongPicker
         show={final}
         songs={songs}
-        existingPicks={fullPicks((i) => ({
-          wasPlayed: i === 0 || i === 2 ? true : i === 3 ? null : false,
-          pointsEarned: i === 0 ? 3 : i === 2 ? 1 : 0,
-        }))}
-        totalPoints={4}
+        existingPicks={fullPicks()}
+        pickView={lockedView(
+          { 0: ["slotHit", 3], 1: ["missed", 0], 2: ["played", 1] },
+          4
+        )}
       />
     )
-    expect(screen.getByText("+3")).toBeInTheDocument()
-    expect(screen.getByText("0")).toBeInTheDocument()
+    expect(screen.getByText("Opener")).toBeInTheDocument()
+    expect(screen.getByText("Slot hit, 3 points")).toBeInTheDocument()
+    expect(screen.getByText("Missed, 0 points")).toBeInTheDocument()
+    expect(screen.getByText("Played, 1 point")).toBeInTheDocument()
     expect(screen.getByText("Final score:")).toBeInTheDocument()
     expect(screen.getByText("4 pts")).toBeInTheDocument()
   })
 
-  it("shows the regular point for an opener played outside its slot", () => {
-    render(
-      <SongPicker
-        show={final}
-        songs={songs}
-        existingPicks={fullPicks((i) => ({
-          wasPlayed: i === 0,
-          pointsEarned: i === 0 ? 1 : 0,
-        }))}
-        totalPoints={1}
-      />
-    )
-    expect(screen.getByText("+1")).toBeInTheDocument()
-    expect(screen.queryByText("+3")).toBeNull()
-  })
-
-  it("polls results every 10 minutes until the show completes", async () => {
+  it("refreshes the pick view every minute until the show is final", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] })
     fetchMock
       .mockResolvedValueOnce(json({}, false))
@@ -459,33 +491,28 @@ describe("SongPicker locked panel", () => {
       .mockResolvedValueOnce(
         json({
           show: { status: "live" },
-          submission: {
-            totalPoints: 3,
-            picks: [
-              {
-                song: name(0),
-                pickType: "OPENER",
-                wasPlayed: true,
-                pointsEarned: 3,
-              },
-            ],
-          },
+          pickView: lockedView({ 0: ["slotHit", 3] }, 3),
         })
       )
       .mockResolvedValueOnce(
         json({
           show: { status: "final" },
-          submission: { totalPoints: null, picks: [] },
+          pickView: lockedView({ 0: ["slotHit", 3], 1: ["missed", 0] }, 3),
         })
       )
 
     render(
-      <SongPicker show={locked} songs={songs} existingPicks={fullPicks()} />
+      <SongPicker
+        show={locked}
+        songs={songs}
+        existingPicks={fullPicks()}
+        pickView={lockedView()}
+      />
     )
 
     const tick = async () => {
       await act(async () => {
-        vi.advanceTimersByTime(10 * 60 * 1000)
+        vi.advanceTimersByTime(60 * 1000)
       })
     }
     await tick()
@@ -495,20 +522,21 @@ describe("SongPicker locked panel", () => {
       expect.any(Error)
     )
     expect(screen.getByText("Picks Locked")).toBeInTheDocument()
+    expect(screen.getByText("Your picks are saved")).toBeInTheDocument()
     await tick()
     expect(screen.getByText("Score so far:")).toBeInTheDocument()
     expect(screen.getByText("3 pts")).toBeInTheDocument()
+    expect(screen.getByText("Slot hit, 3 points")).toBeInTheDocument()
     expect(screen.getByText("Show In Progress")).toBeInTheDocument()
     await tick()
     expect(screen.getByText("Final Results")).toBeInTheDocument()
     expect(
       screen.getByText("The show is over — here's how you did!")
     ).toBeInTheDocument()
-    // The final payload had no scored picks to merge
-    expect(screen.getByText("Your picks are saved")).toBeInTheDocument()
+    expect(screen.getByText("Missed, 0 points")).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledWith("/api/results/show-1")
 
-    // Polling stops once complete
+    // Refreshing stops once final
     await tick()
     expect(fetchMock).toHaveBeenCalledTimes(4)
   })

@@ -151,12 +151,6 @@ async function getUserProfile(username: string) {
           points: bestShow.totalPoints || 0,
           venue: bestShow.show.venue,
           date: bestShow.show.showDate,
-          picks: bestShow.picks.map((p) => ({
-            songName: p.song.name,
-            pickType: p.pickType,
-            wasPlayed: p.wasPlayed,
-            pointsEarned: p.pointsEarned || 0,
-          })),
         }
       : null,
     achievements: user.achievements.map((ua) => ({

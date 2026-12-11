@@ -76,7 +76,7 @@ export default async function PicksPage() {
         show={picker.show}
         songs={picker.songs}
         existingPicks={picker.existingPicks}
-        totalPoints={picker.totalPoints}
+        pickView={picker.pickView}
         userId={session.user.id}
       />
       {!picker.notificationsEnabled && (

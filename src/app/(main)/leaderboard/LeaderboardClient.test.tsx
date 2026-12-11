@@ -23,7 +23,19 @@ const refresh = vi.fn()
 
 type Entry = LeaderboardData["tourStandings"][number]
 
-function showPicks(id: string, day: number, points: number) {
+function showPicks(id: string, day: number, points: number | null) {
+  const row = (
+    songName: string,
+    label: string,
+    outcome: "pending" | "missed" | "played" | "slotHit",
+    rowPoints = 0
+  ) => ({
+    id: `${id}-${songName}`,
+    songName,
+    label,
+    outcome,
+    points: rowPoints,
+  })
   return {
     show: {
       id,
@@ -31,46 +43,18 @@ function showPicks(id: string, day: number, points: number) {
       venue: `Venue ${day}`,
       city: day % 2 ? "Denver" : null,
       state: day % 2 ? "CO" : null,
-      setCount: 1,
     },
-    totalPoints: points,
-    picks: [
-      {
-        songName: "Tweezer",
-        wasPlayed: true,
-        pointsEarned: 3,
-        pickType: "OPENER",
-        openerSet: 1,
-      },
-      {
-        songName: "Fee",
-        wasPlayed: true,
-        pointsEarned: 1,
-        pickType: "REGULAR",
-        openerSet: null,
-      },
-      {
-        songName: "Ghost",
-        wasPlayed: false,
-        pointsEarned: 0,
-        pickType: "REGULAR",
-        openerSet: null,
-      },
-      {
-        songName: "Harpua",
-        wasPlayed: false,
-        pointsEarned: 0,
-        pickType: "ENCORE",
-        openerSet: null,
-      },
-      {
-        songName: "Slave",
-        wasPlayed: true,
-        pointsEarned: 3,
-        pickType: "ENCORE",
-        openerSet: null,
-      },
-    ],
+    // The server's pick view (see pickView())
+    pickView: {
+      openers: [row("Tweezer", "Opener", "slotHit", 3)],
+      encore: row("Slave", "Encore", "slotHit", 3),
+      regulars: [
+        row("Fee", "Regular", "played", 1),
+        row("Ghost", "Regular", "missed"),
+        row("Harpua", "Regular", "pending"),
+      ],
+      totalPoints: points,
+    },
   }
 }
 
@@ -271,7 +255,10 @@ describe("LeaderboardClient — tour view", () => {
       leaderboard({
         tourStandings: [
           entry("alice", 1, 20, { picksByShow: many }),
-          entry("bob", 2, 1, { picksByShow: [showPicks("b1", 7, 1)] }),
+          entry("bob", 2, 1, {
+            // b2 isn't scored yet
+            picksByShow: [showPicks("b1", 7, 1), showPicks("b2", 6, null)],
+          }),
           entry("carol", 3, 0, { picksByShow: [] }),
         ],
       })
@@ -292,6 +279,10 @@ describe("LeaderboardClient — tour view", () => {
     fireEvent.keyDown(bobRow, { key: " " })
     expect(bobRow).toHaveAttribute("aria-expanded", "true")
     expect(screen.getAllByText("1 pt").length).toBeGreaterThan(0)
+    expect(screen.getByText("0 pts")).toBeInTheDocument()
+    // Each pick with its outcome mark, missed picks included
+    expect(screen.getAllByText("Missed, 0 points").length).toBeGreaterThan(0)
+    expect(screen.getAllByText("Slot hit, 3 points").length).toBeGreaterThan(0)
     fireEvent.keyDown(bobRow, { key: "x" })
     // Clicking the username link doesn't toggle the row
     fireEvent.click(screen.getByRole("link", { name: "bob" }))
@@ -375,11 +366,23 @@ describe("LeaderboardClient — this show view", () => {
               set: "1",
               position: 1,
               footnote: "",
-              pick: null,
+              pickId: null,
             },
-            { song: "Fee", set: "2", position: 2, footnote: "", pick: null },
-            { song: "Slave", set: "e", position: 3, footnote: "", pick: null },
-            { song: "Coda", set: "e2", position: 4, footnote: "", pick: null },
+            { song: "Fee", set: "2", position: 2, footnote: "", pickId: null },
+            {
+              song: "Slave",
+              set: "e",
+              position: 3,
+              footnote: "",
+              pickId: null,
+            },
+            {
+              song: "Coda",
+              set: "e2",
+              position: 4,
+              footnote: "",
+              pickId: null,
+            },
           ],
         },
         showStandings: standings,

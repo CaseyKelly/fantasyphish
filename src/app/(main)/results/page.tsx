@@ -7,6 +7,7 @@ import ResultsClient from "./ResultsClient"
 import { withRetry } from "@/lib/db-retry"
 import { playerStats } from "@/lib/player-stats"
 import { clockShowStatus } from "@/lib/show-lock"
+import { pickView } from "@/lib/pick-view"
 
 export const metadata: Metadata = {
   title: "Results",
@@ -31,10 +32,7 @@ async function getResults(userId: string) {
           show: {
             include: { tour: true },
           },
-          picks: {
-            include: { song: true },
-            orderBy: [{ pickType: "asc" }, { openerSet: "asc" }],
-          },
+          picks: { include: { song: true } },
         },
         orderBy: {
           show: { showDate: "desc" },
@@ -47,12 +45,18 @@ async function getResults(userId: string) {
 
   return {
     submissions: submissions.map((submission) => ({
-      ...submission,
+      id: submission.id,
       show: {
-        ...submission.show,
+        id: submission.show.id,
+        venue: submission.show.venue,
+        city: submission.show.city,
+        state: submission.show.state,
+        country: submission.show.country,
+        showDate: submission.show.showDate,
         // Clock-only lock: never calls phish.net
         status: clockShowStatus(submission.show),
       },
+      pickView: pickView(submission, submission.show),
     })),
     stats: {
       totalSubmissions: submissions.length,

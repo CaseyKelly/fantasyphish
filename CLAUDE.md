@@ -86,7 +86,7 @@ Unit tests mock Prisma with `createPrismaMock()` from `src/test-utils/prisma-moc
 - Encore (any song in encore): 3 points
 - Regular (fills the rest of the 13 picks, anywhere): 1 point each
 - An opener/encore pick played outside its slot still earns 1 point, like a regular pick (the slot is a bonus, never a penalty)
-- `Pick.wasPlayed` means "played anywhere"; a slot hit is `isSlotHit()` (`pointsEarned` reached the full 3), which drives PERFECT_OPENER/PERFECT_CLOSER and profile hit rates
+- `Pick.wasPlayed` is the pick's outcome (terms are defined in `CONTEXT.md`): true once it's played anywhere, false once it's missed (its full points are out of reach), null while it's pending. A slot hit is `isSlotHit()` (`pointsEarned` reached the full 3), which drives PERFECT_OPENER/PERFECT_CLOSER and profile hit rates
 - Maximum depends on `Show.setCount`: 17 (1 set), 19 (2 sets, the default), 21 (3 sets) - see `getMaxPoints()`
 
 **Set counts (`src/lib/pick-rules.ts`):**
@@ -95,7 +95,8 @@ Unit tests mock Prisma with `createPrismaMock()` from `src/test-utils/prisma-moc
 - Each opener pick stores which set it's for in `Pick.openerSet` (picks made before this existed are set 1 openers)
 - `validatePicks()` is the single source of truth for a valid submission's composition; `picksSchema` (`src/lib/submissions.ts`) is the request shape both routes parse
 - Once a show has any submission its set count can only go up (lowering returns 409; nothing changes after lock). Raising leaves existing submissions short an opener: they keep scoring as saved, `getPickUpdateNeeded()` flags them, and the picker shows a banner asking the user to add the new set opener and drop the extra regular pick(s)
-- A set's opener slot settles once the set starts, a later set or the encore starts without that set, or the show is final; an unplayed pick then shows as a miss but still flips to 1 point if the song is played later
+- A set's opener slot settles once the set starts, a later set or the encore starts without that set, or the show is final; an unplayed pick is then missed but still flips to 1 point if the song is played later
+- An encore or regular pick that hasn't been played stays pending until the show is final, since more songs can follow
 
 ### Saving Picks (`src/lib/submissions.ts`)
 
@@ -154,7 +155,16 @@ Which setlist song each pick matches (terms are defined in `CONTEXT.md`). Scorin
 - `songsInPlayOrder()` - A setlist's songs by set (encore last), then position
 - `matchPick()` - Where a pick was played: its slot when it landed there (the first song of the picked set, or the encore), else its first play, else null
 - `parseSetlist()` - Each set's opener, the encore songs and every song, for scoring and logs
-- `setlistView()` - A saved setlist ready to show (HTML stripped, play order), each song marked with the pick that matched it. The results API, `/leaderboard` and `/leaderboard/[tourId]` all use it; the results page only draws what the server matched
+- `setlistView()` - A saved setlist ready to show (HTML stripped, play order), each song carrying the `pickId` of the pick that matched it. The results API, `/leaderboard` and `/leaderboard/[tourId]` all use it; the results page only draws what the server matched, labelling each song from that pick's row in the pick view
+
+### Pick View (`src/lib/pick-view.ts`)
+
+How a player's picks for one show are doing, built on the server for every page that shows them (`/api/results`, `/results`, the picker's locked panel through `loadPicker()`, the leaderboard's per-show picks, `/submissions`). Pages draw it and never read `wasPlayed` or `pointsEarned` themselves. Why the pick pages share this rather than a page component is in `docs/adr/0002-pick-pages-share-the-pick-view-not-a-page.md`:
+
+- `pickView(submission, show)` - `{ openers, encore, regulars, totalPoints }`: openers in set order, the encore (or null), regular picks by name. Each row is `{ id, songName, label, outcome, points }`, its outcome pending, missed, played or slotHit from what scoring stored. Needs no setlist
+- `pickRows()` - Every row of a view, for counts
+- `<PickOutcomeMark outcome points />` (`src/components/PickOutcomeMark.tsx`) - How every page draws an outcome (○ pending, ✗ missed, ✓ played or slot hit, with the points), with a screen reader label
+- `useLiveRefresh(refetch, active)` (`src/hooks/useLiveRefresh.ts`) - Refetches every minute and when the player comes back to the tab, while `active` (a show isn't final yet). `/results`, `/results_detail` and the picker's locked panel use it
 
 ### Progressive Scoring Cron (`/api/score/route.ts`)
 
@@ -243,7 +253,7 @@ Important fields:
 - `Show.lastSongAt` - When the setlist last changed; the show becomes final a while after this
 - `Submission.lastSongCount` - Track song count for progressive scoring
 - `Pick.openerSet` - Set an OPENER pick is for (null for encore/regular)
-- `Pick.wasPlayed` - Tri-state: null (not scored), true (played anywhere in the show), false
+- `Pick.wasPlayed` - Tri-state: null (pending), true (played anywhere in the show), false (missed); see Pick View
 
 ### NextAuth v5 Setup (`src/lib/auth.ts`)
 

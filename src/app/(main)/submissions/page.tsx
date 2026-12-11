@@ -8,7 +8,7 @@ import { withRetry } from "@/lib/db-retry"
 import { isPrivateViewerOwner } from "@/lib/private-access"
 import { currentShow } from "@/lib/schedule"
 import { parseUTCDate } from "@/lib/date-utils"
-import { getOpenerLabel, getOpenerSet } from "@/lib/pick-rules"
+import { pickView } from "@/lib/pick-view"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { LocalDateTime } from "@/components/LocalDateTime"
 
@@ -92,13 +92,7 @@ export default async function SubmissionsPage() {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
           {submissions.map((submission) => {
-            const openers = submission.picks
-              .filter((p) => p.pickType === "OPENER")
-              .sort((a, b) => getOpenerSet(a) - getOpenerSet(b))
-            const encore = submission.picks.find((p) => p.pickType === "ENCORE")
-            const regulars = submission.picks
-              .filter((p) => p.pickType === "REGULAR")
-              .sort((a, b) => a.song.name.localeCompare(b.song.name))
+            const { openers, encore, regulars } = pickView(submission, show)
 
             return (
               <Card key={submission.id}>
@@ -114,15 +108,13 @@ export default async function SubmissionsPage() {
                 <CardContent className="space-y-2 text-sm">
                   {openers.map((opener) => (
                     <p key={opener.id} className="text-gray-300">
-                      <span className="text-gray-500">
-                        {getOpenerLabel(opener.openerSet, show.setCount)}:{" "}
-                      </span>
-                      {opener.song.name}
+                      <span className="text-gray-500">{opener.label}: </span>
+                      {opener.songName}
                     </p>
                   ))}
                   <p className="text-gray-300">
                     <span className="text-gray-500">Encore: </span>
-                    {encore?.song.name || "—"}
+                    {encore?.songName || "—"}
                   </p>
                   <div className="text-gray-300">
                     <span className="text-gray-500">
@@ -130,7 +122,7 @@ export default async function SubmissionsPage() {
                     </span>
                     <ul className="mt-1 list-disc list-inside space-y-0.5">
                       {regulars.map((pick) => (
-                        <li key={pick.id}>{pick.song.name}</li>
+                        <li key={pick.id}>{pick.songName}</li>
                       ))}
                     </ul>
                   </div>

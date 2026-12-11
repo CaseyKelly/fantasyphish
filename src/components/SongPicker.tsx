@@ -32,6 +32,9 @@ import {
   formatTimeOfDay,
 } from "@/lib/date-utils"
 import { useFocusTrap } from "@/hooks/useFocusTrap"
+import { useLiveRefresh } from "@/hooks/useLiveRefresh"
+import { PickOutcomeMark } from "@/components/PickOutcomeMark"
+import type { PickOutcome, PickRow, PickView } from "@/lib/pick-view"
 import { readPickDraft, writePickDraft, clearPickDraft } from "@/lib/pickDraft"
 import {
   describePickUpdateNeeded,
@@ -54,13 +57,28 @@ interface Song {
   lastPlayed: Date | null
 }
 
+// A pick being made or edited. How a saved pick is doing is the pick view
 interface Pick {
   songId: string
   songName: string
   pickType: "OPENER" | "ENCORE" | "REGULAR"
   openerSet?: number | null
-  wasPlayed?: boolean | null
-  pointsEarned?: number | null
+}
+
+// How an opener or encore pick's row and a regular pick's chip look in
+// the locked panel
+const SLOT_PICK_CLASS: Record<PickOutcome, string> = {
+  pending: "bg-[#3d5a6c]/30 border border-[#3d5a6c]/50",
+  missed: "bg-red-500/10 border border-red-500/30",
+  played: "bg-green-500/10 border border-green-500/30",
+  slotHit: "bg-green-500/10 border border-green-500/30",
+}
+
+const REGULAR_PICK_CLASS: Record<PickOutcome, string> = {
+  pending: "bg-[#4a6b7d]/40 text-gray-200",
+  missed: "bg-slate-700 text-slate-400",
+  played: "bg-green-500/20 text-green-400",
+  slotHit: "bg-green-500/20 text-green-400",
 }
 
 // One picker section per opener set, plus the encore and regular sections
@@ -91,7 +109,8 @@ interface SongPickerProps {
   show: ClientShow
   songs: Song[]
   existingPicks?: Pick[]
-  totalPoints?: number | null
+  /** How the saved picks are doing, for the locked panel */
+  pickView?: PickView
   guestMode?: boolean
   onGuestSubmit?: (picks: Pick[]) => void
   onSubmitSuccess?: () => void
@@ -102,7 +121,7 @@ export function SongPicker({
   show,
   songs,
   existingPicks,
-  totalPoints,
+  pickView,
   guestMode = false,
   onGuestSubmit,
   onSubmitSuccess,
@@ -120,10 +139,9 @@ export function SongPicker({
   const [mobileModalOpen, setMobileModalOpen] = useState<Slot | null>(null)
   const [justSaved, setJustSaved] = useState(false)
   const mobileModalRef = useRef<HTMLDivElement>(null)
-  // Live scoring state for the locked panel, refreshed periodically once
-  // picks are locked. Until the first refresh the panel shows existingPicks,
-  // which can still change if picks are saved while this page is open.
-  const [livePicks, setLivePicks] = useState<Pick[]>()
+  // The locked panel's pick view from the last refresh. Until then the
+  // panel shows the one the page loaded with.
+  const [livePickView, setLivePickView] = useState<PickView>()
   // The status from the last refresh, so the header goes live, then final,
   // without a reload. It never moves the show back (`laterStatus()`).
   const [polledStatus, setPolledStatus] = useState<ShowStatus>("open")
@@ -131,67 +149,24 @@ export function SongPicker({
   const isLocked = status !== "open"
   const isFinal = status === "final"
   const activeModalSlot = isLocked ? null : mobileModalOpen
-  const [liveTotalPoints, setLiveTotalPoints] = useState<
-    number | null | undefined
-  >(totalPoints)
 
-  // Refresh live scoring for the locked panel. Data only changes as often as
-  // the /api/score cron runs (every 10 minutes), so there's no benefit to
-  // polling more often - and this endpoint reads from Postgres, not
-  // phish.net, so it carries no phish.net rate-limit risk either way.
-  useEffect(() => {
-    if (
-      !isLocked ||
-      guestMode ||
-      !existingPicks ||
-      existingPicks.length === 0 ||
-      isFinal
-    ) {
-      return
+  // Keep the locked panel's scores current until the show is final. Reads
+  // our database (/api/results), never phish.net.
+  const refreshPickView = async () => {
+    try {
+      const res = await fetch(`/api/results/${show.id}`)
+      if (!res.ok) return
+      const data = await res.json()
+      setLivePickView(data.pickView)
+      setPolledStatus(data.show.status)
+    } catch (err) {
+      console.error("Error refreshing live scoring:", err)
     }
-
-    const interval = setInterval(
-      async () => {
-        try {
-          const res = await fetch(`/api/results/${show.id}`)
-          if (!res.ok) return
-          const data = await res.json()
-
-          const scoredByKey = new Map<
-            string,
-            { wasPlayed: boolean | null; pointsEarned: number | null }
-          >()
-          for (const p of data.submission.picks as Array<{
-            song: string
-            pickType: string
-            wasPlayed: boolean | null
-            pointsEarned: number | null
-          }>) {
-            scoredByKey.set(`${p.pickType}:${p.song.toLowerCase().trim()}`, {
-              wasPlayed: p.wasPlayed,
-              pointsEarned: p.pointsEarned,
-            })
-          }
-
-          setLivePicks(
-            existingPicks.map((pick) => {
-              const scored = scoredByKey.get(
-                `${pick.pickType}:${pick.songName.toLowerCase().trim()}`
-              )
-              return scored ? { ...pick, ...scored } : pick
-            })
-          )
-          setLiveTotalPoints(data.submission.totalPoints)
-          setPolledStatus(data.show.status)
-        } catch (err) {
-          console.error("Error refreshing live scoring:", err)
-        }
-      },
-      10 * 60 * 1000
-    )
-
-    return () => clearInterval(interval)
-  }, [isLocked, guestMode, existingPicks, isFinal, show.id])
+  }
+  useLiveRefresh(
+    refreshPickView,
+    isLocked && !guestMode && pickView !== undefined && !isFinal
+  )
 
   // Detect mobile viewport
   useEffect(() => {
@@ -717,9 +692,9 @@ export function SongPicker({
   }
 
   const renderLockedPanel = () => {
-    const picks = livePicks ?? existingPicks
+    const view = livePickView ?? pickView
 
-    if (!picks || picks.length === 0) {
+    if (!view) {
       return (
         <Card className="max-w-md mx-4 sm:mx-0 text-center shadow-2xl">
           <CardContent>
@@ -767,52 +742,22 @@ export function SongPicker({
       )
     }
 
-    const openers = buildOpenerPicks(setCount, picks)
-    const encore = picks.find((p) => p.pickType === "ENCORE")
-    const regulars = picks.filter((p) => p.pickType === "REGULAR")
-    const hasScoringStarted = picks.some(
-      (p) => p.wasPlayed !== null && p.wasPlayed !== undefined
-    )
-
-    const specialPickClasses = (pick?: Pick) => {
-      if (!pick || pick.wasPlayed === null || pick.wasPlayed === undefined) {
-        return "bg-[#3d5a6c]/30 border border-[#3d5a6c]/50"
-      }
-      return pick.wasPlayed
-        ? "bg-green-500/10 border border-green-500/30"
-        : "bg-red-500/10 border border-red-500/30"
-    }
-
-    const regularPickClasses = (pick: Pick) => {
-      if (pick.wasPlayed === null || pick.wasPlayed === undefined) {
-        return "bg-[#4a6b7d]/40 text-gray-200"
-      }
-      return pick.wasPlayed
-        ? "bg-green-500/20 text-green-400"
-        : "bg-slate-700 text-slate-400"
-    }
-
-    const renderSpecialPick = (label: string, pick: Pick) => (
+    const renderSlotPick = (row: PickRow) => (
       <div
-        className={`flex items-center gap-2 px-3 py-2 rounded-lg ${specialPickClasses(pick)}`}
+        key={row.id}
+        className={`flex items-center gap-2 px-3 py-2 rounded-lg ${SLOT_PICK_CLASS[row.outcome]}`}
       >
         <Star
           aria-hidden="true"
           className="h-4 w-4 text-[#c23a3a] flex-shrink-0"
         />
-        <span className="text-xs text-gray-400 flex-shrink-0">{label}</span>
+        <span className="text-xs text-gray-400 flex-shrink-0">{row.label}</span>
         <span className="text-sm text-white truncate flex-1 text-left">
-          {pick.songName}
+          {row.songName}
         </span>
-        {pick.wasPlayed !== null && pick.wasPlayed !== undefined && (
-          <span
-            className={`text-xs font-semibold flex-shrink-0 ${
-              pick.wasPlayed ? "text-green-400" : "text-red-400"
-            }`}
-          >
-            {pick.wasPlayed ? `+${pick.pointsEarned ?? 0}` : "0"}
-          </span>
-        )}
+        <span className="text-xs">
+          <PickOutcomeMark outcome={row.outcome} points={row.points} />
+        </span>
       </div>
     )
 
@@ -839,43 +784,33 @@ export function SongPicker({
           </p>
 
           <div className="text-left mb-6 space-y-2">
-            {openers.map(
-              (opener, i) =>
-                opener && (
-                  <div key={opener.songId}>
-                    {renderSpecialPick(getOpenerTitle(i + 1), opener)}
-                  </div>
-                )
-            )}
-            {encore && renderSpecialPick("Encore", encore)}
-            {regulars.length > 0 && (
+            {view.openers.map(renderSlotPick)}
+            {view.encore && renderSlotPick(view.encore)}
+            {view.regulars.length > 0 && (
               <div className="flex flex-wrap gap-2 pt-1">
-                {regulars.map((pick) => (
+                {view.regulars.map((row) => (
                   <span
-                    key={pick.songId}
-                    className={`px-3 py-1 rounded-full text-xs flex items-center gap-1 ${regularPickClasses(pick)}`}
+                    key={row.id}
+                    className={`px-3 py-1 rounded-full text-xs flex items-center gap-1.5 ${REGULAR_PICK_CLASS[row.outcome]}`}
                   >
-                    <span>{pick.songName}</span>
-                    {pick.wasPlayed !== null &&
-                      pick.wasPlayed !== undefined &&
-                      (pick.wasPlayed ? (
-                        <Check aria-hidden="true" className="h-3 w-3" />
-                      ) : (
-                        <X aria-hidden="true" className="h-3 w-3" />
-                      ))}
+                    <span>{row.songName}</span>
+                    <PickOutcomeMark
+                      outcome={row.outcome}
+                      points={row.points}
+                    />
                   </span>
                 ))}
               </div>
             )}
           </div>
 
-          {hasScoringStarted ? (
+          {status === "live" || isFinal ? (
             <div className="inline-flex items-center space-x-2 px-6 py-3 bg-[#3d5a6c]/50 rounded-xl border border-[#3d5a6c]/70 mb-6">
               <span className="text-gray-300 font-medium">
                 {isFinal ? "Final score:" : "Score so far:"}
               </span>
               <span className="text-white font-bold text-lg">
-                {liveTotalPoints ?? 0} pts
+                {view.totalPoints ?? 0} pts
               </span>
             </div>
           ) : (

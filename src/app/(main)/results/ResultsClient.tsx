@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { format } from "date-fns"
@@ -10,8 +10,6 @@ import {
   Percent,
   Calendar,
   MapPin,
-  Check,
-  X,
   Clock,
   Eye,
   Trash2,
@@ -20,8 +18,9 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import type { ShowStatus } from "@/lib/show-state"
 import { LiveBadge } from "@/components/LiveBadge"
 import { LoadingDonut } from "@/components/LoadingDonut"
-import { useRefetchOnReturn } from "@/hooks/useRefetchOnReturn"
-import { getOpenerLabel } from "@/lib/pick-rules"
+import { useLiveRefresh } from "@/hooks/useLiveRefresh"
+import { PickOutcomeMark } from "@/components/PickOutcomeMark"
+import { pickRows, type PickOutcome, type PickView } from "@/lib/pick-view"
 
 // Helper to format show dates consistently without timezone issues
 function formatShowDate(showDate: Date | string, formatStr: string): string {
@@ -55,25 +54,6 @@ function formatShowDate(showDate: Date | string, formatStr: string): string {
   return format(date, formatStr)
 }
 
-interface Pick {
-  id: string
-  pickType: string
-  openerSet: number | null
-  song: {
-    id: string
-    name: string
-    slug: string
-    artist: string
-    timesPlayed: number
-    gap: number | null
-    lastPlayed: Date | null
-    createdAt: Date
-    updatedAt: Date
-  }
-  wasPlayed: boolean | null
-  pointsEarned: number | null
-}
-
 interface Show {
   id: string
   venue: string
@@ -82,18 +62,27 @@ interface Show {
   country: string | null
   showDate: Date
   status: ShowStatus
-  setCount: number
-  tour: {
-    name: string
-  } | null
 }
 
 interface Submission {
   id: string
-  totalPoints: number | null
-  isScored: boolean
   show: Show
-  picks: Pick[]
+  pickView: PickView
+}
+
+// How an opener or encore pick's card and a regular pick's chip look
+const SLOT_PICK_CLASS: Record<PickOutcome, string> = {
+  pending: "bg-[#4a6b7d]/30 border-2 border-[#4a6b7d]/40",
+  missed: "bg-red-500/10 border-2 border-red-500/30",
+  played: "bg-green-500/10 border-2 border-green-500/30",
+  slotHit: "bg-green-500/10 border-2 border-green-500/30",
+}
+
+const REGULAR_PICK_CLASS: Record<PickOutcome, string> = {
+  pending: "bg-slate-700 text-white",
+  missed: "bg-slate-700 text-slate-400",
+  played: "bg-green-500/20 text-green-400",
+  slotHit: "bg-green-500/20 text-green-400",
 }
 
 interface Stats {
@@ -124,23 +113,9 @@ export default function ResultsClient({
 
   // Keep refreshing while any show with picks isn't final yet
   const hasInProgressShows = submissions.some(
-    (sub) => sub.show.status !== "final" && sub.picks.length > 0
+    (sub) => sub.show.status !== "final" && pickRows(sub.pickView).length > 0
   )
-
-  // Poll for updates if there are in-progress shows
-  useEffect(() => {
-    if (!hasInProgressShows) return
-
-    const interval = setInterval(() => {
-      router.refresh()
-    }, 60000) // 60 seconds
-
-    return () => clearInterval(interval)
-  }, [hasInProgressShows, router])
-
-  // Refetch immediately when the user returns to the tab/app instead of
-  // waiting for the next 60s interval tick
-  useRefetchOnReturn(() => router.refresh(), hasInProgressShows)
+  useLiveRefresh(() => router.refresh(), hasInProgressShows)
 
   const handleDeleteSubmission = async (
     submissionId: string,
@@ -307,10 +282,10 @@ export default function ResultsClient({
                     </div>
                   </div>
                   <div className="text-left sm:text-right">
-                    {submission.totalPoints !== null ? (
+                    {submission.pickView.totalPoints !== null ? (
                       <div>
                         <p className="text-3xl font-bold text-orange-500">
-                          {submission.totalPoints}
+                          {submission.pickView.totalPoints}
                         </p>
                         <div className="flex items-center gap-2 justify-start sm:justify-end">
                           {submission.show.status === "live" ? (
@@ -360,79 +335,50 @@ export default function ResultsClient({
               </CardHeader>
               <CardContent>
                 <div className="space-y-4">
-                  {/* Special Picks */}
+                  {/* Openers and encore */}
                   <div className="grid sm:grid-cols-2 gap-4">
-                    {submission.picks
-                      .filter((p: Pick) => p.pickType !== "REGULAR")
-                      .map((pick: Pick) => (
-                        <div
-                          key={pick.id}
-                          className={`flex items-center justify-between p-3 rounded-lg ${
-                            pick.wasPlayed !== null
-                              ? pick.wasPlayed
-                                ? "bg-green-500/10 border-2 border-green-500/30"
-                                : "bg-red-500/10 border-2 border-red-500/30"
-                              : "bg-[#4a6b7d]/30 border-2 border-[#4a6b7d]/40"
-                          }`}
-                        >
-                          <div>
-                            <p className="text-xs text-slate-400 uppercase mb-1">
-                              {pick.pickType === "OPENER"
-                                ? getOpenerLabel(
-                                    pick.openerSet,
-                                    submission.show.setCount
-                                  )
-                                : "Encore"}
-                            </p>
-                            <p className="font-medium text-white">
-                              {pick.song.name}
-                            </p>
-                          </div>
-                          {pick.wasPlayed !== null && (
-                            <div className="flex items-center space-x-2">
-                              <span
-                                className={`font-bold ${
-                                  pick.wasPlayed
-                                    ? "text-green-400"
-                                    : "text-red-400"
-                                }`}
-                              >
-                                {pick.wasPlayed
-                                  ? `+${pick.pointsEarned ?? 0}`
-                                  : "0"}
-                              </span>
-                            </div>
-                          )}
+                    {[
+                      ...submission.pickView.openers,
+                      ...(submission.pickView.encore
+                        ? [submission.pickView.encore]
+                        : []),
+                    ].map((row) => (
+                      <div
+                        key={row.id}
+                        className={`flex items-center justify-between p-3 rounded-lg ${SLOT_PICK_CLASS[row.outcome]}`}
+                      >
+                        <div>
+                          <p className="text-xs text-slate-400 uppercase mb-1">
+                            {row.label}
+                          </p>
+                          <p className="font-medium text-white">
+                            {row.songName}
+                          </p>
                         </div>
-                      ))}
+                        <PickOutcomeMark
+                          outcome={row.outcome}
+                          points={row.points}
+                        />
+                      </div>
+                    ))}
                   </div>
 
                   {/* Regular Picks */}
                   <div>
                     <p className="text-sm text-slate-400 mb-2">Regular Picks</p>
                     <div className="flex flex-wrap gap-2">
-                      {submission.picks
-                        .filter((p: Pick) => p.pickType === "REGULAR")
-                        .map((pick: Pick) => (
-                          <span
-                            key={pick.id}
-                            className={`px-3 py-1.5 rounded-full text-sm flex items-center space-x-1 ${
-                              pick.wasPlayed !== null
-                                ? pick.wasPlayed
-                                  ? "bg-green-500/20 text-green-400"
-                                  : "bg-slate-700 text-slate-400"
-                                : "bg-slate-700 text-white"
-                            }`}
-                          >
-                            <span>{pick.song.name}</span>
-                            {pick.wasPlayed !== null &&
-                              (pick.wasPlayed ? (
-                                <Check aria-hidden="true" className="h-3 w-3" />
-                              ) : (
-                                <X aria-hidden="true" className="h-3 w-3" />
-                              ))}
-                          </span>
-                        ))}
+                      {submission.pickView.regulars.map((row) => (
+                        <span
+                          key={row.id}
+                          className={`px-3 py-1.5 rounded-full text-sm flex items-center gap-1.5 ${REGULAR_PICK_CLASS[row.outcome]}`}
+                        >
+                          <span>{row.songName}</span>
+                          <PickOutcomeMark
+                            outcome={row.outcome}
+                            points={row.points}
+                          />
+                        </span>
+                      ))}
                     </div>
                   </div>
                 </div>
