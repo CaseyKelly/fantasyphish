@@ -635,6 +635,29 @@ describe("SongPicker drafts", () => {
     expect(toast.info).not.toHaveBeenCalled()
   })
 
+  it("never keeps the saved picks as a draft", () => {
+    // A save redirects to /picks, which can mount a picker for the same
+    // show with the just-saved picks: they aren't unsaved changes
+    render(
+      <SongPicker
+        show={show}
+        songs={songs}
+        userId="u1"
+        existingPicks={fullPicks()}
+      />
+    )
+    expect(writePickDraft).not.toHaveBeenCalled()
+    expect(clearPickDraft).toHaveBeenCalledWith("u1", "show-1")
+
+    // An edit is a draft again, and undoing it drops the draft
+    fireEvent.click(screen.getByText(`Remove: ${name(0)}`))
+    expect(writePickDraft).toHaveBeenCalledTimes(1)
+    vi.mocked(clearPickDraft).mockClear()
+    fireEvent.click(songButton(name(0)))
+    expect(writePickDraft).toHaveBeenCalledTimes(1)
+    expect(clearPickDraft).toHaveBeenCalledWith("u1", "show-1")
+  })
+
   it("waits for songs to load before restoring", async () => {
     const { rerender } = render(
       <SongPicker show={show} songs={[]} userId="u1" />
