@@ -172,12 +172,20 @@ describe("leaderboard history page", () => {
 
 describe("tour leaderboard page", () => {
   it("builds metadata", async () => {
-    db.tour.findUnique.mockResolvedValueOnce({ name: "Fall Tour" })
+    db.tour.findUnique.mockResolvedValueOnce({
+      name: "Fall Tour",
+      status: "CLOSED",
+    })
     const meta = await generateMetadata(routeParams({ tourId: "t1" }))
     expect(meta.title).toBe("Fall Tour Leaderboard")
     expect(meta.alternates?.canonical).toBe("/leaderboard/t1")
     db.tour.findUnique.mockResolvedValueOnce(null)
     expect((await generateMetadata(routeParams({ tourId: "x" }))).title).toBe(
+      "Tour Not Found"
+    )
+    // Like the page, an active tour isn't found here
+    db.tour.findUnique.mockResolvedValueOnce({ ...tour, status: "ACTIVE" })
+    expect((await generateMetadata(routeParams({ tourId: "t1" }))).title).toBe(
       "Tour Not Found"
     )
   })

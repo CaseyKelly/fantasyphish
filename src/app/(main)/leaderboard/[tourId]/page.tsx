@@ -6,7 +6,7 @@ import LeaderboardClient from "../LeaderboardClient"
 import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
 import { withRetry } from "@/lib/db-retry"
-import { loadLeaderboard } from "../leaderboard-data"
+import { isPodiumAwarded, loadLeaderboard } from "../leaderboard-data"
 
 interface TourLeaderboardPageProps {
   params: Promise<{ tourId: string }>
@@ -24,7 +24,8 @@ export async function generateMetadata({
     { operationName: "find tour for metadata" }
   )
 
-  if (!tour) {
+  // The page serves only a tour whose podium is awarded; any other 404s
+  if (!tour || !isPodiumAwarded(tour.status)) {
     return {
       title: "Tour Not Found",
     }

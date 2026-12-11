@@ -53,6 +53,14 @@ export interface LeaderboardData {
   setlist: SetlistView | null
 }
 
+/**
+ * Completed or closed: the tour's podium is awarded, and it has a leaderboard
+ * page of its own.
+ */
+export function isPodiumAwarded(status: TourStatus): boolean {
+  return status === "COMPLETED" || status === "CLOSED"
+}
+
 function place(show: LeaderboardShowPlace): LeaderboardShowPlace {
   return {
     showDate: show.showDate,
@@ -89,7 +97,7 @@ export async function loadLeaderboard(
       startDate: tour.startDate,
       endDate: tour.endDate,
       status: tour.status,
-      podiumAwarded: tour.status === "COMPLETED" || tour.status === "CLOSED",
+      podiumAwarded: isPodiumAwarded(tour.status),
       nextShow: nextShow ? place(nextShow) : null,
     },
     tourStandings,
