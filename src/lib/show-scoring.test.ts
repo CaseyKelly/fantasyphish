@@ -17,8 +17,8 @@ import { awardShowPickAchievements } from "@/lib/achievement-awards"
 import { getSetlist } from "@/lib/phishnet"
 import { resetPrismaMock, type PrismaMock } from "@/test-utils/prisma-mock"
 import {
-  findShowsToScore,
   resetShow,
+  scoreLockedShows,
   scoreShow,
   showsToScoreWhere,
   type ScoredShow,
@@ -371,13 +371,42 @@ describe("scoreShow loading and fetching", () => {
   })
 })
 
-describe("findShowsToScore", () => {
-  it("loads the shows to score with their submissions and picks", async () => {
-    db.show.findMany.mockResolvedValue([makeShow()])
-    expect(await findShowsToScore(NOW)).toHaveLength(1)
+describe("scoreLockedShows", () => {
+  it("scores each show the cron checks, as loaded", async () => {
+    const show2 = makeShow({ id: "show-2", showDate: new Date("2025-07-05") })
+    db.show.findMany.mockResolvedValue([makeShow(), show2])
+    getSetlistMock.mockResolvedValueOnce(set1Only).mockResolvedValueOnce(null)
+
+    const { showsProcessed, results } = await scoreLockedShows({
+      logPrefix: "[Test]",
+    })
+
     const query = db.show.findMany.mock.calls[0][0]
     expect(query.where).toEqual(showsToScoreWhere(NOW))
     expect(query.include.submissions.include.picks.include.song).toBe(true)
+    // The loaded shows are scored as they are, never fetched again
+    expect(db.show.findUnique).not.toHaveBeenCalled()
+    expect(getSetlistMock.mock.calls.map(([date]) => date)).toEqual([
+      "2025-07-04",
+      "2025-07-05",
+    ])
+    expect(showsProcessed).toBe(2)
+    expect(results[0]).toMatchObject({ showId: "show-1", status: "live" })
+    expect(results[1]).toEqual({
+      showId: "show-2",
+      showDate: "2025-07-05",
+      status: "no_setlist",
+    })
+    expect(console.log).toHaveBeenCalledWith("[Test] Summary: 1 live, 0 final")
+  })
+
+  it("scores nothing when no show needs it", async () => {
+    db.show.findMany.mockResolvedValue([])
+    expect(await scoreLockedShows()).toEqual({
+      showsProcessed: 0,
+      results: [],
+    })
+    expect(getSetlistMock).not.toHaveBeenCalled()
   })
 })
 

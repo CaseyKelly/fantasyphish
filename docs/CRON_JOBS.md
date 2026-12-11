@@ -4,43 +4,54 @@ This document describes the automated cron jobs that keep FantasyPhish's data up
 
 ## Overview
 
-FantasyPhish uses four Vercel cron jobs to automate scoring, tour synchronization, song statistics, and achievements:
+FantasyPhish uses five Vercel cron jobs to automate scoring, tour synchronization, song statistics, achievements and pick reminders:
 
 1. **Scoring Cron** - Runs every 10 minutes to score shows progressively
 2. **Tour Sync Cron** - Runs daily at 6 AM UTC to sync tour and show data
 3. **Song Stats Sync Cron** - Runs daily at 7 AM UTC (midnight MT) to sync song gap data
 4. **Award Achievements Cron** - Runs daily at 8 AM UTC to award rule-based achievements earned but not yet given, including new ones
+5. **Send Reminders Cron** - Runs at noon Mountain to send show-day pick reminders
 
 ## Configuration
 
-Both cron jobs are configured in `vercel.json`:
+The schedules live in `vercel.json`:
 
 ```json
 {
   "crons": [
-    {
-      "path": "/api/score",
-      "schedule": "* * * * *"
-    },
-    {
-      "path": "/api/sync-tours",
-      "schedule": "0 6 * * *"
-    },
-    {
-      "path": "/api/sync-song-stats",
-      "schedule": "0 7 * * *"
-    },
-    {
-      "path": "/api/award-achievements",
-      "schedule": "0 8 * * *"
-    }
+    { "path": "/api/score", "schedule": "*/10 * * * *" },
+    { "path": "/api/sync-tours", "schedule": "0 6 * * *" },
+    { "path": "/api/sync-song-stats", "schedule": "0 7 * * *" },
+    { "path": "/api/award-achievements", "schedule": "0 8 * * *" },
+    { "path": "/api/send-reminders", "schedule": "0 18 * * *" },
+    { "path": "/api/send-reminders", "schedule": "0 19 * * *" }
   ]
 }
 ```
 
+Everything else about each cron is its entry in `CRON_JOBS` (`src/lib/cron.ts`): its Sentry monitor (whose schedule must match `vercel.json`; a unit test checks), its log prefix, whether it only runs while a tour is active (`needsActiveTour`), and for send-reminders the local hour it sends at (`onlyAtLocalHour`).
+
+## How Every Cron Runs
+
+Each route file is one line: `cronRoute(CRON_JOBS.<job>, <library call>)`, served on both GET (Vercel) and POST (manual triggers). `cronRoute()` authorizes the request, then, inside the job's Sentry cron monitor:
+
+1. Skips the run if it isn't the job's `onlyAtLocalHour`
+2. Skips the run if the job `needsActiveTour` and no tour is active
+3. Otherwise runs the job
+
+It responds with one of:
+
+```json
+{ "success": true, "duration": "1234ms", "...": "the job's summary" }
+{ "skipped": true, "reason": "No active tours", "duration": "12ms" }
+{ "success": false, "error": "Error message here", "duration": "1234ms" }
+```
+
+A skip is a 200 and a healthy check-in. Anything the job throws, including a database connection error that survives `withRetry()`, is a 500 and a failed check-in.
+
 ## Security
 
-Both endpoints require authentication via the `CRON_SECRET` environment variable:
+Every endpoint requires authentication via the `CRON_SECRET` environment variable, and rejects every request while it's unset:
 
 ```bash
 Authorization: Bearer <CRON_SECRET>
@@ -218,7 +229,6 @@ The sync-tours cron is fully idempotent:
 
 ```
 [Sync Tours] Cron job started at 2025-12-31T06:00:00.000Z
-[Sync Tours] Authorization successful
 [Sync Tours] Syncing years: 2025, 2026
 [Sync Tours] Starting sync for year 2025
 [Sync Tours] Fetching shows for year 2025...
@@ -290,10 +300,10 @@ npx tsx scripts/sync-tours.ts 2024
 
 ```
 [Sync Song Stats] Cron job started at 2025-12-29T07:00:00.000Z
-[Sync Song Stats] Authorization successful
 [Sync Song Stats] Fetching songs from phish.net API...
 [Sync Song Stats] Fetched 857 songs from phish.net
-[Sync Song Stats] ✓ Sync complete in 3245ms: 857 updated, 0 errors
+[Sync Song Stats] ✓ Sync complete: 857 updated, 0 errors
+[Sync Song Stats] ✓ Complete in 3245ms
 ```
 
 ### Manual Testing
@@ -317,10 +327,10 @@ npx tsx scripts/sync-song-stats.ts
 
 ### What It Does
 
-A daily safety net: it awards every rule-based achievement a player has earned but doesn't have yet. It runs whether or not a tour is active, so it also backfills any newly added one. Manual grants (Founding Member, NYE Run, Fee-dback, tour placements) have no rule, so it doesn't check them. Show-pick achievements are also awarded as each show is scored (see `src/lib/achievement-awards.ts`).
+A daily safety net: `awardRuleAchievements()` awards every rule-based achievement a player has earned but doesn't have yet. It runs whether or not a tour is active, so it also backfills any newly added one. Manual grants (Founding Member, NYE Run, Fee-dback, tour placements) have no rule, so it doesn't check them. Show-pick achievements are also awarded as each show is scored (see `src/lib/achievement-awards.ts`).
 
 1. **Perfect Opener, Perfect Closer and Jackpot**: `awardShowPickAchievements()` checks every show's picks against `SHOW_PICK_RULES`, the same rules scoring uses. The metadata records the first show the player earned it at (`showDate`, `venue`, `songName`).
-2. **Helping Friendly Book**, **Sample in a Jar** and **Donut Devotee**: `awardPlayerAchievements()` applies `PLAYER_RULES` (notifications turned on; voted in a poll; best Donut Catch score of 20 or more).
+2. **Helping Friendly Book**, **Sample in a Jar** and **Donut Devotee**: `PLAYER_RULES` (notifications turned on; voted in a poll; best Donut Catch score of 20 or more).
 3. **Streak milestones**: from each player's best streak.
 
 Every award goes through `grantAchievement()`, which skips players who already have the achievement, so the cron is safe to run any number of times.
@@ -344,16 +354,12 @@ Every award goes through `grantAchievement()`, which skips players who already h
 ### Logging
 
 ```
-[AwardAchievements:POST] ========================================
-[AwardAchievements:POST] Daily backup cron started at 2025-12-31T08:00:00.000Z
-[AwardAchievements:POST] Authorization successful
-[AwardAchievements:POST]   Perfect Opener: awarded 5, skipped 142 already earned
-[AwardAchievements:POST]   Perfect Closer: awarded 3, skipped 98 already earned
-[AwardAchievements:POST]   Jackpot: awarded 0, skipped 4 already earned
+[AwardAchievements:POST] Cron job started at 2025-12-31T08:00:00.000Z
+[Achievements] Perfect Opener: awarded 5, skipped 142 already earned
+[Achievements] Perfect Closer: awarded 3, skipped 98 already earned
+[Achievements] Jackpot: awarded 0, skipped 4 already earned
 ...
 [AwardAchievements:POST] ✓ Complete in 1234ms
-[AwardAchievements:POST] Summary: 8 total awarded, 240 total skipped
-[AwardAchievements:POST] ========================================
 ```
 
 ### Manual Testing
@@ -366,6 +372,26 @@ curl -X POST http://localhost:3000/api/award-achievements \
 # Or just trigger via GET (Vercel cron style)
 curl http://localhost:3000/api/award-achievements \
   -H "Authorization: Bearer YOUR_CRON_SECRET"
+```
+
+## 5. Send Reminders Cron (`/api/send-reminders`)
+
+### Schedule
+
+- **Frequency:** Daily at noon Mountain time
+- **Pattern:** `0 18 * * *` and `0 19 * * *`
+- **Runs:** Both hours, because Vercel schedules are fixed UTC and noon Mountain is 18:00 UTC in daylight time and 19:00 UTC in standard time. `onlyAtLocalHour` skips whichever run isn't at noon in Denver, as a healthy check-in.
+
+### What It Does
+
+Only while a tour is active, `sendPickReminders()` (`src/lib/reminders.ts`) emails and pushes a reminder to every opted-in player who hasn't made picks yet for today's show(s).
+
+### Logging
+
+```
+[Send Reminders] Cron job started at 2025-07-04T18:00:00.000Z
+[Reminders] 12 eligible users — email: 10 sent/0 failed, push: 4 notifications sent/0 failed
+[Send Reminders] ✓ Complete in 2345ms
 ```
 
 ## Monitoring
@@ -395,7 +421,7 @@ curl http://localhost:3000/api/award-achievements \
 
 ### Error Scenarios
 
-Both crons handle errors gracefully and return:
+Every cron returns a 500 with this body when its job fails:
 
 ```json
 {
@@ -507,7 +533,7 @@ console.error(`[Score] ✗ Error message here`)
 
 ### Changing Cron Schedules
 
-Edit `vercel.json` and redeploy:
+Edit `vercel.json`, update the job's monitor schedule in `CRON_JOBS` (`src/lib/cron.ts`) to match, and redeploy:
 
 ```json
 {

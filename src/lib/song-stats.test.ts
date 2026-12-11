@@ -4,30 +4,13 @@ vi.mock("@/lib/prisma", async () => {
   const { createPrismaMock } = await import("@/test-utils/prisma-mock")
   return { prisma: createPrismaMock() }
 })
-vi.mock("@/lib/cron-helpers", () => ({ shouldRunCronJobs: vi.fn() }))
-vi.mock("@sentry/nextjs", async () => {
-  const { createSentryMock } = await import("@/test-utils/sentry-mock")
-  return createSentryMock()
-})
 
 import { prisma } from "@/lib/prisma"
-import * as Sentry from "@sentry/nextjs"
-import { resetSentryMock, type SentryMock } from "@/test-utils/sentry-mock"
-import { shouldRunCronJobs } from "@/lib/cron-helpers"
 import { resetPrismaMock, type PrismaMock } from "@/test-utils/prisma-mock"
-import { makeRequest } from "@/test-utils/request"
-import { GET, POST } from "./route"
+import { syncSongStats } from "./song-stats"
 
 const db = prisma as unknown as PrismaMock
-const sentry = Sentry as unknown as SentryMock
-const cronMock = vi.mocked(shouldRunCronJobs)
 const fetchMock = vi.fn()
-
-const req = (auth = "Bearer secret") =>
-  makeRequest("/api/sync-song-stats", {
-    method: "POST",
-    headers: { authorization: auth },
-  })
 
 function songs(data: unknown) {
   fetchMock.mockResolvedValue({
@@ -38,13 +21,8 @@ function songs(data: unknown) {
 
 beforeEach(() => {
   resetPrismaMock(db)
-  resetSentryMock(sentry)
-  cronMock.mockReset()
-  cronMock.mockResolvedValue({ shouldRun: true })
   fetchMock.mockReset()
   vi.stubGlobal("fetch", fetchMock)
-  vi.stubEnv("CRON_SECRET", "secret")
-  vi.stubEnv("VERCEL_ENV", "production")
   vi.stubEnv("PHISHNET_API_KEY", "key")
   vi.spyOn(console, "log").mockImplementation(() => {})
   vi.spyOn(console, "warn").mockImplementation(() => {})
@@ -57,20 +35,14 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe("/api/sync-song-stats", () => {
-  it("fails closed without CRON_SECRET and rejects bad tokens", async () => {
-    vi.stubEnv("CRON_SECRET", "")
-    expect((await POST(req())).status).toBe(500)
-    vi.stubEnv("CRON_SECRET", "secret")
-    expect((await POST(req("Bearer nope"))).status).toBe(401)
-  })
-
-  it("skips when no tours are active", async () => {
-    cronMock.mockResolvedValue({ shouldRun: false, reason: "No active tours" })
-    expect(await (await GET(req())).json()).toEqual({
-      skipped: true,
-      reason: "No active tours",
-    })
+describe("syncSongStats", () => {
+  it("fetches every song from phish.net, uncached", async () => {
+    songs([])
+    await syncSongStats()
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://api.phish.net/v5/songs?apikey=key",
+      { cache: "no-store" }
+    )
   })
 
   it("upserts stats and parses last_played as a UTC date", async () => {
@@ -99,19 +71,27 @@ describe("/api/sync-song-stats", () => {
         times_played: 1,
         gap: 1,
       },
+      {
+        song: "Fluffhead",
+        slug: "fluffhead",
+        artist: "Phish",
+        last_played: "2024-12-31",
+        times_played: 200,
+        gap: 30,
+      },
     ])
     db.song.upsert.mockResolvedValue({})
 
-    const json = await (await POST(req())).json()
-
-    expect(json).toMatchObject({
-      success: true,
-      updated: 3,
-      errors: 0,
-      total: 3,
-    })
+    expect(await syncSongStats()).toEqual({ updated: 4, errors: 0, total: 4 })
+    // Only the first 3 updates are logged as samples
+    expect(console.log).toHaveBeenCalledWith(
+      "[Sync Song Stats] Sample updates: Tweezer (gap: 2, times: 400), Fee (gap: 50, times: 0), Odd (gap: 1, times: 1)"
+    )
     const first = db.song.upsert.mock.calls[0][0]
     expect(first.create).toMatchObject({ artist: "Phish", timesPlayed: 400 })
+    // An existing song keeps its name and artist, so existing picks don't break
+    expect(first.update).not.toHaveProperty("name")
+    expect(first.update).not.toHaveProperty("artist")
     expect(first.update.lastPlayed.toISOString()).toBe(
       "2025-07-04T00:00:00.000Z"
     )
@@ -135,8 +115,7 @@ describe("/api/sync-song-stats", () => {
       .mockRejectedValueOnce("not an Error")
       .mockRejectedValue(new Error("constraint"))
 
-    const json = await (await POST(req())).json()
-    expect(json).toMatchObject({ updated: 0, errors: 7 })
+    expect(await syncSongStats()).toEqual({ updated: 0, errors: 7, total: 7 })
     // Only the first 5 errors are logged
     expect(console.error).toHaveBeenCalledTimes(5)
   })
@@ -166,41 +145,14 @@ describe("/api/sync-song-stats", () => {
         }),
       "API error: bad",
     ],
-  ])("returns 500 on %s", async (_label, setup, message) => {
+  ])("throws on a phish.net %s", async (_label, setup, message) => {
     setup()
-    const res = await POST(req())
-    expect(res.status).toBe(500)
-    expect((await res.json()).error).toBe(message)
+    await expect(syncSongStats()).rejects.toThrow(message)
+    expect(db.song.upsert).not.toHaveBeenCalled()
   })
 
-  it("handles null data and non-Error throws", async () => {
+  it("treats a null payload as no songs", async () => {
     songs(null)
-    expect((await (await POST(req())).json()).total).toBe(0)
-    cronMock.mockRejectedValue("weird")
-    expect((await (await POST(req())).json()).error).toBe("Unknown error")
-  })
-})
-
-describe("/api/sync-song-stats cron monitor", () => {
-  it("does not check in for an unauthorized request", async () => {
-    await POST(req("Bearer nope"))
-    expect(sentry.withMonitor).not.toHaveBeenCalled()
-    expect(sentry.checkIns).toEqual([])
-  })
-
-  it("checks in ok when there is nothing to do", async () => {
-    cronMock.mockResolvedValue({ shouldRun: false, reason: "No active tours" })
-    expect((await GET(req())).status).toBe(200)
-    expect(sentry.checkIns).toEqual([
-      { slug: "fantasyphish-sync-song-stats", status: "ok" },
-    ])
-  })
-
-  it("marks the check-in failed when the job returns a 500", async () => {
-    cronMock.mockRejectedValue(new Error("boom"))
-    expect((await POST(req())).status).toBe(500)
-    expect(sentry.checkIns).toEqual([
-      { slug: "fantasyphish-sync-song-stats", status: "error" },
-    ])
+    expect(await syncSongStats()).toEqual({ updated: 0, errors: 0, total: 0 })
   })
 })
