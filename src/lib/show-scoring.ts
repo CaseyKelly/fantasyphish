@@ -63,18 +63,40 @@ export function showsToScoreWhere(
   return { ...lockTimePassedWhere(now), ...currentShowWhere(now) }
 }
 
-/** The shows the scoring cron checks (see `showsToScoreWhere()`), ready to score. */
-export async function findShowsToScore(
-  now: Date = new Date()
-): Promise<ShowWithSubmissions[]> {
-  return withRetry(
+/** Each show `scoreLockedShows()` checked, and what scoring it did. */
+export type LockedShowResult = { showId: string } & ScoreShowResult
+
+/**
+ * Score every show the scoring cron checks (see `showsToScoreWhere()`), one
+ * at a time: each is scored with a fresh setlist and made final when it's
+ * time, as `scoreShow()` does.
+ */
+export async function scoreLockedShows({
+  logPrefix,
+}: {
+  logPrefix: string
+}): Promise<{ showsProcessed: number; results: LockedShowResult[] }> {
+  const shows = await withRetry(
     () =>
       prisma.show.findMany({
-        where: showsToScoreWhere(now),
+        where: showsToScoreWhere(new Date()),
         include: showWithSubmissionsInclude,
       }),
     { operationName: "find shows to score" }
   )
+  console.log(`${logPrefix} Found ${shows.length} show(s) to check`)
+
+  const results: LockedShowResult[] = []
+  for (const show of shows) {
+    results.push({ showId: show.id, ...(await scoreShow(show, { logPrefix })) })
+  }
+
+  const count = (status: string): number =>
+    results.filter((r) => r.status === status).length
+  console.log(
+    `${logPrefix} Summary: ${count("live")} live, ${count("final")} final`
+  )
+  return { showsProcessed: shows.length, results }
 }
 
 /**
@@ -83,7 +105,7 @@ export async function findShowsToScore(
  * a new song (see `isReadyToFinalize()`), or right away with
  * `finalize: true` (the admin "Finalize" action). This is the only way a
  * show becomes final, so a final show always has every pick settled and
- * every submission scored. Takes a show id, or a show `findShowsToScore()`
+ * every submission scored. Takes a show id, or a show `scoreLockedShows()`
  * already loaded.
  */
 export async function scoreShow(

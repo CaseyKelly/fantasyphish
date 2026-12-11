@@ -1,5 +1,12 @@
-import { beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+vi.mock("@/lib/phishnet", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/phishnet")>()),
+  getShowsByYear: vi.fn(),
+}))
+
 import type { PrismaClient } from "@prisma/client"
+import { getShowsByYear, type PhishNetShow } from "@/lib/phishnet"
 import {
   createPrismaMock,
   resetPrismaMock,
@@ -8,6 +15,7 @@ import {
 import {
   syncShow,
   syncPhishNetTours,
+  syncCurrentAndNextYear,
   type ExistingSyncShow,
 } from "@/lib/tour-sync"
 
@@ -251,5 +259,67 @@ describe("syncPhishNetTours", () => {
 
     expect(result.toursUpdated).toBe(0)
     expect(db.tour.update).not.toHaveBeenCalled()
+  })
+})
+
+describe("syncCurrentAndNextYear", () => {
+  const showsByYear = vi.mocked(getShowsByYear)
+  const phishShow = (showdate: string, tourid: number) =>
+    ({
+      ...show,
+      showdate,
+      tourid,
+      tour_name: `Tour ${tourid}`,
+      artistid: 1,
+    }) as PhishNetShow
+
+  beforeEach(() => {
+    resetPrismaMock(db)
+    showsByYear.mockReset()
+    db.tour.findMany.mockResolvedValue([])
+    db.show.findMany.mockResolvedValue([])
+    db.show.aggregate.mockResolvedValue({
+      _min: { showDate: null },
+      _max: { showDate: null },
+    })
+    vi.spyOn(console, "log").mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it("syncs this year and next and adds up both years", async () => {
+    showsByYear.mockImplementation(async (year) =>
+      year === 2025
+        ? [phishShow("2025-07-04", 1), phishShow("2025-07-05", 1)]
+        : [phishShow("2026-07-04", 2)]
+    )
+
+    const summary = await syncCurrentAndNextYear(
+      client,
+      new Date("2025-06-01T12:00:00Z")
+    )
+
+    expect(showsByYear.mock.calls).toEqual([[2025], [2026]])
+    expect(summary.years.map((y) => [y.year, y.shows])).toEqual([
+      [2025, 2],
+      [2026, 1],
+    ])
+    expect(summary).toMatchObject({
+      totalTours: 2,
+      totalShows: 3,
+      totalToursCreated: 2,
+      totalShowsCreated: 3,
+      totalShowsSkipped: 0,
+    })
+  })
+
+  it("fails when phish.net does, instead of syncing no shows", async () => {
+    showsByYear.mockRejectedValue(new Error("phish.net API error: 503 Down"))
+    await expect(
+      syncCurrentAndNextYear(client, new Date("2025-06-01T12:00:00Z"))
+    ).rejects.toThrow("503 Down")
+    expect(db.tour.create).not.toHaveBeenCalled()
   })
 })

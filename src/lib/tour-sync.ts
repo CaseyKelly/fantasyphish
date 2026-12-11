@@ -342,7 +342,7 @@ export async function syncCurrentAndNextYear(
   const total = (key: keyof Omit<YearSyncSummary, "year">): number =>
     years.reduce((sum, y) => sum + y[key], 0)
 
-  return {
+  const summary: TourSyncSummary = {
     years,
     totalTours: total("tours"),
     totalShows: total("shows"),
@@ -353,4 +353,8 @@ export async function syncCurrentAndNextYear(
     totalShowsSkipped: total("showsSkipped"),
     totalShowsSkippedComplete: total("showsSkippedComplete"),
   }
+  console.log(
+    `[Sync Tours] Summary: ${summary.totalShows} shows across ${summary.totalTours} tours (${summary.totalShowsCreated} created, ${summary.totalShowsUpdated} updated, ${summary.totalShowsSkipped} skipped unchanged, ${summary.totalShowsSkippedComplete} skipped already scored)`
+  )
+  return summary
 }
