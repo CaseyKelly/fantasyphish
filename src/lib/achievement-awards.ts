@@ -4,10 +4,13 @@ import { withRetry } from "@/lib/db-retry"
 import {
   ACHIEVEMENT_DEFINITIONS,
   DONUT_DEVOTEE_THRESHOLD,
+  STREAK_ACHIEVEMENTS,
+  earnedStreakAchievements,
   type AchievementDefinition,
   type AchievementSlug,
 } from "@/lib/achievements"
 import { slotHitWhere } from "@/lib/pick-rules"
+import { getStreaksForAllUsers } from "@/lib/streaks"
 
 // The only way a player earns an achievement (terms are defined in
 // CONTEXT.md). Every grant is idempotent and nothing here ever takes one away.
@@ -120,7 +123,7 @@ export const PLAYER_RULES: Record<PlayerAchievement, Prisma.UserWhereInput> = {
 }
 
 /** Award every player achievement to everyone its rule says has earned it. */
-export async function awardPlayerAchievements(): Promise<GrantResult[]> {
+async function awardPlayerAchievements(): Promise<GrantResult[]> {
   const results: GrantResult[] = []
   for (const [achievement, where] of Object.entries(PLAYER_RULES) as [
     PlayerAchievement,
@@ -214,6 +217,60 @@ export async function awardShowPickAchievements(
   }
 
   return results
+}
+
+/**
+ * Award every streak milestone a player's best streak has reached, so a
+ * broken streak never takes one away.
+ */
+async function awardStreakMilestones(): Promise<GrantResult[]> {
+  const streaks = await getStreaksForAllUsers()
+
+  const usersByMilestone = new Map<AchievementSlug, string[]>()
+  for (const [userId, { best }] of streaks) {
+    for (const key of earnedStreakAchievements(best)) {
+      usersByMilestone.set(key, [...(usersByMilestone.get(key) ?? []), userId])
+    }
+  }
+
+  const results: GrantResult[] = []
+  for (const key of STREAK_ACHIEVEMENTS) {
+    const { metadata } = ACHIEVEMENT_DEFINITIONS[key]
+    results.push(
+      await grantAchievement(
+        key,
+        (usersByMilestone.get(key) ?? []).map((userId) => ({
+          userId,
+          metadata,
+        }))
+      )
+    )
+  }
+  return results
+}
+
+/**
+ * Award every rule-based achievement (terms are defined in CONTEXT.md) to
+ * everyone who has earned it but doesn't have it yet: show-pick achievements
+ * from every show, player achievements, then streak milestones. The daily
+ * cron runs this, so it catches up inline awards that failed and achievements
+ * added since. Streak milestones are awarded only here. Manual grants have no
+ * rule, so nothing here checks them.
+ */
+export async function awardRuleAchievements(): Promise<{
+  results: GrantResult[]
+}> {
+  const results = [
+    ...(await awardShowPickAchievements()),
+    ...(await awardPlayerAchievements()),
+    ...(await awardStreakMilestones()),
+  ]
+  for (const r of results) {
+    console.log(
+      `[Achievements] ${r.achievement}: awarded ${r.awarded}, skipped ${r.skipped} already earned`
+    )
+  }
+  return { results }
 }
 
 /**

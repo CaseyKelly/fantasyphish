@@ -1,0 +1,3 @@
+# One route file per cron
+
+Each Vercel cron has its own route file under `src/app/api/`, and each is the same few lines: its entry in the jobs table plus one library call, handed to `cronRoute()`. They look like boilerplate that should be merged into one `/api/cron/[job]` route. We decided against that. Each route is its own serverless function, so a single dynamic route would bundle every job's code into every run. Scoring, which runs every 10 minutes during shows, would load email, push and achievement code. It would also change the URLs in `vercel.json`, `scripts/watch-scoring.ts` and `scripts/test-score-cron.sh`, and remove per-job function settings. Keeping the shared behaviour in `cronRoute()` keeps the route files thin without merging them.

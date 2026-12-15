@@ -133,5 +133,8 @@ export async function sendPickReminders(options?: {
     }
   }
 
+  console.log(
+    `[Reminders] ${result.eligibleUsers} eligible users — email: ${result.sent} sent/${result.failed} failed, push: ${result.pushSent} notifications sent/${result.pushFailed} failed`
+  )
   return result
 }

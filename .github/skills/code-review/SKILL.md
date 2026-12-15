@@ -93,15 +93,20 @@ Cron endpoints (`score`, `sync-tours`, `sync-song-stats`,
 `award-achievements`, `send-reminders`) run on Vercel cron. For a new or
 changed cron route, check that it:
 
-- Authenticates with `verifyCronRequest()` from `src/lib/cron-auth.ts`
-  before doing any work. It requires `Authorization: Bearer ${CRON_SECRET}`
-  (Vercel sends this header on cron invocations when `CRON_SECRET` is
-  configured) and fails closed when the secret is unset. Flag a cron route
-  that skips it or rolls its own check, especially one that accepts a
-  `User-Agent` such as `Vercel-Cron` as proof of origin (any caller can set
-  it) or that allows requests when the secret is missing.
-- Calls `shouldRunCronJobs()` (`src/lib/cron-helpers.ts`) early, where the
-  job only matters during an active tour.
+- Is served by `cronRoute()` from `src/lib/cron.ts` with its own
+  `CRON_JOBS` entry, and holds no logic of its own (one library call).
+  `cronRoute()` authenticates before doing any work: it requires
+  `Authorization: Bearer ${CRON_SECRET}` (Vercel sends this header on cron
+  invocations when `CRON_SECRET` is configured) and fails closed when the
+  secret is unset. Flag a cron route that bypasses it or rolls its own
+  check, especially one that accepts a `User-Agent` such as `Vercel-Cron` as
+  proof of origin (any caller can set it) or that allows requests when the
+  secret is missing.
+- Declares `needsActiveTour: true` on its entry where the job only matters
+  during an active tour, instead of checking for one in the job.
+- Lets failures throw. Flag a job that catches a database connection error
+  and reports success or a skip: `cronRoute()` turns a throw into a 500 and
+  a failed Sentry check-in, and a skip would hide a database outage.
 - Wraps every Prisma call in `withRetry(..., { operationName })` from
   `src/lib/db-retry.ts`; Neon connections drop transiently and an unwrapped
   call fails the whole run.

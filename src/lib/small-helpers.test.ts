@@ -1,43 +1,14 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 
-vi.mock("@/lib/prisma", async () => {
-  const { createPrismaMock } = await import("@/test-utils/prisma-mock")
-  return { prisma: createPrismaMock() }
-})
 vi.mock("next-auth/react", () => ({ signIn: vi.fn() }))
 
 import { signIn } from "next-auth/react"
-import { prisma } from "@/lib/prisma"
-import { resetPrismaMock, type PrismaMock } from "@/test-utils/prisma-mock"
-import { shouldRunCronJobs } from "./cron-helpers"
 import { isProduction } from "./env"
 import { signInWithRetry } from "./auth-client"
 import { cn } from "./cn"
 
-const db = prisma as unknown as PrismaMock
-
-beforeEach(() => {
-  resetPrismaMock(db)
-})
-
 afterEach(() => {
   vi.unstubAllEnvs()
-})
-
-describe("shouldRunCronJobs", () => {
-  it("skips when there are no active tours", async () => {
-    db.tour.count.mockResolvedValue(0)
-    expect(await shouldRunCronJobs()).toEqual({
-      shouldRun: false,
-      reason: "No active tours",
-    })
-    expect(db.tour.count).toHaveBeenCalledWith({ where: { status: "ACTIVE" } })
-  })
-
-  it("runs when at least one tour is active", async () => {
-    db.tour.count.mockResolvedValue(2)
-    expect(await shouldRunCronJobs()).toEqual({ shouldRun: true })
-  })
 })
 
 describe("isProduction", () => {
