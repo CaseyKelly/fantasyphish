@@ -5,9 +5,14 @@ import crypto from "crypto"
 import { hash } from "bcryptjs"
 import { computeLockTime } from "@/lib/show-lock"
 
-// Helper function to hash passwords (same as in registration route)
-async function hashPassword(password: string): Promise<string> {
-  return hash(password, 12)
+// bcrypt's minimum cost, not the 12 registration uses. Signing in costs the
+// server as much as the stored hash did, and 4 workers logging in at once
+// share its one thread: at 12, that alone could take over 2s of a login's
+// 10s timeout in CI. auth.spec.ts's registration test still covers a real hash.
+const FIXTURE_BCRYPT_COST = 4
+
+export async function hashPassword(password: string): Promise<string> {
+  return hash(password, FIXTURE_BCRYPT_COST)
 }
 
 // Every show stores a lock time; fixtures get the default (7 PM at the venue).

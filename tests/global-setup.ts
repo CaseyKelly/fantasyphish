@@ -1,6 +1,8 @@
+import { chromium } from "@playwright/test"
 import { PrismaClient } from "@prisma/client"
 import { PrismaPg } from "@prisma/adapter-pg"
 import dotenv from "dotenv"
+import { createTestUser, uniqueUsername } from "./e2e/helpers/fixtures"
 
 // Load environment variables
 dotenv.config({ path: ".env.local" })
@@ -96,16 +98,7 @@ async function waitForServer(
   return false
 }
 
-async function warmUpRoutes() {
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"
-
-  if (!(await waitForServer(baseUrl))) {
-    console.warn(
-      "⚠️  Dev server didn't respond in time - skipping route warm-up"
-    )
-    return
-  }
-
+async function warmUpRoutes(baseUrl: string) {
   console.log("🔥 Warming up rarely-hit routes...")
 
   const requests = [
@@ -121,6 +114,51 @@ async function warmUpRoutes() {
     `✓ Warmed up ${results.length - failed}/${results.length} routes` +
       (failed > 0 ? ` (${failed} request(s) failed - non-fatal)` : "")
   )
+}
+
+// Nearly every spec file starts by logging in, so all 4 workers' first logins
+// land on the server together. Cold, that meant compiling check-user, the
+// NextAuth routes and /picks one after another inside a single 10s assertion:
+// first logins took 3-8s in CI even on green runs (later ones usually under
+// 2s), and any extra delay failed them with the page still on /login. The
+// slow session request also let its CSRF cookie land mid-sign-in, costing a
+// second attempt (see signInWithRetry() in src/lib/auth-client.ts).
+//
+// Plain fetches can't warm this path: signed out, /picks only redirects and
+// the credentials callback never signs anyone in. So log in once for real,
+// which also keeps the warm-up right if the login flow changes.
+async function warmUpLogin(prisma: PrismaClient, baseUrl: string) {
+  console.log("🔥 Warming up login...")
+
+  const username = uniqueUsername("warmup")
+  const email = `${username}@example.com`
+  const password = "WarmupPassword123!"
+  const start = Date.now()
+
+  try {
+    await createTestUser(prisma, { email, username, password })
+
+    const browser = await chromium.launch()
+    try {
+      const page = await browser.newPage({ baseURL: baseUrl })
+      await page.goto("/login")
+      await page.getByPlaceholder("Email address").fill(email)
+      await page.getByPlaceholder("Password").fill(password)
+      await page.click('button[type="submit"]')
+      await page.waitForURL(/\/picks/, { timeout: 60000 })
+    } finally {
+      await browser.close()
+    }
+
+    console.log(`✓ Warmed up login in ${Date.now() - start}ms`)
+  } catch (error) {
+    // Non-fatal: if login is really broken, the tests report it better
+    console.warn("⚠️  Login warm-up failed:", error)
+  } finally {
+    await prisma.user
+      .deleteMany({ where: { email } })
+      .catch((error) => console.warn("Could not delete warm-up user:", error))
+  }
 }
 
 async function globalSetup() {
@@ -146,11 +184,20 @@ async function globalSetup() {
     console.log(`✓ Deleted ${result.count} test shows`)
   } catch (error) {
     console.error("Error cleaning up test shows:", error)
+  }
+
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"
+
+  try {
+    if (await waitForServer(baseUrl)) {
+      await warmUpRoutes(baseUrl)
+      await warmUpLogin(prisma, baseUrl)
+    } else {
+      console.warn("⚠️  Dev server didn't respond in time - skipping warm-up")
+    }
   } finally {
     await prisma.$disconnect()
   }
-
-  await warmUpRoutes()
 }
 
 export default globalSetup

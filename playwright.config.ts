@@ -52,7 +52,7 @@ export default defineConfig({
         ["json", { outputFile: "playwright-report/report.json" }], // + machine-readable results for the PR comment
       ]
     : "list", // Locally: just list output
-  // Cleans up test data AND warms up rarely-hit routes - see
+  // Cleans up test data AND warms up login and rarely-hit routes - see
   // tests/global-setup.ts for why.
   globalSetup: "./tests/global-setup.ts",
 

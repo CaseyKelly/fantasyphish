@@ -1,5 +1,4 @@
-import { hash } from "bcryptjs"
-import { test, expect, uniqueUsername } from "./helpers/fixtures"
+import { test, expect, uniqueUsername, hashPassword } from "./helpers/fixtures"
 import { PRIVATE_VIEWER_EMAIL } from "@/lib/private-access"
 
 if (!PRIVATE_VIEWER_EMAIL) {
@@ -96,7 +95,7 @@ test.describe("Private submissions viewer", () => {
       data: {
         email: OWNER_EMAIL,
         username: uniqueUsername("owner"),
-        passwordHash: await hash(password, 12),
+        passwordHash: await hashPassword(password),
         emailVerified: new Date(),
       },
     })
@@ -143,7 +142,7 @@ test.describe("Submission timestamp formatting", () => {
       data: {
         email: OWNER_EMAIL,
         username: ownerUsername,
-        passwordHash: await hash(password, 12),
+        passwordHash: await hashPassword(password),
         emailVerified: new Date(),
       },
     })
