@@ -7,15 +7,16 @@
   "branchConcurrentLimit": 0,
   "prCreation": "not-pending",
   "rebaseWhen": "behind-base-branch",
+  "automerge": true,
+  "platformAutomerge": false,
   "packageRules": [
     {
       "description": "Next.js ecosystem - group major updates for testing together",
       "groupName": "Next.js ecosystem",
-      "matchPackageNames": ["next", "eslint-config-next", "/^@next//"],
-      "automerge": false
+      "matchPackageNames": ["next", "eslint-config-next", "/^@next//"]
     },
     {
-      "description": "React ecosystem - pin versions, manual updates only",
+      "description": "React ecosystem - pin versions",
       "groupName": "React",
       "matchPackageNames": [
         "react",
@@ -23,14 +24,12 @@
         "@types/react",
         "@types/react-dom"
       ],
-      "automerge": false,
       "rangeStrategy": "pin"
     },
     {
-      "description": "Prisma - requires schema review and potential migrations",
+      "description": "Prisma - majors need schema review and potential migrations",
       "groupName": "Prisma",
       "matchPackageNames": ["prisma", "@prisma/client"],
-      "automerge": false,
       "labels": ["dependencies", "database"],
       "prBodyNotes": [
         "⚠️ **Database Migration Required:** Review schema changes and run `npm run db:migrate` before merging.",
@@ -38,10 +37,9 @@
       ]
     },
     {
-      "description": "NextAuth beta - needs careful review",
+      "description": "NextAuth beta - grouped and labelled",
       "groupName": "NextAuth",
       "matchPackageNames": ["next-auth", "/^@auth//"],
-      "automerge": false,
       "labels": ["dependencies", "authentication"],
       "prBodyNotes": [
         "⚠️ **Breaking Changes Possible:** NextAuth is in beta. Review changelog carefully.",
@@ -51,19 +49,16 @@
     {
       "description": "Testing tools - group together",
       "groupName": "Testing tools",
-      "matchPackageNames": ["@playwright/test", "dotenv"],
-      "automerge": false
+      "matchPackageNames": ["@playwright/test", "dotenv"]
     },
     {
       "description": "TypeScript and type definitions - group minor/patch",
       "groupName": "TypeScript and types",
       "matchPackageNames": ["typescript", "tsx", "/^@types//"],
-      "automerge": true,
-      "automergeType": "pr",
       "matchUpdateTypes": ["minor", "patch"]
     },
     {
-      "description": "Linting and formatting - automerge minor/patch",
+      "description": "Linting and formatting - group minor/patch",
       "groupName": "Linting and formatting",
       "matchPackageNames": [
         "eslint",
@@ -73,20 +68,16 @@
         "/^eslint-/",
         "/^@typescript-eslint//"
       ],
-      "automerge": true,
-      "automergeType": "pr",
       "matchUpdateTypes": ["minor", "patch"]
     },
     {
-      "description": "Build tools and CSS - automerge minor/patch",
+      "description": "Build tools and CSS - group minor/patch",
       "groupName": "Build and CSS",
       "matchPackageNames": ["tailwindcss", "@tailwindcss/postcss"],
-      "automerge": true,
-      "automergeType": "pr",
       "matchUpdateTypes": ["minor", "patch"]
     },
     {
-      "description": "Utility libraries - automerge patch updates only",
+      "description": "Utility libraries - group patch updates",
       "groupName": "Utilities",
       "matchPackageNames": [
         "date-fns",
@@ -97,23 +88,18 @@
         "lucide-react",
         "sonner"
       ],
-      "automerge": true,
-      "automergeType": "pr",
       "matchUpdateTypes": ["patch"]
     },
     {
-      "description": "Vercel packages - automerge minor/patch",
+      "description": "Vercel packages - group minor/patch",
       "groupName": "Vercel",
-      "automerge": true,
-      "automergeType": "pr",
       "matchUpdateTypes": ["minor", "patch"],
       "matchPackageNames": ["/^@vercel//"]
     },
     {
-      "description": "Email service - manual review for API changes",
+      "description": "Email service - labelled for API changes",
       "groupName": "Resend",
       "matchPackageNames": ["resend"],
-      "automerge": false,
       "labels": ["dependencies", "email"],
       "prBodyNotes": [
         "⚠️ **Email Service:** Test email verification flow after updating."
@@ -140,26 +126,16 @@
       "matchPackageNames": ["minimatch"],
       "matchCurrentValue": "/^\\^3\\./",
       "enabled": false
-    },
-    {
-      "description": "GitHub Actions - automerge minor/patch",
-      "matchManagers": ["github-actions"],
-      "automerge": true,
-      "automergeType": "pr",
-      "matchUpdateTypes": ["minor", "patch"]
     }
   ],
   "vulnerabilityAlerts": {
     "enabled": true,
     "labels": ["security"],
-    "automerge": true,
     "schedule": ["at any time"]
   },
   "lockFileMaintenance": {
     "enabled": true,
-    "schedule": ["before 10am on the first day of the month"],
-    "automerge": true,
-    "automergeType": "pr"
+    "schedule": ["before 10am on the first day of the month"]
   },
   "ignorePresets": [":prHourlyLimit2"],
   "prHourlyLimit": 0,

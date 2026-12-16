@@ -8,30 +8,16 @@ Updates run **anytime** — there's no weekly window and no cap on concurrent PR
 
 ## Automerge Policy
 
-### Automerged Updates
+Every update that isn't a major version bump merges automatically once **all** of its checks pass. That covers minor, patch and digest updates, lockfile maintenance and security fixes, for every package and GitHub Action.
 
-These updates merge automatically after E2E tests pass:
+Major updates always need a manual merge and get the `major-update` label. That includes major security fixes, which are labelled `security` instead.
 
-- **Type definitions** (minor/patch) - `@types/*`, `typescript`, `tsx`
-- **Linting/formatting tools** (minor/patch) - `eslint`, `prettier`, `lint-staged`, `husky`
-- **Build tools** (minor/patch) - `tailwindcss`, `@tailwindcss/postcss`
-- **Utility libraries** (patch only) - `date-fns`, `zod`, `bcryptjs`, `lucide-react`, `sonner`
-- **Vercel packages** (minor/patch) - `@vercel/analytics`, `@vercel/postgres`
-- **GitHub Actions** (minor/patch) - Workflow dependencies
-- **Security vulnerabilities** (all) - Immediate patches run anytime
-- **Lockfile maintenance** (monthly) - First Monday of each month
+Two things to know:
 
-### Manual Review Required
+- **Renovate does the merging, not GitHub** (`platformAutomerge: false`). GitHub's own auto-merge only waits for the checks branch protection requires, which is just `test`, so it could merge an update whose lint, unit tests or Vercel build failed. Renovate waits for every check, then merges on its next run.
+- **`0.x` packages count as non-major** when their minor version changes, even though semver allows breaking changes there.
 
-These updates always require manual approval:
-
-- **Next.js ecosystem** (all) - `next`, `eslint-config-next` - Critical framework
-- **React** (all) - `react`, `react-dom`, `@types/react` - Pinned versions
-- **Prisma** (all) - `prisma`, `@prisma/client` - Requires migration review
-- **NextAuth** (all) - `next-auth` - Beta package, breaking changes possible
-- **Testing tools** (all) - `@playwright/test` - Ensures test compatibility
-- **Resend** (all) - `resend` - Email service requires testing
-- **Major updates** (all packages) - Breaking changes possible
+To hold a package back for manual review, add `"automerge": false` to its `packageRules` entry.
 
 ## Monitoring
 
@@ -58,13 +44,15 @@ All updates wait **1 day** (`minimumReleaseAge`) after a new version is publishe
 
 ### Security Alerts
 
-Security vulnerability patches run **immediately**, bypassing the stability period, and automerge after tests pass.
+Security vulnerability patches run **immediately**, bypassing the stability period. They automerge once all checks pass, unless the fix is a major version bump.
 
 ### Lockfile Maintenance
 
 On the **first Monday of each month**, Renovate updates `package-lock.json` to pull in the latest transitive dependencies.
 
 ## Testing Critical Updates
+
+Minor and patch updates to these packages merge on their own, so these steps are for major updates and for checking a problem afterwards.
 
 ### Prisma Updates
 
@@ -125,8 +113,8 @@ Edit `renovate.json`:
 
 Check the following:
 
-1. Branch protection requires status checks
-2. E2E tests are passing
+1. Every check on the PR is passing, not just the required `test` check
+2. The update isn't a major version bump
 3. Check GitHub App has correct permissions
 4. Review Renovate logs in dependency dashboard
 
@@ -144,15 +132,15 @@ Possible causes:
 **As PRs arrive (anytime):**
 
 1. Check dependency dashboard for new PRs
-2. Let automerge handle safe updates (types, linting, utilities)
-3. Review critical PRs (Prisma, NextAuth, Next.js, React)
+2. Let automerge handle everything that isn't a major bump
+3. Review major updates, and any PR with a failing check
 4. Test locally if needed: `npm install` → `npm test`
-5. Merge manually reviewed PRs after E2E tests pass
+5. Merge manually reviewed PRs after all checks pass
 
 **First Monday of month:**
 
 - Lockfile maintenance PR appears
-- Automerges after tests pass
+- Automerges after all checks pass
 - Updates transitive dependencies
 
 ## Configuration
@@ -170,7 +158,7 @@ If Renovate causes issues:
 ## Benefits
 
 - **Intelligent grouping** - Related packages updated together
-- **Conditional automerge** - Safe updates auto, critical manual
+- **Conditional automerge** - Non-major updates auto, majors manual
 - **Unlimited PRs anytime** - No weekly window, no concurrency caps
 - **Custom warnings** - Reminds you to test migrations, auth, email
 - **Stability period** - Avoids bleeding-edge bugs
