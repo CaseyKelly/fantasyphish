@@ -419,6 +419,7 @@ Retries only connection errors (`isConnectionError()`, the one list of them), 3 
    - CI runs e2e spec files across 4 workers (`workers: process.env.CI ? 4 : 1` in `playwright.config.ts`); local runs stay single-worker for simpler debugging output
    - `fullyParallel` stays `false`: tests within one file still run in declaration order, only different files can land on different workers
    - All e2e tests in a CI run share one ephemeral Neon branch, so every spec file must generate its own unique usernames/emails/showDates instead of reusing fixed literals - use `uniqueUsername()` from `tests/e2e/helpers/fixtures.ts`, and check the reserved-dates note atop `tests/e2e/shows.spec.ts` before hardcoding a showDate elsewhere
+   - `next dev` compiles each route on its first request, so `tests/global-setup.ts` requests rarely hit routes and logs in once before any worker starts. Otherwise the first tests spend their assertion timeouts waiting on compiles. Add a route there if its first test is flaky on CI, rather than raising that test's timeout
    - Only one test (the real registration email send, gated by `SKIP_EMAIL_SEND`) hits the real Resend API, so worker count doesn't affect Resend rate limits
 
 9. **Schema changes go through migrations, not `db:push`**
