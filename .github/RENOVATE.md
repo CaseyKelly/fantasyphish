@@ -13,7 +13,7 @@ Updates run **anytime** — there's no weekly window and no cap on concurrent PR
 These updates merge automatically after E2E tests pass:
 
 - **Type definitions** (minor/patch) - `@types/*`, `typescript`, `tsx`
-- **Linting/formatting tools** (minor/patch) - `eslint`, `prettier`, `lint-staged`, `husky`
+- **Linting/formatting tools** (minor/patch) - `oxlint`, `prettier`, `lint-staged`, `husky`
 - **Build tools** (minor/patch) - `tailwindcss`, `@tailwindcss/postcss`
 - **Utility libraries** (patch only) - `date-fns`, `zod`, `bcryptjs`, `lucide-react`, `sonner`
 - **Vercel packages** (minor/patch) - `@vercel/analytics`, `@vercel/postgres`
@@ -25,7 +25,7 @@ These updates merge automatically after E2E tests pass:
 
 These updates always require manual approval:
 
-- **Next.js ecosystem** (all) - `next`, `eslint-config-next` - Critical framework
+- **Next.js ecosystem** (all) - `next`, `@next/*` - Critical framework
 - **React** (all) - `react`, `react-dom`, `@types/react` - Pinned versions
 - **Prisma** (all) - `prisma`, `@prisma/client` - Requires migration review
 - **NextAuth** (all) - `next-auth` - Beta package, breaking changes possible
@@ -41,11 +41,11 @@ These updates always require manual approval:
 
 Updates are grouped intelligently:
 
-- **Next.js ecosystem** - Next.js + ESLint config (prevents version mismatches)
+- **Next.js ecosystem** - Next.js and `@next/*` packages (prevents version mismatches)
 - **React** - React + React DOM + types (coordinated updates)
 - **Prisma** - Client + CLI (database layer)
 - **TypeScript and types** - TypeScript + all type definitions
-- **Linting and formatting** - ESLint + Prettier + git hooks
+- **Linting and formatting** - oxlint + Prettier + git hooks
 - **Build and CSS** - Tailwind CSS and PostCSS
 - **Utilities** - Helper libraries (date-fns, zod, etc.)
 - **Vercel** - Vercel-specific packages

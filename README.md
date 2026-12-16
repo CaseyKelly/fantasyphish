@@ -190,7 +190,7 @@ UPDATE "User" SET "isAdmin" = true WHERE email = 'you@example.com';
 | ----------------------- | -------------------------------------------- |
 | `npm run test:unit`     | Vitest unit tests                            |
 | `npm test`              | Playwright E2E tests                         |
-| `npm run lint`          | ESLint (zero warnings allowed)               |
+| `npm run lint`          | oxlint (zero warnings allowed)               |
 | `npm run typecheck`     | TypeScript type check                        |
 | `npm run watch:scoring` | Watch the scoring job locally                |
 | `npm run db:branch`     | Create, reset or list Neon database branches |

@@ -309,7 +309,7 @@ async function scoreAndSaveShow(
   }
 
   // songs is for matching picks only; callers get the names
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  // oxlint-disable-next-line no-unused-vars
   const { songs, ...setlistSummary } = parsedSetlist
 
   return {
