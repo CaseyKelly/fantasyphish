@@ -264,7 +264,7 @@ export function SongPicker({
     }
 
     restoreDraft()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [userId, show.id, guestMode, isLocked, songs.length])
 
   // Persist every pick change once the initial restore pass has run.

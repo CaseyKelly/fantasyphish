@@ -9,7 +9,7 @@
     "dev": "next dev",
     "build": "prisma generate && npx tsx scripts/migrate-deploy-with-lock-recovery.ts && next build",
     "start": "next start",
-    "lint": "eslint --max-warnings 0",
+    "lint": "oxlint --max-warnings 0",
     "format": "prettier --write .",
     "typecheck": "tsc --noEmit",
     "postinstall": "prisma generate",
@@ -77,31 +77,24 @@
     "@vitest/coverage-v8": "^5.0.0",
     "dotenv": "^18.0.0",
     "esbuild": "^0.28.1",
-    "eslint": "^9",
-    "eslint-config-next": "16.3.0",
-    "eslint-plugin-jsx-a11y": "^6.10.2",
     "husky": "^9.1.7",
     "jsdom": "^31.0.0",
     "lint-staged": "^17.0.0",
+    "oxlint": "^1.98.0",
     "prettier": "^3.9.6",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.23.9",
-    "typescript": "^6.0.3",
+    "typescript": "^7.0.2",
     "vitest": "^5.0.0"
   },
   "overrides": {
-    "minimatch": "11.0.12",
     "postcss": "8.5.35",
-    "sharp": "0.35.6",
-    "eslint-plugin-react-hooks": "7.1.1",
-    "eslint-plugin-jsx-a11y": {
-      "minimatch": "^3.1.2"
-    }
+    "sharp": "0.35.6"
   },
   "lint-staged": {
     "*.{ts,tsx}": [
       "prettier --write",
-      "eslint --fix",
+      "oxlint --fix",
       "bash -c 'tsc --noEmit'"
     ],
     "*.{json,md,css}": [

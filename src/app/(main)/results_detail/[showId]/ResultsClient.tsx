@@ -55,7 +55,7 @@ export default function ResultsClient({ showId, isAdmin }: ResultsClientProps) {
   const [data, setData] = useState<ResultsData | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
-  const [lastUpdated, setLastUpdated] = useState<Date>(new Date())
+  const [lastUpdated, setLastUpdated] = useState<Date>(() => new Date())
   const [deletingSubmission, setDeletingSubmission] = useState(false)
   const [showNotesOpen, setShowNotesOpen] = useState(false)
 
