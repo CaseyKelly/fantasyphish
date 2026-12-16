@@ -27,11 +27,11 @@ To hold a package back for manual review, add `"automerge": false` to its `packa
 
 Updates are grouped intelligently:
 
-- **Next.js ecosystem** - Next.js + ESLint config (prevents version mismatches)
+- **Next.js ecosystem** - Next.js and `@next/*` packages (prevents version mismatches)
 - **React** - React + React DOM + types (coordinated updates)
 - **Prisma** - Client + CLI (database layer)
 - **TypeScript and types** - TypeScript + all type definitions
-- **Linting and formatting** - ESLint + Prettier + git hooks
+- **Linting and formatting** - oxlint + Prettier + git hooks
 - **Build and CSS** - Tailwind CSS and PostCSS
 - **Utilities** - Helper libraries (date-fns, zod, etc.)
 - **Vercel** - Vercel-specific packages

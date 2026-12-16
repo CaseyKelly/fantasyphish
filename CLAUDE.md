@@ -24,7 +24,7 @@ On a PR you opened, fix every nit and judgement call from a review (the Claude c
 
 - `npm run dev` - Start development server
 - `npm run build` - Build for production (includes prisma generate)
-- `npm run lint` - Run ESLint
+- `npm run lint` - Run oxlint (rules in `.oxlintrc.json`)
 - `npm run format` - Format code with Prettier
 - `npm run typecheck` - TypeScript type checking
 

@@ -13,7 +13,7 @@
     {
       "description": "Next.js ecosystem - group major updates for testing together",
       "groupName": "Next.js ecosystem",
-      "matchPackageNames": ["next", "eslint-config-next", "/^@next//"]
+      "matchPackageNames": ["next", "/^@next//"]
     },
     {
       "description": "React ecosystem - pin versions",
@@ -60,14 +60,7 @@
     {
       "description": "Linting and formatting - group minor/patch",
       "groupName": "Linting and formatting",
-      "matchPackageNames": [
-        "eslint",
-        "prettier",
-        "lint-staged",
-        "husky",
-        "/^eslint-/",
-        "/^@typescript-eslint//"
-      ],
+      "matchPackageNames": ["oxlint", "prettier", "lint-staged", "husky"],
       "matchUpdateTypes": ["minor", "patch"]
     },
     {
@@ -113,19 +106,6 @@
       "prBodyNotes": [
         "⚠️ **Major Update:** Review breaking changes carefully before merging."
       ]
-    },
-    {
-      "description": "TypeScript major - blocked until @typescript-eslint supports TS 7 (peerDependencies still cap at <6.1.0 as of typescript-eslint 8.66.x)",
-      "matchPackageNames": ["typescript"],
-      "matchUpdateTypes": ["major"],
-      "enabled": false
-    },
-    {
-      "description": "Keep the eslint-plugin-jsx-a11y minimatch override on 3.x - jsx-a11y 6.x calls minimatch as a default-export function, which minimatch 10+ no longer provides, so label-has-associated-control would crash ESLint. Remove this rule (and the override) once jsx-a11y supports minimatch 10+",
-      "matchDepTypes": ["overrides"],
-      "matchPackageNames": ["minimatch"],
-      "matchCurrentValue": "/^\\^3\\./",
-      "enabled": false
     }
   ],
   "vulnerabilityAlerts": {

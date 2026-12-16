@@ -66,7 +66,6 @@ export function SortableTable<T>({
         ? String(av).localeCompare(String(bv))
         : String(bv).localeCompare(String(av))
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, sortKey, sortDir, columns])
 
   const handleSort = (column: Column<T>) => {
