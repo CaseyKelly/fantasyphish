@@ -152,11 +152,18 @@ async function warmUpLogin(prisma: PrismaClient, baseUrl: string) {
 
     console.log(`✓ Warmed up login in ${Date.now() - start}ms`)
   } catch (error) {
-    // Non-fatal: if login is really broken, the tests report it better
+    // Non-fatal: if login is really broken, the tests report it better. But a
+    // green run would hide a warm-up that stopped working (say, a renamed
+    // field), so annotate the CI run.
     console.warn("⚠️  Login warm-up failed:", error)
+    if (process.env.CI) {
+      console.log(
+        "::warning file=tests/global-setup.ts,title=Login warm-up failed::First logins will be slow and may be flaky. See the e2e log."
+      )
+    }
   } finally {
     await prisma.user
-      .deleteMany({ where: { email } })
+      .deleteMany({ where: { username } })
       .catch((error) => console.warn("Could not delete warm-up user:", error))
   }
 }
