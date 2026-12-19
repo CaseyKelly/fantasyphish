@@ -1,4 +1,4 @@
 # For machines that use proto instead of mise. Must equal the Node version in
 # mise.toml, the one CI uses (Renovate bumps both in the same PR). Without this
 # file, proto only sees the "26.x" in package.json and can pick another patch.
-node = "26.15.0"
+node = "26.15.1"
