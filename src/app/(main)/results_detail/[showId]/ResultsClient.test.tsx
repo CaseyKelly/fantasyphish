@@ -104,6 +104,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
 })
 
 async function renderLoaded(isAdmin = false) {
@@ -126,6 +127,15 @@ describe("ResultsClient", () => {
     expect(screen.getByText("7")).toBeInTheDocument()
     expect(screen.getByText("Your Picks")).toBeInTheDocument()
     expect(screen.queryByText("Delete Submission")).toBeNull()
+  })
+
+  it("shows the venue's date to a player a day ahead of it", async () => {
+    vi.stubEnv("TZ", "Pacific/Auckland")
+    const data = results()
+    data.show.showDate = "2025-12-28T00:00:00.000Z"
+    fetchMock.mockResolvedValue(json(data))
+    await renderLoaded()
+    expect(screen.getByText(/December 28, 2025/)).toBeInTheDocument()
   })
 
   it("badges each setlist song from the row of the pick it matched", async () => {

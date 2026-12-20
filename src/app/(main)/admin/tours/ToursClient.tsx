@@ -4,12 +4,12 @@ import { useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
-import { format, parseISO } from "date-fns"
 import { Archive, Play, RefreshCw, Trophy } from "lucide-react"
 import type { TourStatus } from "@prisma/client"
 import type { TourAction } from "@/lib/tour-status"
 import { Card, CardContent } from "@/components/ui/card"
 import { LoadingDonut } from "@/components/LoadingDonut"
+import { parseUTCDate } from "@/lib/date-utils"
 
 export interface TourRow {
   id: string
@@ -60,7 +60,7 @@ const ACTION_BUTTON: Record<
 const PLACE = ["1st", "2nd", "3rd"]
 
 function formatDate(iso: string): string {
-  return format(parseISO(iso.split("T")[0] + "T12:00:00.000Z"), "MMM d, yyyy")
+  return parseUTCDate(iso, "MMM d, yyyy")
 }
 
 /** What the confirm dialog says each step will do. */

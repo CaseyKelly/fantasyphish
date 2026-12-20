@@ -3,7 +3,6 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
-import { format } from "date-fns"
 import {
   Trophy,
   Target,
@@ -20,38 +19,16 @@ import { LiveBadge } from "@/components/LiveBadge"
 import { LoadingDonut } from "@/components/LoadingDonut"
 import { useLiveRefresh } from "@/hooks/useLiveRefresh"
 import { PickOutcomeMark } from "@/components/PickOutcomeMark"
+import { parseUTCDate } from "@/lib/date-utils"
 import { pickRows, type PickOutcome, type PickView } from "@/lib/pick-view"
 
-// Helper to format show dates consistently without timezone issues
+/** A show's date, or "Invalid date" rather than a crash when it has none. */
 function formatShowDate(showDate: Date | string, formatStr: string): string {
-  // Handle Date input and ensure it's valid
-  if (showDate instanceof Date) {
-    if (isNaN(showDate.getTime())) {
-      return "Invalid date"
-    }
-  }
-
-  const dateStr =
-    typeof showDate === "string" ? showDate : showDate.toISOString()
-
-  // Basic validation for string input (expecting an ISO-like value)
-  if (typeof showDate === "string") {
-    const isoDatePrefixPattern = /^\d{4}-\d{2}-\d{2}/
-    if (!isoDatePrefixPattern.test(showDate)) {
-      return "Invalid date"
-    }
-  }
-
-  const datePart = dateStr.split("T")[0] // Extract YYYY-MM-DD
-  // Parse at noon UTC to avoid timezone conversion issues
-  const date = new Date(datePart + "T12:00:00.000Z")
-
-  // Ensure the constructed Date is valid before formatting
-  if (isNaN(date.getTime())) {
+  try {
+    return parseUTCDate(showDate, formatStr)
+  } catch {
     return "Invalid date"
   }
-
-  return format(date, formatStr)
 }
 
 interface Show {

@@ -103,6 +103,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
   Object.defineProperty(window, "location", {
     configurable: true,
     value: originalLocation,
@@ -220,6 +221,16 @@ describe("complete shows", () => {
     expect(
       screen.getByText("August 30, 2025 • 0 submissions")
     ).toBeInTheDocument()
+  })
+
+  it("shows the venue's date to an admin a day ahead of it", () => {
+    vi.stubEnv("TZ", "Pacific/Auckland")
+    render(
+      <CompleteShowsClient
+        initialShows={[row({ showDate: "2025-12-28T00:00:00.000Z" })]}
+      />
+    )
+    expect(screen.getByText(/December 28, 2025/)).toBeInTheDocument()
   })
 
   it("shows when each show becomes final and ticks every second", () => {
@@ -1036,6 +1047,23 @@ describe("tours", () => {
     expect(vi.mocked(confirm).mock.calls[0][0]).toContain(
       "once its first show locks or you close Fall Tour"
     )
+  })
+
+  it("shows tour dates as they are at the venue to an admin a day ahead", () => {
+    vi.stubEnv("TZ", "Pacific/Auckland")
+    render(
+      <ToursClient
+        tours={[
+          row({
+            startDate: "2025-12-28T00:00:00.000Z",
+            endDate: "2025-12-31T00:00:00.000Z",
+          }),
+        ]}
+        activeTourName={null}
+        completedTourName={null}
+      />
+    )
+    expect(screen.getByText(/Dec 28, 2025 – Dec 31, 2025/)).toBeInTheDocument()
   })
 
   it("says so when no tour is upcoming or active", () => {

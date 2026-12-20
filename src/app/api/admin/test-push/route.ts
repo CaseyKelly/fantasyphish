@@ -42,9 +42,10 @@ export async function POST() {
       } else {
         failed++
         if (result.expired) {
+          // deleteMany, so a row that's already gone can't stop the rest
           await withRetry(
             () =>
-              prisma.pushSubscription.delete({
+              prisma.pushSubscription.deleteMany({
                 where: { id: subscription.id },
               }),
             { operationName: "delete expired push subscription" }

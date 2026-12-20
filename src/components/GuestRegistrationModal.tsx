@@ -64,6 +64,12 @@ export function GuestRegistrationModal({
         body: JSON.stringify({ email: formData.email }),
       })
 
+      // A failed check says nothing about whether the account exists
+      if (!checkResponse.ok) {
+        toast.error("Something went wrong. Please try again.")
+        return
+      }
+
       const checkData = await checkResponse.json()
 
       if (!checkData.exists) {

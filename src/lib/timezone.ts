@@ -7,6 +7,8 @@ export const TIMEZONE_MAP: Record<string, string> = {
   DE: "America/New_York",
   FL: "America/New_York", // Most of FL
   GA: "America/New_York",
+  IN: "America/New_York", // Most of IN (not Gary or Evansville)
+  KY: "America/New_York", // Louisville and Lexington (not Bowling Green)
   MA: "America/New_York",
   MD: "America/New_York",
   ME: "America/New_York",
@@ -28,9 +30,7 @@ export const TIMEZONE_MAP: Record<string, string> = {
   AR: "America/Chicago",
   IA: "America/Chicago",
   IL: "America/Chicago",
-  IN: "America/Chicago", // Most of IN
   KS: "America/Chicago",
-  KY: "America/Chicago", // Most of KY
   LA: "America/Chicago",
   MN: "America/Chicago",
   MO: "America/Chicago",

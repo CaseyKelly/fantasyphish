@@ -26,8 +26,12 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: "Show reset successfully",
+      message:
+        result.scoredAfterReset === "no_setlist"
+          ? "Show reset, but not scored: phish.net returned no setlist. Finalize it to try again."
+          : "Show reset successfully",
       submissionsReset: result.submissionsReset,
+      scoredAfterReset: result.scoredAfterReset,
     })
   } catch (error) {
     console.error("[Admin] Reset show error:", error)

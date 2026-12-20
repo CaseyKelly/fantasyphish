@@ -11,6 +11,18 @@ describe("getTimezoneForLocation", () => {
     expect(getTimezoneForLocation("NY")).toBe("America/New_York")
   })
 
+  it("uses Eastern for Indiana and Kentucky, where most of their venues are", () => {
+    expect(getTimezoneForLocation("IN")).toBe("America/New_York")
+    expect(getTimezoneForLocation("KY")).toBe("America/New_York")
+    // Noblesville: 7 PM EDT, not 8
+    expect(
+      getShowLockTime(
+        new Date("2026-08-07T00:00:00Z"),
+        getTimezoneForLocation("IN")
+      ).toISOString()
+    ).toBe("2026-08-07T23:00:00.000Z")
+  })
+
   it("is case-insensitive", () => {
     expect(getTimezoneForLocation("ny")).toBe("America/New_York")
     expect(getTimezoneForLocation("Ny")).toBe("America/New_York")

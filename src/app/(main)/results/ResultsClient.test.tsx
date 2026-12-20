@@ -112,6 +112,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
   Object.defineProperty(window, "location", {
     configurable: true,
     value: originalLocation,
@@ -178,6 +179,24 @@ describe("ResultsClient (results list)", () => {
       "/results_detail/show-a"
     )
     expect(screen.queryByText("Delete")).toBeNull()
+  })
+
+  it("shows the venue's date to a player a day ahead of it", () => {
+    vi.stubEnv("TZ", "Pacific/Auckland")
+    render(
+      <ResultsClient
+        submissions={
+          [
+            submission("a", {}, { showDate: "2025-12-28T00:00:00.000Z" }),
+            submission("b", {}, { showDate: new Date("2025-12-29T00:00:00Z") }),
+          ] as never
+        }
+        stats={stats}
+        isAdmin={false}
+      />
+    )
+    expect(screen.getByText("Dec 28, 2025")).toBeInTheDocument()
+    expect(screen.getByText("Dec 29, 2025")).toBeInTheDocument()
   })
 
   it("refreshes while a show is in progress, not once every show is final", () => {

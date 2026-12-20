@@ -281,6 +281,7 @@ npx tsx scripts/sync-tours.ts 2024
    - Updates `timesPlayed` (total performances)
    - Updates `gap` (shows since last played)
    - Updates `lastPlayed` (date of last performance)
+   - Skips a song that fails to save. The run fails if none saved or the database can't be reached
 
 3. Enables "played X shows ago" display in song picker
 

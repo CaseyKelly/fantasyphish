@@ -120,9 +120,11 @@ export async function sendPickReminders(options?: {
           result.pushFailed++
           result.errors.push(`${user.email} (push): ${pushResult.error}`)
           if (pushResult.expired) {
+            // deleteMany: the player may have just turned notifications off,
+            // and a row that's already gone mustn't stop the run
             await withRetry(
               () =>
-                prisma.pushSubscription.delete({
+                prisma.pushSubscription.deleteMany({
                   where: { id: subscription.id },
                 }),
               { operationName: "delete expired push subscription" }
