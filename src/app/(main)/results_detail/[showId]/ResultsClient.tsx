@@ -43,9 +43,7 @@ export default function ResultsClient({
   const [showNotesOpen, setShowNotesOpen] = useState(false)
   const { show, signedIn, submission, pickView, setlist } = results
 
-  const handleDeleteSubmission = async () => {
-    if (!submission) return
-
+  const handleDeleteSubmission = async (submissionId: string) => {
     const confirmed = confirm(
       `Are you sure you want to delete this submission for ${show.venue}? This action cannot be undone.`
     )
@@ -56,7 +54,7 @@ export default function ResultsClient({
 
     try {
       const response = await fetch(
-        `/api/admin/delete-submission/${submission.id}`,
+        `/api/admin/delete-submission/${submissionId}`,
         {
           method: "DELETE",
         }
@@ -326,7 +324,7 @@ export default function ResultsClient({
             </h2>
             {isAdmin && submission && (
               <button
-                onClick={handleDeleteSubmission}
+                onClick={() => handleDeleteSubmission(submission.id)}
                 disabled={deletingSubmission}
                 className="inline-flex items-center gap-2 px-3 py-2 text-sm text-red-400 hover:text-red-300 transition-all disabled:opacity-50 disabled:cursor-not-allowed border-2 border-red-500/30 hover:border-red-500/50 rounded-lg"
                 title="Delete this submission"
