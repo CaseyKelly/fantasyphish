@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { safeCallbackPath } from "./callback-path"
+import { safeCallbackPath } from "@/lib/callback-path"
 
 const ORIGIN = "https://fantasyphish.com"
 

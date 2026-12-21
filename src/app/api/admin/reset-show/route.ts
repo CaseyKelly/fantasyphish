@@ -3,6 +3,18 @@ import { requireAdmin } from "@/lib/require-admin"
 import { resetShow } from "@/lib/show-scoring"
 import { isShowId } from "@/lib/show-id"
 
+type ResetResult = NonNullable<Awaited<ReturnType<typeof resetShow>>>
+
+function resetMessage(scored: ResetResult["scoredAfterReset"]): string {
+  if (scored === "no_setlist") {
+    return "Show reset, but not scored: phish.net returned no setlist. Finalize it to try again."
+  }
+  if (scored === "failed") {
+    return "Show reset, but scoring it again failed. Finalize it to try again."
+  }
+  return "Show reset successfully"
+}
+
 export async function POST(request: NextRequest) {
   try {
     const guard = await requireAdmin()
@@ -26,10 +38,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message:
-        result.scoredAfterReset === "no_setlist"
-          ? "Show reset, but not scored: phish.net returned no setlist. Finalize it to try again."
-          : "Show reset successfully",
+      message: resetMessage(result.scoredAfterReset),
       submissionsReset: result.submissionsReset,
       scoredAfterReset: result.scoredAfterReset,
     })

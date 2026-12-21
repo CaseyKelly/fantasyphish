@@ -473,6 +473,19 @@ describe("resetShow", () => {
         scoredAfterReset: "no_setlist",
       })
     })
+
+    it("reports scoring that throws as failed, since the reset is already saved", async () => {
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {})
+      getSetlistMock.mockRejectedValue(new Error("phish.net is down"))
+
+      expect(await resetShow("show-1")).toEqual({
+        submissionsReset: 2,
+        scoredAfterReset: "failed",
+      })
+      expect(db.$transaction).toHaveBeenCalledTimes(1)
+      expect(logged).toHaveBeenCalled()
+      logged.mockRestore()
+    })
   })
 })
 

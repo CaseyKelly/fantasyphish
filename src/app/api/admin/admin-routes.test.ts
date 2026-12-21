@@ -372,6 +372,14 @@ describe("POST /api/admin/reset-show", () => {
     expect((await res.json()).message).toContain(
       "phish.net returned no setlist"
     )
+
+    vi.mocked(resetShowLib).mockResolvedValue({
+      submissionsReset: 2,
+      scoredAfterReset: "failed",
+    })
+    const failed = await resetShow(post("/x", { showId: "s" }))
+    expect(failed.status).toBe(200)
+    expect((await failed.json()).message).toContain("scoring it again failed")
   })
 
   it("returns the error message on failure", async () => {

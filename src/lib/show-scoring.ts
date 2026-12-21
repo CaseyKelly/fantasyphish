@@ -333,12 +333,13 @@ async function scoreAndSaveShow(
  * With its setlist gone, a show more than 24 hours past its lock time counts
  * as stalled, which the cron skips. So that one is scored here, right after
  * the reset, and made final: left live, it would be the current show.
- * `scoredAfterReset` says how that went, null when it's the cron's job. If it
- * fails, the reset still stands and the show can be finalized.
+ * `scoredAfterReset` says how that went, null when it's the cron's job. The
+ * reset has already been saved by then, so scoring that throws is reported as
+ * "failed" rather than thrown: the reset stands and the show can be finalized.
  */
 export async function resetShow(showId: string): Promise<{
   submissionsReset: number
-  scoredAfterReset: ScoreShowResult["status"] | null
+  scoredAfterReset: ScoreShowResult["status"] | "failed" | null
 } | null> {
   const show = await prisma.show.findUnique({
     where: { id: showId },
@@ -371,9 +372,18 @@ export async function resetShow(showId: string): Promise<{
     lockTime: show.lockTime,
     hasSetlist: false,
   })
-  const scoredAfterReset = cronSkipsIt
-    ? (await scoreShow(showId, { finalize: true })).status
-    : null
+  if (!cronSkipsIt) {
+    return { submissionsReset: submissions.count, scoredAfterReset: null }
+  }
 
-  return { submissionsReset: submissions.count, scoredAfterReset }
+  try {
+    const { status } = await scoreShow(showId, { finalize: true })
+    return { submissionsReset: submissions.count, scoredAfterReset: status }
+  } catch (error) {
+    console.error(
+      `[Admin] Scoring show ${show.id} after its reset failed:`,
+      error
+    )
+    return { submissionsReset: submissions.count, scoredAfterReset: "failed" }
+  }
 }
