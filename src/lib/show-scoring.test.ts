@@ -418,11 +418,16 @@ describe("resetShow", () => {
   })
 
   it("clears every pick, submission and the show in one transaction", async () => {
-    db.show.findUnique.mockResolvedValue({ id: "show-1" })
+    db.show.findUnique.mockResolvedValue({ id: "show-1", lockTime: NOW })
     db.pick.updateMany.mockResolvedValue({ count: 26 })
     db.submission.updateMany.mockResolvedValue({ count: 2 })
 
-    expect(await resetShow("show-1")).toEqual({ submissionsReset: 2 })
+    expect(await resetShow("show-1")).toEqual({
+      submissionsReset: 2,
+      scoredAfterReset: null,
+    })
+    // Still within the cron's reach, so scoring is left to its next run
+    expect(getSetlistMock).not.toHaveBeenCalled()
 
     expect(db.$transaction).toHaveBeenCalledTimes(1)
     expect(db.pick.updateMany).toHaveBeenCalledWith({
@@ -436,6 +441,50 @@ describe("resetShow", () => {
     expect(db.show.update.mock.calls[0][0]).toMatchObject({
       where: { id: "show-1" },
       data: { lastSongAt: null, isComplete: false, fetchedAt: null },
+    })
+  })
+
+  describe("a show the cron no longer checks, over a day past its lock time", () => {
+    const longLocked = new Date(NOW.getTime() - 25 * 60 * 60 * 1000)
+
+    beforeEach(() => {
+      db.show.findUnique
+        .mockResolvedValueOnce({ id: "show-1", lockTime: longLocked })
+        .mockResolvedValueOnce(makeShow({ lockTime: longLocked }))
+      db.submission.updateMany.mockResolvedValue({ count: 2 })
+    })
+
+    it("is scored and made final again, so it's never the current show", async () => {
+      getSetlistMock.mockResolvedValue(set1Only)
+      expect(await resetShow("show-1")).toEqual({
+        submissionsReset: 2,
+        scoredAfterReset: "final",
+      })
+      const updates = db.show.update.mock.calls.map((c) => c[0].data)
+      expect(updates[0]).toMatchObject({ isComplete: false, lastSongAt: null })
+      expect(updates[1].setlistJson).toEqual(set1Only)
+      expect(updates.at(-1)).toMatchObject({ isComplete: true })
+    })
+
+    it("says so when phish.net has no setlist", async () => {
+      getSetlistMock.mockResolvedValue(null)
+      expect(await resetShow("show-1")).toEqual({
+        submissionsReset: 2,
+        scoredAfterReset: "no_setlist",
+      })
+    })
+
+    it("reports scoring that throws as failed, since the reset is already saved", async () => {
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {})
+      getSetlistMock.mockRejectedValue(new Error("phish.net is down"))
+
+      expect(await resetShow("show-1")).toEqual({
+        submissionsReset: 2,
+        scoredAfterReset: "failed",
+      })
+      expect(db.$transaction).toHaveBeenCalledTimes(1)
+      expect(logged).toHaveBeenCalled()
+      logged.mockRestore()
     })
   })
 })

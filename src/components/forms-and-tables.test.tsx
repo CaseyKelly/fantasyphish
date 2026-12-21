@@ -174,6 +174,20 @@ describe("GuestRegistrationModal", () => {
       expect(signInWithRetry).not.toHaveBeenCalled()
     })
 
+    it("doesn't call a failed account check a missing account", async () => {
+      fetchMock.mockResolvedValue(json({ error: "Internal error" }, false))
+      renderModal()
+      switchToSignIn()
+      await submit()
+      expect(toast.error).toHaveBeenCalledWith(
+        "Something went wrong. Please try again."
+      )
+      expect(signInWithRetry).not.toHaveBeenCalled()
+      expect(
+        screen.getByRole("button", { name: "Sign In & Save Picks" })
+      ).toBeEnabled()
+    })
+
     it("reports a rate-limited sign-in", async () => {
       fetchMock.mockResolvedValue(json({ exists: true, verified: true }))
       vi.mocked(signInWithRetry).mockResolvedValue({

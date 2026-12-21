@@ -197,6 +197,32 @@ describe("LoginClient", () => {
     expect(refresh).toHaveBeenCalled()
   })
 
+  it("never follows a callback URL to another site", async () => {
+    setParams("callbackUrl=https://evil.example/login")
+    fetchMock.mockResolvedValue(json({ exists: true, verified: true }))
+    vi.mocked(signInWithRetry).mockResolvedValueOnce({ ok: true } as never)
+    render(<LoginClient />)
+    fill()
+    await submit("Sign In")
+    expect(push).toHaveBeenCalledWith("/picks")
+  })
+
+  it("doesn't call a failed account check a missing account", async () => {
+    fetchMock.mockResolvedValue({
+      ok: false,
+      status: 500,
+      json: async () => ({ error: "Internal server error" }),
+    })
+    render(<LoginClient />)
+    fill()
+    await submit("Sign In")
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Something went wrong. Please try again."
+    )
+    expect(screen.getByRole("button", { name: "Sign In" })).toBeEnabled()
+    expect(signInWithRetry).not.toHaveBeenCalled()
+  })
+
   it("explains a rate-limited sign-in", async () => {
     fetchMock.mockResolvedValue(json({ exists: true, verified: true }))
     vi.mocked(signInWithRetry).mockResolvedValueOnce({

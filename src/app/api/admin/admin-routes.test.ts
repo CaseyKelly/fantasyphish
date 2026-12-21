@@ -348,14 +348,38 @@ describe("POST /api/admin/reset-show", () => {
   })
 
   it("resets the show", async () => {
-    vi.mocked(resetShowLib).mockResolvedValue({ submissionsReset: 2 })
+    vi.mocked(resetShowLib).mockResolvedValue({
+      submissionsReset: 2,
+      scoredAfterReset: null,
+    })
     const json = await (await resetShow(post("/x", { showId: "s" }))).json()
     expect(json).toEqual({
       success: true,
       message: "Show reset successfully",
       submissionsReset: 2,
+      scoredAfterReset: null,
     })
     expect(resetShowLib).toHaveBeenCalledWith("s")
+  })
+
+  it("says when an old show could not be scored after the reset", async () => {
+    vi.mocked(resetShowLib).mockResolvedValue({
+      submissionsReset: 2,
+      scoredAfterReset: "no_setlist",
+    })
+    const res = await resetShow(post("/x", { showId: "s" }))
+    expect(res.status).toBe(200)
+    expect((await res.json()).message).toContain(
+      "phish.net returned no setlist"
+    )
+
+    vi.mocked(resetShowLib).mockResolvedValue({
+      submissionsReset: 2,
+      scoredAfterReset: "failed",
+    })
+    const failed = await resetShow(post("/x", { showId: "s" }))
+    expect(failed.status).toBe(200)
+    expect((await failed.json()).message).toContain("scoring it again failed")
   })
 
   it("returns the error message on failure", async () => {
@@ -634,7 +658,7 @@ describe("POST /api/admin/test-push", () => {
       sent: 1,
       failed: 2,
     })
-    expect(db.pushSubscription.delete).toHaveBeenCalledWith({
+    expect(db.pushSubscription.deleteMany).toHaveBeenCalledWith({
       where: { id: "b" },
     })
   })
@@ -659,7 +683,9 @@ describe("POST /api/admin/test-push", () => {
 describe("POST /api/admin/test-reminders", () => {
   it("sends reminders to everyone, or just the admin on a dry run", async () => {
     vi.mocked(sendPickReminders).mockResolvedValue({ sent: 1 } as never)
-    expect(await (await testReminders(post("/x", {}))).json()).toEqual({
+    expect(
+      await (await testReminders(post("/x", { dryRunSelf: false }))).json()
+    ).toEqual({
       success: true,
       sent: 1,
     })
@@ -669,9 +695,17 @@ describe("POST /api/admin/test-reminders", () => {
     expect(sendPickReminders).toHaveBeenLastCalledWith({
       dryRunUserId: "admin-1",
     })
+  })
 
-    await testReminders(makeRequest("/x", { method: "POST" }))
-    expect(sendPickReminders).toHaveBeenLastCalledWith(undefined)
+  it.each([
+    ["no body", () => makeRequest("/x", { method: "POST" })],
+    ["malformed JSON", () => post("/x", "{bad")],
+    ["an empty object", () => post("/x", {})],
+    ["a non-boolean", () => post("/x", { dryRunSelf: "true" })],
+  ])("sends to nobody when given %s", async (_label, request) => {
+    vi.mocked(sendPickReminders).mockClear()
+    expect((await testReminders(request())).status).toBe(400)
+    expect(sendPickReminders).not.toHaveBeenCalled()
   })
 
   it("dry-runs to the admin, not the player they're impersonating", async () => {
@@ -684,11 +718,10 @@ describe("POST /api/admin/test-reminders", () => {
 
   it("returns the error message on failure", async () => {
     vi.mocked(sendPickReminders).mockRejectedValueOnce(new Error("bad"))
-    expect((await (await testReminders(post("/x", {}))).json()).error).toBe(
-      "bad"
-    )
+    const send = () => testReminders(post("/x", { dryRunSelf: true }))
+    expect((await (await send()).json()).error).toBe("bad")
     vi.mocked(sendPickReminders).mockRejectedValueOnce(0)
-    expect((await (await testReminders(post("/x", {}))).json()).error).toBe(
+    expect((await (await send()).json()).error).toBe(
       "Test reminder send failed"
     )
   })

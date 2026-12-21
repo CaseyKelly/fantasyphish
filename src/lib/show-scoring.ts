@@ -13,6 +13,7 @@ import { lockTimePassedWhere } from "@/lib/show-lock"
 import {
   finalAt,
   hasEncore,
+  isPastSetlistWait,
   isReadyToFinalize,
   nextLastSongAt,
 } from "@/lib/show-state"
@@ -328,13 +329,21 @@ async function scoreAndSaveShow(
  * so scoring starts over on the next run. All or nothing. The only way a
  * final show stops being final. Achievements already earned stay. Returns
  * null for an unknown show.
+ *
+ * With its setlist gone, a show more than 24 hours past its lock time counts
+ * as stalled, which the cron skips. So that one is scored here, right after
+ * the reset, and made final: left live, it would be the current show.
+ * `scoredAfterReset` says how that went, null when it's the cron's job. The
+ * reset has already been saved by then, so scoring that throws is reported as
+ * "failed" rather than thrown: the reset stands and the show can be finalized.
  */
-export async function resetShow(
-  showId: string
-): Promise<{ submissionsReset: number } | null> {
+export async function resetShow(showId: string): Promise<{
+  submissionsReset: number
+  scoredAfterReset: ScoreShowResult["status"] | "failed" | null
+} | null> {
   const show = await prisma.show.findUnique({
     where: { id: showId },
-    select: { id: true },
+    select: { id: true, lockTime: true },
   })
   if (!show) return null
 
@@ -359,5 +368,22 @@ export async function resetShow(
     }),
   ])
 
-  return { submissionsReset: submissions.count }
+  const cronSkipsIt = isPastSetlistWait({
+    lockTime: show.lockTime,
+    hasSetlist: false,
+  })
+  if (!cronSkipsIt) {
+    return { submissionsReset: submissions.count, scoredAfterReset: null }
+  }
+
+  try {
+    const { status } = await scoreShow(showId, { finalize: true })
+    return { submissionsReset: submissions.count, scoredAfterReset: status }
+  } catch (error) {
+    console.error(
+      `[Admin] Scoring show ${show.id} after its reset failed:`,
+      error
+    )
+    return { submissionsReset: submissions.count, scoredAfterReset: "failed" }
+  }
 }

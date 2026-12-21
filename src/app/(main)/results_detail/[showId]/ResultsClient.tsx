@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Card } from "@/components/ui/card"
 import { LoadingDonut } from "@/components/LoadingDonut"
-import { format, parseISO } from "date-fns"
+import { format } from "date-fns"
 import { Trash2, ScrollText, ChevronDown } from "lucide-react"
 import { useLiveRefresh } from "@/hooks/useLiveRefresh"
 import { PickOutcomeMark } from "@/components/PickOutcomeMark"
@@ -12,6 +12,7 @@ import type { ShowStatus } from "@/lib/show-state"
 import type { PickOutcome, PickRow, PickView } from "@/lib/pick-view"
 import type { SetlistView, SetlistViewSong } from "@/lib/setlist-matching"
 import { POINTS } from "@/lib/pick-rules"
+import { parseUTCDate } from "@/lib/date-utils"
 
 interface Submission {
   id: string
@@ -171,11 +172,6 @@ export default function ResultsClient({ showId, isAdmin }: ResultsClientProps) {
   }
 
   const { show, pickView, setlist } = data
-  // Parse as UTC to avoid timezone conversion issues
-  // The showDate is stored as UTC midnight (e.g., "2025-07-23T00:00:00.000Z")
-  // We need to display it as the actual show date, not convert to local timezone
-  const showDateStr = show.showDate.split("T")[0] // Extract YYYY-MM-DD from ISO string
-  const showDate = parseISO(showDateStr + "T12:00:00.000Z") // Parse at noon UTC to avoid timezone issues
   const isLive = show.status === "live"
 
   // Group setlist by set
@@ -228,7 +224,8 @@ export default function ResultsClient({ showId, isAdmin }: ResultsClientProps) {
         <h1 className="text-3xl font-bold font-display text-white">Results</h1>
         <p className="text-slate-400">
           {show.venue} • {show.city}
-          {show.state && `, ${show.state}`} • {format(showDate, "MMMM d, yyyy")}
+          {show.state && `, ${show.state}`} •{" "}
+          {parseUTCDate(show.showDate, "MMMM d, yyyy")}
         </p>
       </div>
 

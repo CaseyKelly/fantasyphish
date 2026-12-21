@@ -11,6 +11,7 @@ import { DonutLogo } from "@/components/DonutLogo"
 import { LoadingDonut } from "@/components/LoadingDonut"
 import { signInWithRetry } from "@/lib/auth-client"
 import { RATE_LIMITED_CODE } from "@/lib/auth-errors"
+import { safeCallbackPath } from "@/lib/callback-path"
 
 // Map NextAuth error codes to friendly messages
 function getErrorMessage(errorCode: string | null) {
@@ -40,7 +41,7 @@ function getErrorMessage(errorCode: string | null) {
 function LoginForm() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const callbackUrl = searchParams.get("callbackUrl") || "/picks"
+  const callbackUrl = searchParams.get("callbackUrl")
   const verified = searchParams.get("verified")
   const authError = searchParams.get("error")
 
@@ -78,6 +79,12 @@ function LoginForm() {
         body: JSON.stringify({ email }),
       })
 
+      // A failed check says nothing about whether the account exists
+      if (!checkResponse.ok) {
+        setError("Something went wrong. Please try again.")
+        return
+      }
+
       const checkData = await checkResponse.json()
 
       if (!checkData.exists) {
@@ -103,7 +110,7 @@ function LoginForm() {
       } else if (result?.error) {
         setError("Incorrect password. Please try again.")
       } else {
-        router.push(callbackUrl)
+        router.push(safeCallbackPath(callbackUrl, window.location.origin))
         router.refresh()
       }
     } catch {

@@ -135,8 +135,10 @@ describe("sendPickReminders", () => {
       "a@x.com (push): gone",
       "a@x.com (push): 500",
     ])
-    expect(db.pushSubscription.delete).toHaveBeenCalledTimes(1)
-    expect(db.pushSubscription.delete).toHaveBeenCalledWith({
+    // deleteMany, so a subscription that's already gone can't stop the run
+    expect(db.pushSubscription.delete).not.toHaveBeenCalled()
+    expect(db.pushSubscription.deleteMany).toHaveBeenCalledTimes(1)
+    expect(db.pushSubscription.deleteMany).toHaveBeenCalledWith({
       where: { id: "ps-1" },
     })
     expect(emailMock.mock.calls[0][1].lockTime).toEqual(show.lockTime)

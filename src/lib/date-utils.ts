@@ -71,14 +71,6 @@ export function getHourInTimezone(date: Date, timezone: string): number {
  */
 export function parseUTCDate(isoDateString: string): Date
 /**
- * Parse an ISO date string and format it
- *
- * @param isoDateString - ISO date string (e.g., "2025-12-28T00:00:00.000Z")
- * @param formatStr - Format string for date-fns format function
- * @returns Formatted date string
- */
-export function parseUTCDate(isoDateString: string, formatStr: string): string
-/**
  * Parse a Date object to a Date object in UTC
  *
  * @param date - Date object
@@ -86,13 +78,13 @@ export function parseUTCDate(isoDateString: string, formatStr: string): string
  */
 export function parseUTCDate(date: Date): Date
 /**
- * Parse a Date object and format it
+ * Parse a Date object or ISO date string and format it
  *
- * @param date - Date object
+ * @param date - Date object or ISO date string (e.g., "2025-12-28T00:00:00.000Z")
  * @param formatStr - Format string for date-fns format function
  * @returns Formatted date string
  */
-export function parseUTCDate(date: Date, formatStr: string): string
+export function parseUTCDate(date: Date | string, formatStr: string): string
 export function parseUTCDate(
   dateInput: string | Date,
   formatStr?: string

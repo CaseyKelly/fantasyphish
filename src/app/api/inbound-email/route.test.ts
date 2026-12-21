@@ -127,6 +127,13 @@ describe("POST /api/inbound-email", () => {
     expect(res.status).toBe(500)
   })
 
+  it("refuses everything in production without a webhook secret", async () => {
+    vi.stubEnv("VERCEL_ENV", "production")
+    expect((await post(received, svix)).status).toBe(503)
+    expect(resend.get).not.toHaveBeenCalled()
+    expect(resend.send).not.toHaveBeenCalled()
+  })
+
   describe("with a webhook secret", () => {
     beforeEach(() => {
       vi.stubEnv("RESEND_WEBHOOK_SECRET", "whsec")

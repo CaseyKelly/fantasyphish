@@ -3,10 +3,10 @@
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
-import { format, parseISO } from "date-fns"
 import { CheckCircle2 } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { LoadingDonut } from "@/components/LoadingDonut"
+import { parseUTCDate } from "@/lib/date-utils"
 import { finalAt, isPastSetlistWait } from "@/lib/show-state"
 
 interface ShowRow {
@@ -130,9 +130,6 @@ export default function CompleteShowsClient({
     <div className="space-y-3">
       {shows.map((show) => {
         const status = getStatus(show, now)
-        const showDate = parseISO(
-          show.showDate.split("T")[0] + "T12:00:00.000Z"
-        )
 
         return (
           <Card key={show.id} className="border-2 border-[#4a6b7d]/60">
@@ -144,8 +141,9 @@ export default function CompleteShowsClient({
                   {show.state && `, ${show.state}`}
                 </div>
                 <div className="text-sm text-slate-400">
-                  {format(showDate, "MMMM d, yyyy")} • {show.submissionCount}{" "}
-                  submission{show.submissionCount === 1 ? "" : "s"}
+                  {parseUTCDate(show.showDate, "MMMM d, yyyy")} •{" "}
+                  {show.submissionCount} submission
+                  {show.submissionCount === 1 ? "" : "s"}
                 </div>
                 <div className={`text-sm mt-1 font-medium ${status.tone}`}>
                   {status.label}

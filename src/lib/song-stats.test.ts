@@ -114,8 +114,9 @@ describe("syncSongStats", () => {
     db.song.upsert
       .mockRejectedValueOnce("not an Error")
       .mockRejectedValue(new Error("constraint"))
+      .mockResolvedValueOnce({})
 
-    expect(await syncSongStats()).toEqual({ updated: 0, errors: 7, total: 7 })
+    expect(await syncSongStats()).toEqual({ updated: 1, errors: 6, total: 7 })
     // Only the first 5 errors are logged, each with its message
     expect(console.error).toHaveBeenCalledTimes(5)
     expect(console.error).toHaveBeenNthCalledWith(
@@ -125,9 +126,47 @@ describe("syncSongStats", () => {
     )
     expect(console.error).toHaveBeenNthCalledWith(
       2,
-      "[Sync Song Stats] Error updating s1:",
+      "[Sync Song Stats] Error updating s2:",
       "constraint"
     )
+  })
+
+  describe("when the database is failing", () => {
+    const threeSongs = Array.from({ length: 3 }, (_, i) => ({
+      song: `S${i}`,
+      slug: `s${i}`,
+      artist: "Phish",
+      last_played: "",
+      times_played: 1,
+      gap: 0,
+    }))
+
+    it("fails the run when not one song could be saved", async () => {
+      songs(threeSongs)
+      db.song.upsert.mockRejectedValue(new Error("constraint"))
+      await expect(syncSongStats()).rejects.toThrow(
+        "None of the 3 songs could be saved"
+      )
+    })
+
+    it("stops at once when the database can't be reached", async () => {
+      vi.useFakeTimers()
+      try {
+        songs(threeSongs)
+        db.song.upsert
+          .mockResolvedValueOnce({})
+          .mockRejectedValue(new Error("Can't reach database server"))
+        const run = expect(syncSongStats()).rejects.toThrow(
+          "Can't reach database server"
+        )
+        await vi.runAllTimersAsync()
+        await run
+        // The first song, then three tries at the second, never the third
+        expect(db.song.upsert).toHaveBeenCalledTimes(4)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
   })
 
   it.each([

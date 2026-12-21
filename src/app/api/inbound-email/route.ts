@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { Resend } from "resend"
+import { isProduction } from "@/lib/env"
 
 const resend = new Resend(process.env.RESEND_API_KEY)
 
@@ -10,9 +11,19 @@ const FORWARD_TO_EMAIL =
 export async function POST(request: NextRequest) {
   try {
     const body = await request.text()
+
+    // Without the secret nothing can be verified, and this forwards whatever
+    // it's sent. Only local and preview runs may skip the check.
+    if (!process.env.RESEND_WEBHOOK_SECRET && isProduction()) {
+      console.error("RESEND_WEBHOOK_SECRET is not set; refusing inbound email")
+      return NextResponse.json(
+        { error: "Webhook is not configured" },
+        { status: 503 }
+      )
+    }
+
     const event = JSON.parse(body)
 
-    // Verify webhook signature (optional but recommended for production)
     if (process.env.RESEND_WEBHOOK_SECRET) {
       const svixId = request.headers.get("svix-id")
       const svixTimestamp = request.headers.get("svix-timestamp")
