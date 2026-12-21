@@ -33,6 +33,14 @@ export interface PickView {
   totalPoints: number | null
 }
 
+/** The view of a player with no submission for the show. */
+export const EMPTY_PICK_VIEW: PickView = {
+  openers: [],
+  encore: null,
+  regulars: [],
+  totalPoints: null,
+}
+
 /** The fields of a saved pick the view needs. */
 export interface ViewablePick {
   id: string

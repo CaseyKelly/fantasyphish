@@ -1,89 +1,26 @@
 import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
-import { isAdmin } from "@/lib/admin"
-import { prisma } from "@/lib/prisma"
-import { setlistView } from "@/lib/setlist-matching"
-import { pickView } from "@/lib/pick-view"
-import { withRetry } from "@/lib/db-retry"
-import { clockShowStatus } from "@/lib/show-lock"
+import { loadShowResults } from "@/lib/show-results"
 
+/**
+ * A show's results for whoever asks, signed in or not: the same data the
+ * results page loads with (see `loadShowResults()`), for its refresh and the
+ * picker's locked panel.
+ */
 export async function GET(
-  request: NextRequest,
+  _request: NextRequest,
   { params }: { params: Promise<{ showId: string }> }
 ) {
   try {
     const session = await auth()
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
-
     const { showId } = await params
-    const { searchParams } = new URL(request.url)
-    const submissionId = searchParams.get("submissionId")
 
-    // Only admins can look up a submission by id
-    if (submissionId && !isAdmin(session)) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 })
-    }
-
-    // Get show with submission(s)
-    const show = await withRetry(
-      () =>
-        prisma.show.findUnique({
-          where: { id: showId },
-          include: {
-            submissions: {
-              where: submissionId
-                ? { id: submissionId } // Admin viewing specific submission
-                : { userId: session.user.id }, // User viewing their own
-              include: {
-                // pickView() puts them in slot order
-                picks: { include: { song: true } },
-                user: {
-                  // Include user info for admin context
-                  select: { username: true },
-                },
-              },
-            },
-          },
-        }),
-      { operationName: "find show results" }
-    )
-
-    if (!show) {
+    const results = await loadShowResults(showId, session?.user?.id ?? null)
+    if (!results) {
       return NextResponse.json({ error: "Show not found" }, { status: 404 })
     }
 
-    const submission = show.submissions[0]
-
-    if (!submission) {
-      return NextResponse.json(
-        { error: "No submission found for this show" },
-        { status: 404 }
-      )
-    }
-
-    return NextResponse.json({
-      show: {
-        id: show.id,
-        venue: show.venue,
-        city: show.city,
-        state: show.state,
-        showDate: show.showDate,
-        setCount: show.setCount,
-        lockTime: show.lockTime,
-        lastScoredAt: show.lastScoredAt,
-        // Clock-only lock: never calls phish.net
-        status: clockShowStatus(show),
-      },
-      submission: {
-        id: submission.id,
-        username: submission.user.username, // Include username for admin context
-      },
-      pickView: pickView(submission, show),
-      // Each setlist song carries the id of the pick that matched it
-      setlist: setlistView(show.setlistJson, submission.picks),
-    })
+    return NextResponse.json(results)
   } catch (error) {
     console.error("Error fetching results:", error)
     return NextResponse.json(

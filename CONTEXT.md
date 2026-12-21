@@ -112,6 +112,12 @@ _Avoid_: Unscored (a scored pick can still be pending), open (that's a show)
 A pick that hasn't been played and can no longer earn its full points: an opener pick once its set opened with another song or the show moved past it, any other pick once the show is final. A missed opener pick still earns 1 point if it's played later.
 _Avoid_: Wrong, incorrect
 
+### Results
+
+**Show results**:
+What one show's results page shows anyone who opens it: the show's status, its setlist and notes, and the visitor's own picks if they made any. Someone signed out, or without picks, sees the same page with no picks. It shows only what's saved, never asking phish.net.
+_Avoid_: Show detail, results detail
+
 ### Stats
 
 **Counted**:

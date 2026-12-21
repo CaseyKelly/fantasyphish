@@ -155,16 +155,26 @@ Which setlist song each pick matches (terms are defined in `CONTEXT.md`). Scorin
 - `songsInPlayOrder()` - A setlist's songs by set (encore last), then position
 - `matchPick()` - Where a pick was played: its slot when it landed there (the first song of the picked set, or the encore), else its first play, else null
 - `parseSetlist()` - Each set's opener, the encore songs and every song, for scoring and logs
-- `setlistView()` - A saved setlist ready to show (HTML stripped, play order), each song carrying the `pickId` of the pick that matched it. The results API, `/leaderboard` and `/leaderboard/[tourId]` all use it; the results page only draws what the server matched, labelling each song from that pick's row in the pick view
+- `setlistView()` - A saved setlist ready to show: HTML stripped, grouped into named sets in play order ("Set 1", "Encore", "Encore 2"), each song carrying the `pickId` of the pick that matched it. Show results, `/leaderboard` and `/leaderboard/[tourId]` all use it; pages only draw what the server named and matched, labelling each song from that pick's row in the pick view
 
 ### Pick View (`src/lib/pick-view.ts`)
 
-How a player's picks for one show are doing, built on the server for every page that shows them (`/api/results`, `/results`, the picker's locked panel through `loadPicker()`, the leaderboard's per-show picks, `/submissions`). Pages draw it and never read `wasPlayed` or `pointsEarned` themselves. Why the pick pages share this rather than a page component is in `docs/adr/0002-pick-pages-share-the-pick-view-not-a-page.md`:
+How a player's picks for one show are doing, built on the server for every page that shows them (show results, `/results`, the picker's locked panel through `loadPicker()`, the leaderboard's per-show picks, `/submissions`). Pages draw it and never read `wasPlayed` or `pointsEarned` themselves. Why the pick pages share this rather than a page component is in `docs/adr/0002-pick-pages-share-the-pick-view-not-a-page.md`:
 
 - `pickView(submission, show)` - `{ openers, encore, regulars, totalPoints }`: openers in set order, the encore (or null), regular picks by name. Each row is `{ id, songName, label, outcome, points }`, its outcome pending, missed, played or slotHit from what scoring stored. Needs no setlist
 - `pickRows()` - Every row of a view, for counts
 - `<PickOutcomeMark outcome points />` (`src/components/PickOutcomeMark.tsx`) - How every page draws an outcome (○ pending, ✗ missed, ✓ played or slot hit, with the points), with a screen reader label
 - `useLiveRefresh(refetch, active)` (`src/hooks/useLiveRefresh.ts`) - Refetches every minute and when the player comes back to the tab, while `active` (a show isn't final yet). `/results`, `/results_detail` and the picker's locked panel use it
+
+### Show Results (`src/lib/show-results.ts`)
+
+What one show's results page (`/results_detail/[showId]`) shows whoever opens it (terms are defined in `CONTEXT.md`). The page is public: signed out, or without picks, it is the same page with no picks.
+
+- `loadShowResults(showId, userId)` - The show with its status (`clockShowStatus()`), whether the visitor is signed in, their own submission and pick view (`EMPTY_PICK_VIEW` when they have none, or `userId` is null) and the setlist with their picks matched. Null for an unknown show. Reads only the database, never phish.net
+- The page loads its first view on the server with it and 404s for an unknown show. `GET /api/results/[showId]` returns the same data to anyone, for the page's refresh and the picker's locked panel. Having no picks is not an error: it 404s only for an unknown show
+- The page always shows the visitor's own picks, whoever's leaderboard row they came from. Nothing takes another player's id, so an admin sees someone else's picks only by impersonating them
+- The page draws whatever the last answer said, so it never decides who is signed in. Without picks the picks card links to sign in (signed out) or to the picker (signed in, picks still open), or says the player made none. A sign-in link carries a `callbackUrl` back to the picker while picks are open, else back to the page
+- A player whose session ends mid-show sees the sign-in link in place of their picks at the next refresh, and the page keeps following the show. The picker's locked panel has no signed-out view, so it keeps the picks it has and takes only the status
 
 ### Progressive Scoring Cron (`/api/score/route.ts`)
 
@@ -195,7 +205,7 @@ A tour moves forward only: **Upcoming** (`FUTURE`, synced from phish.net) → **
 
 A show is **Live** once it has started and isn't final, and **Final** once its results won't change (`Show.isComplete`; terms are defined in `CONTEXT.md`). Nothing stores a status: it is worked out from the setlist and `Show.lastSongAt`.
 
-- `showStatus()` - Where a show is for players: `open`, `locked` (before the first song), `live` (the saved setlist has a song) or `final`. The server works it out and hands it to the browser (`toClientShow()`, `/api/results`, `/results`, the leaderboards); clients render from it and never work out live or final from `isComplete` or the setlist themselves. `clockShowStatus()` (`src/lib/show-lock.ts`) is the same with the clock-only lock, for polled and list pages, so they never call phish.net
+- `showStatus()` - Where a show is for players: `open`, `locked` (before the first song), `live` (the saved setlist has a song) or `final`. The server works it out and hands it to the browser (`toClientShow()`, show results, `/results`, the leaderboards); clients render from it and never work out live or final from `isComplete` or the setlist themselves. `clockShowStatus()` (`src/lib/show-lock.ts`) is the same with the clock-only lock, for polled and list pages, so they never call phish.net
 - `laterStatus()` - Merges two answers about a show so a page never moves it backwards (the picker's lock-time flip plus its `/api/results` refresh). A lock override can still reopen a locked show before it starts; pages see that on their next load
 - `isReadyToFinalize()` - Final 60 minutes after the last song once there's an encore (`ENCORE_FINAL_DELAY_MS`), or 3 hours after it without one (`NO_ENCORE_FINAL_DELAY_MS`); any setlist change restarts the wait
 - `nextLastSongAt()` - The `lastSongAt` to store after a fetch: now if the songs differ from the saved setlist
@@ -203,7 +213,7 @@ A show is **Live** once it has started and isn't final, and **Final** once its r
 - `resetShow()` (`/api/admin/reset-show`) is the only way out of final: it returns the show to locked and not started, all or nothing. A show more than 24 hours past its lock time is then scored and made final again straight away
 - The module has no server imports, so client components (the admin countdown) use it too
 
-The picker heading for each status is `ShowStatusHeading` (`src/components/ShowStatusHeading.tsx`): "Make Your Picks", "Picks Locked", "Show In Progress" with the LIVE badge, or "Final Results" with a link to the results. Only a signed-in player with saved picks gets the live and final updates without a reload (the `/api/results` refresh needs a submission).
+The picker heading for each status is `ShowStatusHeading` (`src/components/ShowStatusHeading.tsx`): "Make Your Picks", "Picks Locked", "Show In Progress" with the LIVE badge, or "Final Results" with a link to the results. Only a signed-in player with saved picks gets the picker's live and final updates without a reload (the locked panel is what refreshes).
 
 ### Schedule (`src/lib/schedule.ts`)
 
@@ -268,7 +278,7 @@ Important fields:
 
 An admin is a player with `User.isAdmin` (terms are defined in `CONTEXT.md`). Impersonating someone never changes whether you're an admin, so never check `session.user.isAdmin` directly: while impersonating it is the player's flag.
 
-- `isAdmin(session)` - Every admin check outside API routes: admin pages, the Navbar, the results pages' admin controls, `/api/results` `?submissionId`. No server imports, so client components use it too
+- `isAdmin(session)` - Every admin check outside API routes: admin pages, the Navbar, the results pages' admin controls. No server imports, so client components use it too
 - `requireAdmin()` (`src/lib/require-admin.ts`) - The first thing every route under `/api/admin/` does: returns `{ session, adminId }`, or a 401 (signed out) / 403 (not an admin) response to return as is. `adminId` is the admin's own id while impersonating, for anything sent to "you"
 - Trusts the session token. Only starting an impersonation (`findImpersonationTarget()` in `src/lib/auth.ts`) re-reads `User.isAdmin` from the database
 - The private viewer (`isPrivateViewer`, `src/lib/private-access.ts`) is separate and unrelated to admin rights
@@ -329,10 +339,11 @@ When you add or reschedule a cron in `vercel.json`, update `CRON_JOBS` to match.
 ```
 src/app/
 ├── (auth)/              # Unauthenticated pages (login, register, verify)
-├── (main)/              # Authenticated pages (pick, results, leaderboard)
+├── (main)/              # Main app pages (pick, results, leaderboard); each decides who may open it
 │   ├── picks/           # The current show's picker (see Schedule)
 │   ├── pick/[showId]/   # Song picker for one show (see Show Lock)
-│   ├── results/         # Show results with live refresh
+│   ├── results/         # A player's results across their shows
+│   ├── results_detail/[showId]/ # One show's results, open to everyone (see Show Results)
 │   ├── leaderboard/     # Tour leaderboards
 │   └── profile/         # User profile with achievements
 ├── api/
@@ -343,7 +354,7 @@ src/app/
 │   ├── award-achievements # Achievement backup cron
 │   ├── send-reminders   # Show-day pick reminders cron
 │   ├── picks            # Submit/fetch picks
-│   ├── results/[showId] # Scored picks and setlist
+│   ├── results/[showId] # Show results for anyone (see Show Results)
 │   ├── songs            # All songs with stats
 │   ├── leaderboard      # Tour leaderboard
 │   └── admin/           # Admin endpoints (reset-show, impersonate, set-show-set-count, tour-status, sync-tours)

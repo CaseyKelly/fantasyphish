@@ -58,6 +58,10 @@ function showPicks(id: string, day: number, points: number | null) {
   }
 }
 
+function setlistSong(song: string, position: number) {
+  return { song, position, footnote: "", pickId: null }
+}
+
 function entry(
   userId: string,
   rank: number,
@@ -360,29 +364,12 @@ describe("LeaderboardClient — this show view", () => {
         show: { ...liveShow, status: "final" },
         setlist: {
           setlistNotes: "Great show",
-          songs: [
-            {
-              song: "Tweezer",
-              set: "1",
-              position: 1,
-              footnote: "",
-              pickId: null,
-            },
-            { song: "Fee", set: "2", position: 2, footnote: "", pickId: null },
-            {
-              song: "Slave",
-              set: "e",
-              position: 3,
-              footnote: "",
-              pickId: null,
-            },
-            {
-              song: "Coda",
-              set: "e2",
-              position: 4,
-              footnote: "",
-              pickId: null,
-            },
+          // Named by the server (see setlistView())
+          sets: [
+            { name: "Set 1", songs: [setlistSong("Tweezer", 1)] },
+            { name: "Set 2", songs: [setlistSong("Fee", 2)] },
+            { name: "Encore", songs: [setlistSong("Slave", 3)] },
+            { name: "Encore 2", songs: [setlistSong("Coda", 4)] },
           ],
         },
         showStandings: standings,
@@ -416,7 +403,7 @@ describe("LeaderboardClient — this show view", () => {
     renderClient(
       leaderboard({
         show: { ...liveShow, status: "final" },
-        setlist: { setlistNotes: "", songs: [] },
+        setlist: { setlistNotes: "", sets: [] },
         showStandings: standings,
         showPodium: standings,
       }),

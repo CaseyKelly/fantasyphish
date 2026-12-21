@@ -160,13 +160,17 @@ describe("loadLeaderboard", () => {
     expect(data?.showPodium).toEqual([entry("show", 1)])
     expect(data?.setlist).toEqual({
       setlistNotes: "Notes & more",
-      songs: [
+      sets: [
         {
-          song: "Tweezer",
-          set: "1",
-          position: 1,
-          footnote: "tease",
-          pickId: null,
+          name: "Set 1",
+          songs: [
+            {
+              song: "Tweezer",
+              position: 1,
+              footnote: "tease",
+              pickId: null,
+            },
+          ],
         },
       ],
     })

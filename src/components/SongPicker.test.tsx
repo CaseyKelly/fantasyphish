@@ -491,12 +491,14 @@ describe("SongPicker locked panel", () => {
       .mockResolvedValueOnce(
         json({
           show: { status: "live" },
+          submission: { id: "sub-1" },
           pickView: lockedView({ 0: ["slotHit", 3] }, 3),
         })
       )
       .mockResolvedValueOnce(
         json({
           show: { status: "final" },
+          submission: { id: "sub-1" },
           pickView: lockedView({ 0: ["slotHit", 3], 1: ["missed", 0] }, 3),
         })
       )
@@ -539,6 +541,36 @@ describe("SongPicker locked panel", () => {
     // Refreshing stops once final
     await tick()
     expect(fetchMock).toHaveBeenCalledTimes(4)
+  })
+
+  it("keeps the player's picks when a refresh answers as signed out", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] })
+    // What /api/results sends anyone signed out: the show, and no picks
+    fetchMock.mockResolvedValueOnce(
+      json({
+        show: { status: "live" },
+        submission: null,
+        pickView: {
+          openers: [],
+          encore: null,
+          regulars: [],
+          totalPoints: null,
+        },
+      })
+    )
+    render(
+      <SongPicker
+        show={locked}
+        songs={songs}
+        existingPicks={fullPicks()}
+        pickView={lockedView({ 0: ["slotHit", 3] }, 3)}
+      />
+    )
+    await act(async () => {
+      vi.advanceTimersByTime(60 * 1000)
+    })
+    expect(screen.getByText("Show In Progress")).toBeInTheDocument()
+    expect(screen.getByText("Slot hit, 3 points")).toBeInTheDocument()
   })
 })
 

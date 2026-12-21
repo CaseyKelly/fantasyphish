@@ -222,7 +222,7 @@ describe("setlistView", () => {
     expect(setlistView(null)).toBeNull()
   })
 
-  it("strips HTML, orders by play and marks each pick once", () => {
+  it("strips HTML, groups by set in play order and marks each pick once", () => {
     const setlist = {
       ...makeSetlist([
         makeSong({ song: "Ghost", set: "2", position: 3 }),
@@ -247,25 +247,70 @@ describe("setlistView", () => {
     ])
     expect(view).toEqual({
       setlistNotes: "Fun & games",
-      songs: [
+      sets: [
         {
-          song: "Tweezer",
-          set: "1",
-          position: 1,
-          footnote: "1",
-          pickId: "p3",
+          name: "Set 1",
+          songs: [
+            {
+              song: "Tweezer",
+              position: 1,
+              footnote: "1",
+              pickId: "p3",
+            },
+            {
+              song: "Ghost",
+              position: 2,
+              footnote: "",
+              pickId: null,
+            },
+          ],
         },
-        { song: "Ghost", set: "1", position: 2, footnote: "", pickId: null },
-        { song: "Ghost", set: "2", position: 3, footnote: "", pickId: "p2" },
-        { song: "Tweezer", set: "e", position: 4, footnote: "", pickId: "p1" },
+        {
+          name: "Set 2",
+          songs: [
+            {
+              song: "Ghost",
+              position: 3,
+              footnote: "",
+              pickId: "p2",
+            },
+          ],
+        },
+        {
+          name: "Encore",
+          songs: [
+            {
+              song: "Tweezer",
+              position: 4,
+              footnote: "",
+              pickId: "p1",
+            },
+          ],
+        },
       ],
     })
+  })
+
+  it("names an encore however phish.net cases it, and a second encore", () => {
+    const view = setlistView(
+      makeSetlist([
+        makeSong({ song: "Slave", set: "E", position: 2 }),
+        makeSong({ song: "Coda", set: "e2", position: 3 }),
+        makeSong({ song: "Loving Cup", set: "e", position: 1 }),
+      ]) as never
+    )
+    expect(
+      view?.sets.map((set) => [set.name, set.songs.map((s) => s.song)])
+    ).toEqual([
+      ["Encore", ["Loving Cup", "Slave"]],
+      ["Encore 2", ["Coda"]],
+    ])
   })
 
   it("treats a setlist without songs as empty", () => {
     expect(setlistView({ setlistnotes: "" })).toEqual({
       setlistNotes: "",
-      songs: [],
+      sets: [],
     })
   })
 })
