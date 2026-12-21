@@ -24,14 +24,9 @@ interface FinalTiming {
  * The songs in a setlist, whether a fresh phish.net response or the saved
  * `Show.setlistJson` (empty for no setlist or anything without a song list).
  */
-function songsIn(setlist: unknown): PhishNetSetlistSong[] {
+export function songsIn(setlist: unknown): PhishNetSetlistSong[] {
   const songs = (setlist as { songs?: unknown } | null)?.songs
   return Array.isArray(songs) ? songs : []
-}
-
-/** Whether any song in the setlist is in the encore. */
-export function hasEncore(setlist: unknown): boolean {
-  return songsIn(setlist).some((song) => song.set.toLowerCase() === "e")
 }
 
 /** How long after its last song a show waits before it becomes final. */

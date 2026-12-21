@@ -3,6 +3,7 @@ import type { PickType } from "@prisma/client"
 import type { PhishNetSetlist, PhishNetSetlistSong } from "./phishnet"
 import {
   formatSetOpeners,
+  hasEncore,
   isSameSong,
   matchPick,
   parseSetlist,
@@ -104,6 +105,19 @@ describe("parseSetlist", () => {
     expect(parseSetlist(setlist).encoreSongs).toEqual(["Character Zero"])
   })
 
+  it("counts a second and third encore's songs as encore songs", () => {
+    const setlist = makeSetlist([
+      makeSong({ song: "Tweezer", set: "1", position: 1 }),
+      makeSong({ song: "Loving Cup", set: "e", position: 2 }),
+      makeSong({ song: "Rocky Top", set: "e2", position: 3 }),
+      makeSong({ song: "Fee", set: "E3", position: 4 }),
+    ])
+    const parsed = parseSetlist(setlist)
+    expect(parsed.encoreSongs).toEqual(["Loving Cup", "Rocky Top", "Fee"])
+    // An encore is never a numbered set, so it has no opener
+    expect(parsed.setOpeners).toEqual({ 1: "Tweezer" })
+  })
+
   it("collects all songs across sets in set/position order", () => {
     const setlist = makeSetlist([
       makeSong({ song: "Encore Song", set: "e", position: 1 }),
@@ -155,6 +169,53 @@ describe("songsInPlayOrder", () => {
       "Odd",
     ])
   })
+
+  it("plays each later encore after the one before it, ahead of any other label", () => {
+    const songs = [
+      { song: "Odd", set: "x", position: 1 },
+      { song: "Third", set: "E3", position: 1 },
+      { song: "Second", set: "e2", position: 1 },
+      { song: "First", set: "e", position: 9 },
+      { song: "A", set: "1", position: 1 },
+    ]
+    expect(songsInPlayOrder(songs).map((s) => s.song)).toEqual([
+      "A",
+      "First",
+      "Second",
+      "Third",
+      "Odd",
+    ])
+  })
+})
+
+describe("hasEncore", () => {
+  const withSets = (...sets: string[]): PhishNetSetlist =>
+    makeSetlist(sets.map((set, i) => makeSong({ set, position: i + 1 })))
+
+  it("is false with no setlist, no songs, or no encore yet", () => {
+    expect(hasEncore(null)).toBe(false)
+    expect(hasEncore(withSets())).toBe(false)
+    expect(hasEncore(withSets("1", "2"))).toBe(false)
+  })
+
+  it("is true once a song is in the encore, or a later encore", () => {
+    expect(hasEncore(withSets("1", "e"))).toBe(true)
+    expect(hasEncore(withSets("E"))).toBe(true)
+    expect(hasEncore(withSets("e2"))).toBe(true)
+    expect(hasEncore(withSets("E3"))).toBe(true)
+  })
+
+  it("counts only the labels phish.net uses for an encore", () => {
+    expect(hasEncore(withSets("e0", "e1", "e10", "encore", "2e", ""))).toBe(
+      false
+    )
+  })
+
+  it("reads a saved setlist and ignores anything without a song list", () => {
+    expect(hasEncore({ songs: [{ set: "e" }] })).toBe(true)
+    expect(hasEncore({})).toBe(false)
+    expect(hasEncore("not a setlist")).toBe(false)
+  })
 })
 
 describe("matchPick", () => {
@@ -201,6 +262,23 @@ describe("matchPick", () => {
     })
     expect(matchPick(pick("ENCORE", "Fee"), songs)).toEqual({
       index: 2,
+      inSlot: false,
+    })
+  })
+
+  it("finds an encore pick in a second encore, which is its slot too", () => {
+    const twoEncores: SetlistSongRef[] = [
+      { song: "Rocky Top", set: "1", position: 1 },
+      { song: "Loving Cup", set: "e", position: 2 },
+      { song: "Rocky Top", set: "e2", position: 3 },
+    ]
+    expect(matchPick(pick("ENCORE", "Rocky Top"), twoEncores)).toEqual({
+      index: 2,
+      inSlot: true,
+    })
+    // The second encore opens no set
+    expect(matchPick(pick("OPENER", "Rocky Top", 2), twoEncores)).toEqual({
+      index: 0,
       inSlot: false,
     })
   })

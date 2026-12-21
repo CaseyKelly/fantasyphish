@@ -19,7 +19,7 @@
 
 - **Set opener**: 3 points each, one pick per set (must be the first song of
   the set it was picked for)
-- **Encore**: 3 points (must be in encore set)
+- **Encore**: 3 points (must be in an encore; a second or third encore counts)
 - **Opener/encore played elsewhere**: an opener or encore pick that misses its
   slot but is played anywhere in the show earns 1 point, like a regular pick -
   the slot is a bonus, never a penalty

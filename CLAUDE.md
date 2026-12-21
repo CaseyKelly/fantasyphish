@@ -83,7 +83,7 @@ Unit tests mock Prisma with `createPrismaMock()` from `src/test-utils/prisma-moc
 **Points:**
 
 - Set opener (first song of each set, one pick per set): 3 points each
-- Encore (any song in encore): 3 points
+- Encore (any song in an encore, a second or third encore included): 3 points
 - Regular (fills the rest of the 13 picks, anywhere): 1 point each
 - An opener/encore pick played outside its slot still earns 1 point, like a regular pick (the slot is a bonus, never a penalty)
 - `Pick.wasPlayed` is the pick's outcome (terms are defined in `CONTEXT.md`): true once it's played anywhere, false once it's missed (its full points are out of reach), null while it's pending. A slot hit is `isSlotHit()` (`pointsEarned` reached the full 3), which drives PERFECT_OPENER/PERFECT_CLOSER and profile hit rates
@@ -152,8 +152,9 @@ All external setlist/show data comes from phish.net v5 API:
 Which setlist song each pick matches (terms are defined in `CONTEXT.md`). Scoring and the results page both go through here, so a pick's points and where the page shows it always agree:
 
 - `isSameSong()` - Two names are the same song apart from case, punctuation and spacing (`normalizeSongName()`); picks never match on slug or phish.net id
-- `songsInPlayOrder()` - A setlist's songs by set (encore last), then position
-- `matchPick()` - Where a pick was played: its slot when it landed there (the first song of the picked set, or the encore), else its first play, else null
+- `songsInPlayOrder()` - A setlist's songs by set (the numbered sets, then each encore in turn), then position
+- `hasEncore()` - Whether a setlist has an encore song yet, which decides how long a show waits to become final (see Show State). An encore is phish.net's set `e` or a later one (`e2`, `e3`), and a song in any of them is in an encore pick's slot. Never work out what a set label means anywhere else
+- `matchPick()` - Where a pick was played: its slot when it landed there (the first song of the picked set, or any encore), else its first play, else null
 - `parseSetlist()` - Each set's opener, the encore songs and every song, for scoring and logs
 - `setlistView()` - A saved setlist ready to show: HTML stripped, grouped into named sets in play order ("Set 1", "Encore", "Encore 2"), each song carrying the `pickId` of the pick that matched it. Show results, `/leaderboard` and `/leaderboard/[tourId]` all use it; pages only draw what the server named and matched, labelling each song from that pick's row in the pick view
 
