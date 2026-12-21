@@ -2,7 +2,7 @@
 
 ## What Changed
 
-The `/api/score` endpoint now includes **comprehensive logging** for progressive scoring. Every 5 minutes, the cron will:
+The `/api/score` endpoint now includes **comprehensive logging** for progressive scoring. Every 10 minutes, the cron will:
 
 1. ✅ Fetch the latest setlist from Phish.net
 2. ✅ Log all songs found in the setlist
@@ -61,7 +61,7 @@ Error scoring shows: [error message]
    - Each `[Score]` log line appears as a separate entry in the stream
 
 5. **What You'll See**
-   - Every 5 minutes, new `[Score]` logs will appear in the stream
+   - Every 10 minutes, new `[Score]` logs will appear in the stream
    - You'll see exactly which songs are in the setlist
    - You'll see score updates for each submission
    - You'll see timing information
@@ -132,14 +132,15 @@ Assuming the show starts at **7 PM** (when picks lock):
 | Time           | What Happens            | Expected Logs                                                                  |
 | -------------- | ----------------------- | ------------------------------------------------------------------------------ |
 | 7:00 PM        | Picks lock, show starts | `Found 1 show(s) to check`<br/>`No setlist data returned from API`             |
-| 7:05 PM        | Cron checks             | `No setlist data returned from API`                                            |
-| 7:15 PM        | First songs posted      | `✓ Fetched setlist with 3 song(s)`                                             |
-| 7:20 PM        | More songs added        | `Updated submission: 3 → 5 songs, 6 points`                                    |
-| 7:25 PM        | More songs added        | `Updated submission: 5 → 8 songs, 9 points`                                    |
-| ...            | Every 5 minutes         | Progressive updates...                                                         |
+| 7:10 PM        | Cron checks             | `No setlist data returned from API`                                            |
+| 7:20 PM        | First songs posted      | `✓ Fetched setlist with 3 song(s)`                                             |
+| 7:30 PM        | More songs added        | `Updated submission: 3 → 5 songs, 6 points`                                    |
+| 7:40 PM        | More songs added        | `Updated submission: 5 → 8 songs, 9 points`                                    |
+| ...            | Every 10 minutes        | Progressive updates...                                                         |
 | ~10:30 PM      | Encore detected         | `⏱️ Final in 60m if no more songs (encore played)`                             |
-| 10:35-11:30 PM | Waiting (1 hr)          | Cron keeps checking; any setlist change restarts the hour                      |
-| ~11:30 PM      | Show becomes final      | `✓ No new songs since ... - finalizing show`<br/>Cron stops checking this show |
+| ~10:45 PM      | Last encore song added  | The hour starts over: `⏱️ Final in 60m if no more songs (encore played)`       |
+| 10:50-11:40 PM | Waiting (1 hr)          | Cron keeps checking; any setlist change restarts the hour                      |
+| ~11:45 PM      | Show becomes final      | `✓ No new songs since ... - finalizing show`<br/>Cron stops checking this show |
 
 ### Why Wait Before Making a Show Final?
 
@@ -155,8 +156,8 @@ This ensures final scores are accurate even if Phish.net updates the setlist aft
 
 ### ✅ Success Indicators
 
-1. **Cron is running every 5 minutes**
-   - Look for timestamps 5 minutes apart
+1. **Cron is running every 10 minutes**
+   - Look for timestamps 10 minutes apart
    - `[Score] Cron job started at ...`
 
 2. **Setlist is being fetched**

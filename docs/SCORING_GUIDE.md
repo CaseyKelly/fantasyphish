@@ -10,10 +10,11 @@
 
 ### Progressive Scoring
 
-- Cron job runs **every 5 minutes**
+- Cron job runs **every 10 minutes**
 - Fetches setlist from Phish.net API
 - Updates scores as new songs are added
-- Marks show complete when encore appears
+- Makes the show final 60 minutes after its last song once there's an encore,
+  or 3 hours after it without one
 
 ### Point System
 
@@ -60,13 +61,22 @@ database or the server logs instead.
 curl -X POST http://localhost:3000/api/score \
   -H "Authorization: Bearer $CRON_SECRET"
 
-# Response:
+# Response: one entry per show checked (full example in docs/CRON_JOBS.md)
 # {
 #   "success": true,
-#   "results": {
-#     "progressiveShows": [...],  // Shows in progress
-#     "completeShows": [...]      // Shows marked complete
-#   }
+#   "duration": "1195ms",
+#   "showsProcessed": 1,
+#   "results": [
+#     {
+#       "showId": "abc123",
+#       "showDate": "2025-01-15",
+#       "status": "live",        // "live", "final" or "no_setlist"
+#       "songCount": 12,
+#       "submissionsProcessed": 8,
+#       "submissionsUpdated": 5,
+#       "setlist": { ... }
+#     }
+#   ]
 # }
 ```
 
@@ -202,7 +212,7 @@ ORDER BY u.email, p."pickType";
 
 3. **7:35 PM ET - Show starts**
    - Phish.net API gets first song
-   - Cron job (next 5-min interval) scores:
+   - Cron job (next 10-min interval) scores:
      - Set 1 opener picks scored (Set 2/3 opener picks wait for their set)
      - Other picks not scored yet (no encore)
 
@@ -212,6 +222,12 @@ ORDER BY u.email, p."pickType";
 
 5. **10:30 PM ET - Encore starts**
    - Encore songs appear in setlist
+   - Encore picks scored as the songs are added
+   - The last song is added around 10:45 PM
+
+6. **About 11:45 PM ET - Show becomes final**
+   - The first cron run at least 60 minutes after the setlist last changed
+     makes the show final (3 hours without an encore)
    - Show marked `isComplete = true`
    - All submissions marked `isScored = true`
    - Final scores calculated
@@ -222,8 +238,8 @@ ORDER BY u.email, p."pickType";
 
 - **Local testing**: Set `lockTime` in the past to lock a show (after submitting picks)
 - **Admin testing**: Use upcoming admin interface to apply random setlists
-- **Vercel cron**: Runs every 5 minutes automatically in production
-- **Cost**: Phish.net API calls = # of locked shows × 12/hour (5 min intervals)
+- **Vercel cron**: Runs every 10 minutes automatically in production
+- **Cost**: Phish.net API calls = # of locked shows × 6/hour (10 min intervals)
 
 ---
 
