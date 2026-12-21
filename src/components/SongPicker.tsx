@@ -35,6 +35,7 @@ import { useFocusTrap } from "@/hooks/useFocusTrap"
 import { useLiveRefresh } from "@/hooks/useLiveRefresh"
 import { PickOutcomeMark } from "@/components/PickOutcomeMark"
 import type { PickOutcome, PickRow, PickView } from "@/lib/pick-view"
+import type { ShowResults } from "@/lib/show-results"
 import { readPickDraft, writePickDraft, clearPickDraft } from "@/lib/pickDraft"
 import {
   describePickUpdateNeeded,
@@ -156,8 +157,10 @@ export function SongPicker({
     try {
       const res = await fetch(`/api/results/${show.id}`)
       if (!res.ok) return
-      const data = await res.json()
-      setLivePickView(data.pickView)
+      const data: ShowResults = await res.json()
+      // An answer without a submission (signed out since the page loaded)
+      // has no picks to show: keep the ones on screen
+      if (data.submission) setLivePickView(data.pickView)
       setPolledStatus(data.show.status)
     } catch (err) {
       console.error("Error refreshing live scoring:", err)

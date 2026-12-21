@@ -29,7 +29,7 @@ import {
 } from "@/lib/pick-view"
 import { PickOutcomeMark } from "@/components/PickOutcomeMark"
 import type { LeaderboardEntry, LeaderboardShowPicks } from "@/lib/leaderboard"
-import type { SetlistView, SetlistViewSong } from "@/lib/setlist-matching"
+import type { SetlistView } from "@/lib/setlist-matching"
 import type { LeaderboardData } from "./leaderboard-data"
 
 interface LeaderboardClientProps {
@@ -371,27 +371,8 @@ function ShowPickDetail({
   )
 }
 
-function formatSetName(set: string): string {
-  const lower = set.toLowerCase()
-  if (lower === "e") return "Encore"
-  const encoreMatch = lower.match(/^e(\d+)$/)
-  if (encoreMatch) return `Encore ${encoreMatch[1]}`
-  return `Set ${set}`
-}
-
 function SetlistSection({ setlist }: { setlist: SetlistView }) {
   const [isOpen, setIsOpen] = useState(false)
-
-  const setlistBySets = setlist.songs.reduce(
-    (acc, song) => {
-      if (!acc[song.set]) {
-        acc[song.set] = []
-      }
-      acc[song.set].push(song)
-      return acc
-    },
-    {} as Record<string, SetlistViewSong[]>
-  )
 
   return (
     <Card className="border-2 border-[#4a6b7d]/60">
@@ -423,10 +404,10 @@ function SetlistSection({ setlist }: { setlist: SetlistView }) {
                 {setlist.setlistNotes}
               </p>
             )}
-            {Object.entries(setlistBySets).map(([setName, songs]) => (
-              <div key={setName}>
+            {setlist.sets.map(({ name, songs }) => (
+              <div key={name}>
                 <h3 className="text-sm font-semibold text-slate-400 uppercase mb-2">
-                  {formatSetName(setName)}
+                  {name}
                 </h3>
                 <div className="space-y-1">
                   {songs.map((song, idx) => (
@@ -861,7 +842,7 @@ export default function LeaderboardClient({
 
           {currentShow &&
             currentShowSetlist &&
-            currentShowSetlist.songs.length > 0 && (
+            currentShowSetlist.sets.length > 0 && (
               <SetlistSection setlist={currentShowSetlist} />
             )}
 

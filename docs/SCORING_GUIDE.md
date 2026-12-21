@@ -102,7 +102,7 @@ curl -X POST http://localhost:3000/api/score \
 
 ### Results
 
-- **GET /api/results/[showId]** - Get scored picks for a show
+- **GET /api/results/[showId]** - A show's status and setlist, with the caller's scored picks if they made any (public)
   - Returns: picks, scores, setlist, show status
 
 ---

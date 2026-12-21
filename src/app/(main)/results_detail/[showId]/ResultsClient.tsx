@@ -1,6 +1,7 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useMemo, useState } from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Card } from "@/components/ui/card"
 import { LoadingDonut } from "@/components/LoadingDonut"
@@ -8,35 +9,11 @@ import { format } from "date-fns"
 import { Trash2, ScrollText, ChevronDown } from "lucide-react"
 import { useLiveRefresh } from "@/hooks/useLiveRefresh"
 import { PickOutcomeMark } from "@/components/PickOutcomeMark"
-import type { ShowStatus } from "@/lib/show-state"
-import type { PickOutcome, PickRow, PickView } from "@/lib/pick-view"
-import type { SetlistView, SetlistViewSong } from "@/lib/setlist-matching"
+import type { PickOutcome, PickRow } from "@/lib/pick-view"
+import type { SetlistViewSong } from "@/lib/setlist-matching"
+import type { ShowResults } from "@/lib/show-results"
 import { POINTS } from "@/lib/pick-rules"
 import { parseUTCDate } from "@/lib/date-utils"
-
-interface Submission {
-  id: string
-  username?: string
-}
-
-interface Show {
-  id: string
-  venue: string
-  city: string
-  state: string
-  showDate: string
-  status: ShowStatus
-  setCount: number
-  lockTime: string
-  lastScoredAt: string | null
-}
-
-interface ResultsData {
-  show: Show
-  submission: Submission
-  pickView: PickView
-  setlist: SetlistView | null
-}
 
 // How a pick's song name looks in the picks list
 const SONG_CLASS: Record<PickOutcome, string> = {
@@ -46,30 +23,29 @@ const SONG_CLASS: Record<PickOutcome, string> = {
   slotHit: "text-green-400 font-semibold",
 }
 
+const LINK_CLASS = "font-medium text-[#d64545] hover:underline"
+
 interface ResultsClientProps {
-  showId: string
+  /** The page's first view, loaded on the server */
+  initialResults: ShowResults
   isAdmin: boolean
 }
 
-export default function ResultsClient({ showId, isAdmin }: ResultsClientProps) {
+export default function ResultsClient({
+  initialResults,
+  isAdmin,
+}: ResultsClientProps) {
   const router = useRouter()
-  const [data, setData] = useState<ResultsData | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [lastUpdated, setLastUpdated] = useState<Date>(() => new Date())
+  const [results, setResults] = useState(initialResults)
+  // Set by the first refresh, so the server and browser render the same text
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
   const [deletingSubmission, setDeletingSubmission] = useState(false)
   const [showNotesOpen, setShowNotesOpen] = useState(false)
+  const { show, signedIn, submission, pickView, setlist } = results
 
-  const handleDeleteSubmission = async () => {
-    if (!data?.submission?.id) {
-      alert(
-        "No submission found for this show. Only the user who made the submission can delete it."
-      )
-      return
-    }
-
+  const handleDeleteSubmission = async (submissionId: string) => {
     const confirmed = confirm(
-      `Are you sure you want to delete this submission for ${data.show.venue}? This action cannot be undone.`
+      `Are you sure you want to delete this submission for ${show.venue}? This action cannot be undone.`
     )
 
     if (!confirmed) return
@@ -78,7 +54,7 @@ export default function ResultsClient({ showId, isAdmin }: ResultsClientProps) {
 
     try {
       const response = await fetch(
-        `/api/admin/delete-submission/${data.submission.id}`,
+        `/api/admin/delete-submission/${submissionId}`,
         {
           method: "DELETE",
         }
@@ -100,91 +76,32 @@ export default function ResultsClient({ showId, isAdmin }: ResultsClientProps) {
     }
   }
 
-  const fetchResults = useCallback(async () => {
+  // A failed refresh keeps what's on screen, and the next one tries again
+  const refreshResults = useCallback(async () => {
     try {
-      const response = await fetch(`/api/results/${showId}`)
-
-      if (!response.ok) {
-        if (response.status === 404) {
-          setError("No picks found for this show")
-        } else {
-          setError("Failed to load results")
-        }
-        setLoading(false)
-        return
-      }
-
-      const json = await response.json()
-      setData(json)
-      setError(null)
+      const response = await fetch(`/api/results/${show.id}`)
+      if (!response.ok) return
+      setResults(await response.json())
       setLastUpdated(new Date())
     } catch (err) {
-      console.error("Error fetching results:", err)
-      setError("Failed to load results")
-    } finally {
-      setLoading(false)
+      console.error("Error refreshing results:", err)
     }
-  }, [showId])
+  }, [show.id])
 
-  // Initial fetch
-  useEffect(() => {
-    async function load() {
-      await fetchResults()
-    }
-    load()
-  }, [showId, fetchResults])
-
-  const isFinal = data?.show.status === "final"
-  useLiveRefresh(fetchResults, !isFinal)
+  useLiveRefresh(refreshResults, show.status !== "final")
 
   // Each pick row by id, with whether it's for a slot, for the setlist badges
   const rowsById = useMemo(() => {
     const rows = new Map<string, { row: PickRow; hasSlot: boolean }>()
-    if (!data) return rows
-    const { openers, encore, regulars } = data.pickView
+    const { openers, encore, regulars } = pickView
     for (const row of [...openers, ...(encore ? [encore] : [])]) {
       rows.set(row.id, { row, hasSlot: true })
     }
     for (const row of regulars) rows.set(row.id, { row, hasSlot: false })
     return rows
-  }, [data])
+  }, [pickView])
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <LoadingDonut size="xl" label="Loading results…" />
-      </div>
-    )
-  }
-
-  if (error) {
-    return (
-      <div className="max-w-4xl mx-auto space-y-6">
-        <Card className="p-6">
-          <p className="text-red-400">{error}</p>
-        </Card>
-      </div>
-    )
-  }
-
-  if (!data) {
-    return null
-  }
-
-  const { show, pickView, setlist } = data
   const isLive = show.status === "live"
-
-  // Group setlist by set
-  const setlistBySets = setlist?.songs?.reduce(
-    (acc, song) => {
-      if (!acc[song.set]) {
-        acc[song.set] = []
-      }
-      acc[song.set].push(song)
-      return acc
-    },
-    {} as Record<string, SetlistViewSong[]>
-  )
 
   // The badge for a setlist song the server matched to one of the picks,
   // drawn from that pick's row so it always agrees with the picks list
@@ -223,9 +140,13 @@ export default function ResultsClient({ showId, isAdmin }: ResultsClientProps) {
       <div>
         <h1 className="text-3xl font-bold font-display text-white">Results</h1>
         <p className="text-slate-400">
-          {show.venue} • {show.city}
-          {show.state && `, ${show.state}`} •{" "}
-          {parseUTCDate(show.showDate, "MMMM d, yyyy")}
+          {[
+            show.venue,
+            [show.city, show.state].filter(Boolean).join(", "),
+            parseUTCDate(show.showDate, "MMMM d, yyyy"),
+          ]
+            .filter(Boolean)
+            .join(" • ")}
         </p>
       </div>
 
@@ -236,7 +157,9 @@ export default function ResultsClient({ showId, isAdmin }: ResultsClientProps) {
             {show.status === "final" ? (
               <div className="flex items-center gap-2">
                 <span className="text-green-400 text-xl">✓</span>
-                <span className="text-white font-semibold">Final Score</span>
+                <span className="text-white font-semibold">
+                  {submission ? "Final Score" : "Final"}
+                </span>
               </div>
             ) : isLive ? (
               <div className="flex items-center gap-2">
@@ -254,18 +177,25 @@ export default function ResultsClient({ showId, isAdmin }: ResultsClientProps) {
               </div>
             )}
             <p className="text-sm text-slate-400 mt-1">
-              {isLive && `Last updated: ${format(lastUpdated, "h:mm:ss a")}`}
+              {isLive &&
+                (lastUpdated
+                  ? `Last updated: ${format(lastUpdated, "h:mm:ss a")}`
+                  : "Updates every minute")}
               {!isLive &&
                 show.status !== "final" &&
-                "Scores will appear here once the show starts"}
+                (submission
+                  ? "Scores will appear here once the show starts"
+                  : "The setlist will appear here once the show starts")}
             </p>
           </div>
-          <div className="text-right">
-            <div className="text-3xl font-bold text-white">
-              {pickView.totalPoints || 0}
+          {submission && (
+            <div className="text-right">
+              <div className="text-3xl font-bold text-white">
+                {pickView.totalPoints || 0}
+              </div>
+              <div className="text-sm text-slate-400">points</div>
             </div>
-            <div className="text-sm text-slate-400">points</div>
-          </div>
+          )}
         </div>
       </Card>
 
@@ -310,16 +240,16 @@ export default function ResultsClient({ showId, isAdmin }: ResultsClientProps) {
       {/* Setlist and Picks - Side by side on wide screens */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Setlist */}
-        {setlist && setlist.songs && setlist.songs.length > 0 && (
+        {setlist && setlist.sets.length > 0 && (
           <Card className="p-6">
             <h2 className="text-xl font-bold font-display text-white mb-4">
               Setlist
             </h2>
             <div className="space-y-4">
-              {Object.entries(setlistBySets || {}).map(([setName, songs]) => (
-                <div key={setName}>
+              {setlist.sets.map(({ name, songs }) => (
+                <div key={name}>
                   <h3 className="text-sm font-semibold text-slate-400 uppercase mb-2">
-                    {setName}
+                    {name}
                   </h3>
                   <div className="space-y-1">
                     {songs.map((song, idx) => {
@@ -390,13 +320,11 @@ export default function ResultsClient({ showId, isAdmin }: ResultsClientProps) {
         <Card className="p-6">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-xl font-bold font-display text-white">
-              {data?.submission?.username && isAdmin
-                ? `${data.submission.username}'s Picks`
-                : "Your Picks"}
+              Your Picks
             </h2>
-            {isAdmin && data?.submission && (
+            {isAdmin && submission && (
               <button
-                onClick={handleDeleteSubmission}
+                onClick={() => handleDeleteSubmission(submission.id)}
                 disabled={deletingSubmission}
                 className="inline-flex items-center gap-2 px-3 py-2 text-sm text-red-400 hover:text-red-300 transition-all disabled:opacity-50 disabled:cursor-not-allowed border-2 border-red-500/30 hover:border-red-500/50 rounded-lg"
                 title="Delete this submission"
@@ -416,35 +344,86 @@ export default function ResultsClient({ showId, isAdmin }: ResultsClientProps) {
             )}
           </div>
 
-          {/* Openers - one per set */}
-          {pickView.openers.map((row) => (
-            <div key={row.id} className="mb-6">
-              <h3 className="text-sm font-semibold text-slate-400 uppercase mb-2">
-                {row.label} ({POINTS.OPENER} pts)
-              </h3>
-              {renderPickRow(row)}
-            </div>
-          ))}
+          {submission ? (
+            <>
+              {/* Openers - one per set */}
+              {pickView.openers.map((row) => (
+                <div key={row.id} className="mb-6">
+                  <h3 className="text-sm font-semibold text-slate-400 uppercase mb-2">
+                    {row.label} ({POINTS.OPENER} pts)
+                  </h3>
+                  {renderPickRow(row)}
+                </div>
+              ))}
 
-          {/* Encore */}
-          <div className="mb-6">
-            <h3 className="text-sm font-semibold text-slate-400 uppercase mb-2">
-              Encore ({POINTS.ENCORE} pts)
-            </h3>
-            {pickView.encore && renderPickRow(pickView.encore)}
-          </div>
+              {/* Encore */}
+              <div className="mb-6">
+                <h3 className="text-sm font-semibold text-slate-400 uppercase mb-2">
+                  Encore ({POINTS.ENCORE} pts)
+                </h3>
+                {pickView.encore && renderPickRow(pickView.encore)}
+              </div>
 
-          {/* Regular Picks */}
-          <div>
-            <h3 className="text-sm font-semibold text-slate-400 uppercase mb-2">
-              Regular Picks (1 pt each)
-            </h3>
-            <div className="space-y-2">
-              {pickView.regulars.map(renderPickRow)}
-            </div>
-          </div>
+              {/* Regular Picks */}
+              <div>
+                <h3 className="text-sm font-semibold text-slate-400 uppercase mb-2">
+                  Regular Picks (1 pt each)
+                </h3>
+                <div className="space-y-2">
+                  {pickView.regulars.map(renderPickRow)}
+                </div>
+              </div>
+            </>
+          ) : (
+            <NoPicks
+              showId={show.id}
+              signedIn={signedIn}
+              picksOpen={show.status === "open"}
+            />
+          )}
         </Card>
       </div>
     </div>
+  )
+}
+
+/** What the picks card says to someone with no picks for this show. */
+function NoPicks({
+  showId,
+  signedIn,
+  picksOpen,
+}: {
+  showId: string
+  signedIn: boolean
+  picksOpen: boolean
+}) {
+  const pickerPath = `/pick/${showId}`
+
+  if (!signedIn) {
+    // Back to the picker while picks are open, else back here
+    const afterSignIn = picksOpen ? pickerPath : `/results_detail/${showId}`
+    return (
+      <Link
+        href={`/login?callbackUrl=${encodeURIComponent(afterSignIn)}`}
+        className={LINK_CLASS}
+      >
+        {picksOpen ? "Sign in to make picks" : "Sign in to see your picks"}
+      </Link>
+    )
+  }
+
+  if (picksOpen) {
+    return (
+      <p className="text-slate-300">
+        You haven&apos;t made picks yet.{" "}
+        <Link href={pickerPath} className={LINK_CLASS}>
+          Make your picks
+        </Link>
+      </p>
+    )
+  }
+
+  return (
+    <p className="text-slate-400">You didn&apos;t make picks for this show.</p>
   )
 }

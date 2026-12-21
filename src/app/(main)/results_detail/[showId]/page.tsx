@@ -2,8 +2,11 @@ import { auth } from "@/lib/auth"
 import { isAdmin } from "@/lib/admin"
 import { prisma } from "@/lib/prisma"
 import { Metadata } from "next"
+import { notFound } from "next/navigation"
 import ResultsClient from "./ResultsClient"
 import { withRetry } from "@/lib/db-retry"
+import { loadShowResults } from "@/lib/show-results"
+import { parseUTCDate } from "@/lib/date-utils"
 
 interface ResultsPageProps {
   params: Promise<{ showId: string }>
@@ -31,15 +34,12 @@ export async function generateMetadata({
     }
   }
 
-  const showDateStr = new Date(show.showDate).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  })
-
-  const title = `Phish at ${show.venue} - ${show.city}, ${show.state}`
+  const place = [show.city, show.state].filter(Boolean).join(", ")
+  const title = `Phish at ${show.venue}${place ? ` - ${place}` : ""}`
   const tourInfo = show.tour ? ` Part of the ${show.tour.name}.` : ""
-  const description = `View complete setlist results and player picks for Phish at ${show.venue} in ${show.city}, ${show.state} on ${showDateStr}.${tourInfo}`
+  const description = `Setlist and results for Phish at ${show.venue}${
+    place ? ` in ${place}` : ""
+  } on ${parseUTCDate(show.showDate, "MMMM d, yyyy")}.${tourInfo}`
 
   return {
     title,
@@ -64,12 +64,14 @@ export async function generateMetadata({
   }
 }
 
+// Open to everyone: signed out, or without picks, it's the same page with no
+// picks (see loadShowResults())
 export default async function ResultsPage({ params }: ResultsPageProps) {
-  const session = await auth()
-  // Allow public access to show results - no auth required
-  // Users can view results without logging in
-
   const { showId } = await params
+  const session = await auth()
 
-  return <ResultsClient showId={showId} isAdmin={isAdmin(session)} />
+  const results = await loadShowResults(showId, session?.user?.id ?? null)
+  if (!results) notFound()
+
+  return <ResultsClient initialResults={results} isAdmin={isAdmin(session)} />
 }

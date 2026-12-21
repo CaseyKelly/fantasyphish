@@ -130,7 +130,9 @@ export function matchPick(
 }
 
 /** A setlist song as the results and leaderboard pages show it. */
-export interface SetlistViewSong extends SetlistSongRef {
+export interface SetlistViewSong {
+  song: string
+  position: number
   footnote: string
   /**
    * The id of the pick that matched this song, if any (see `matchPick()`).
@@ -139,14 +141,31 @@ export interface SetlistViewSong extends SetlistSongRef {
   pickId: string | null
 }
 
-export interface SetlistView {
-  setlistNotes: string
+/** One set's songs under its heading. */
+export interface SetlistSet {
+  /** "Set 1", "Encore", or "Encore 2" for a second encore */
+  name: string
   songs: SetlistViewSong[]
 }
 
+export interface SetlistView {
+  setlistNotes: string
+  /** In play order, encore last */
+  sets: SetlistSet[]
+}
+
+/** A set's heading: "Set 1", "Encore", "Encore 2". */
+function setName(set: string): string {
+  const lower = set.toLowerCase()
+  if (lower === "e") return "Encore"
+  const encore = lower.match(/^e(\d+)$/)
+  return encore ? `Encore ${encore[1]}` : `Set ${set}`
+}
+
 /**
- * A saved setlist ready to show, in play order with HTML stripped, marking
- * where each of these picks was played. Null when there is no setlist.
+ * A saved setlist ready to show: grouped by set in play order, HTML
+ * stripped, marking where each of these picks was played. Null when there is
+ * no setlist.
  */
 export function setlistView(
   setlistJson: Prisma.JsonValue,
@@ -164,14 +183,22 @@ export function setlistView(
     }
   }
 
-  return {
-    setlistNotes: stripSetlistHtml(setlist.setlistnotes),
-    songs: songs.map((song, index) => ({
+  // Keyed by name, so each set appears once, where its first song was played
+  const songsBySet = new Map<string, SetlistViewSong[]>()
+  songs.forEach((song, index) => {
+    const name = setName(song.set)
+    const inSet = songsBySet.get(name) ?? []
+    songsBySet.set(name, inSet)
+    inSet.push({
       song: song.song,
-      set: song.set,
       position: song.position,
       footnote: stripSetlistHtml(song.footnote),
       pickId: pickAt.get(index) ?? null,
-    })),
+    })
+  })
+
+  return {
+    setlistNotes: stripSetlistHtml(setlist.setlistnotes),
+    sets: Array.from(songsBySet, ([name, songs]) => ({ name, songs })),
   }
 }
