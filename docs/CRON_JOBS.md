@@ -67,9 +67,9 @@ Authorization: Bearer <CRON_SECRET>
 
 ### Schedule
 
-- **Frequency:** Every 5 minutes
-- **Pattern:** `*/5 * * * *`
-- **Runs:** 288 times per day
+- **Frequency:** Every 10 minutes
+- **Pattern:** `*/10 * * * *`
+- **Runs:** 144 times per day
 
 ### What It Does
 
@@ -559,8 +559,8 @@ Cron syntax: `* * * * *` = minute hour day month weekday
 
 **Estimated Usage:**
 
-- Scoring: 288 invocations/day × ~1s each = ~5 minutes/day
+- Scoring: 144 invocations/day × ~1s each = ~2.5 minutes/day
 - Tour Sync: 1 invocation/day × ~5s each = ~5 seconds/day
-- **Total:** ~5 minutes/day of function execution time
+- **Total:** ~2.5 minutes/day of function execution time
 
 This is well within Vercel's free tier limits.
