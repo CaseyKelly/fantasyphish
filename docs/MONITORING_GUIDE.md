@@ -138,8 +138,9 @@ Assuming the show starts at **7 PM** (when picks lock):
 | 7:40 PM        | More songs added        | `Updated submission: 5 → 8 songs, 9 points`                                    |
 | ...            | Every 10 minutes        | Progressive updates...                                                         |
 | ~10:30 PM      | Encore detected         | `⏱️ Final in 60m if no more songs (encore played)`                             |
-| 10:40-11:30 PM | Waiting (1 hr)          | Cron keeps checking; any setlist change restarts the hour                      |
-| ~11:30 PM      | Show becomes final      | `✓ No new songs since ... - finalizing show`<br/>Cron stops checking this show |
+| ~10:45 PM      | Last encore song added  | The hour starts over: `⏱️ Final in 60m if no more songs (encore played)`       |
+| 10:50-11:40 PM | Waiting (1 hr)          | Cron keeps checking; any setlist change restarts the hour                      |
+| ~11:45 PM      | Show becomes final      | `✓ No new songs since ... - finalizing show`<br/>Cron stops checking this show |
 
 ### Why Wait Before Making a Show Final?
 

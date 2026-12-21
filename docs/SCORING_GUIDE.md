@@ -226,8 +226,8 @@ ORDER BY u.email, p."pickType";
    - The last song is added around 10:45 PM
 
 6. **About 11:45 PM ET - Show becomes final**
-   - 60 minutes have passed since the setlist last changed (it would be 3
-     hours without an encore)
+   - The first cron run at least 60 minutes after the setlist last changed
+     makes the show final (3 hours without an encore)
    - Show marked `isComplete = true`
    - All submissions marked `isScored = true`
    - Final scores calculated
