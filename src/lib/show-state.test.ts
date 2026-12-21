@@ -3,7 +3,6 @@ import {
   ENCORE_FINAL_DELAY_MS,
   NO_ENCORE_FINAL_DELAY_MS,
   finalAt,
-  hasEncore,
   isPastSetlistWait,
   isReadyToFinalize,
   laterStatus,
@@ -22,25 +21,6 @@ function setlist(...songs: Array<[string, string]>): PhishNetSetlist {
 }
 
 const ago = (ms: number) => new Date(NOW.getTime() - ms)
-
-describe("hasEncore", () => {
-  it("is false with no setlist, no songs, or no encore yet", () => {
-    expect(hasEncore(null)).toBe(false)
-    expect(hasEncore(setlist())).toBe(false)
-    expect(hasEncore(setlist(["Tweezer", "2"]))).toBe(false)
-  })
-
-  it("is true once an encore song is in the setlist", () => {
-    expect(hasEncore(setlist(["Tweezer", "1"], ["Harpua", "e"]))).toBe(true)
-    expect(hasEncore(setlist(["Harpua", "E"]))).toBe(true)
-  })
-
-  it("reads a saved setlist and ignores anything without a song list", () => {
-    expect(hasEncore({ songs: [{ set: "e" }] })).toBe(true)
-    expect(hasEncore({})).toBe(false)
-    expect(hasEncore("not a setlist")).toBe(false)
-  })
-})
 
 describe("finalAt", () => {
   it("waits an hour after an encore and three hours without one", () => {

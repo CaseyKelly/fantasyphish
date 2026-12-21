@@ -97,7 +97,7 @@ A pick whose song is in the show's setlist, anywhere. Names match when they're t
 _Avoid_: Hit, correct
 
 **Slot hit**:
-An opener pick whose song opened the set it was picked for, or an encore pick whose song was in the encore. It earns the full 3 points; a pick played outside its slot earns 1, like a regular pick.
+An opener pick whose song opened the set it was picked for, or an encore pick whose song was in the encore, or in a second or third encore when the show has one. It earns the full 3 points; a pick played outside its slot earns 1, like a regular pick.
 _Avoid_: Perfect, exact
 
 **Outcome**:

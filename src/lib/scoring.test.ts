@@ -191,6 +191,24 @@ describe("scoreSubmission", () => {
     expect(totalPoints).toBe(POINTS.ENCORE)
   })
 
+  it("awards encore points for a song played in a second encore", () => {
+    const setlist = makeSetlist([
+      makeSong({ song: "Tweezer", set: "1", position: 1 }),
+      makeSong({ song: "Character Zero", set: "e", position: 2 }),
+      makeSong({ song: "Rocky Top", set: "e2", position: 3 }),
+    ])
+    const { scoredPicks, totalPoints } = scoreSubmission(
+      [pick("p1", "ENCORE", "Rocky Top")],
+      setlist
+    )
+    expect(scoredPicks[0]).toEqual({
+      id: "p1",
+      wasPlayed: true,
+      pointsEarned: POINTS.ENCORE,
+    })
+    expect(totalPoints).toBe(POINTS.ENCORE)
+  })
+
   it("gives an encore pick played outside the encore regular points", () => {
     const setlist = makeSetlist([
       makeSong({ song: "Rocky Top", set: "1", position: 1 }),

@@ -7,7 +7,7 @@ import { ArrowLeft } from "lucide-react"
 import { prisma } from "@/lib/prisma"
 import { withRetry } from "@/lib/db-retry"
 import { lockTimePassedWhere } from "@/lib/show-lock"
-import { hasEncore } from "@/lib/show-state"
+import { hasEncore } from "@/lib/setlist-matching"
 import CompleteShowsClient from "./CompleteShowsClient"
 
 export const metadata: Metadata = {

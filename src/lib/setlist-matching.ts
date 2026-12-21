@@ -4,11 +4,13 @@ import {
   stripSetlistHtml,
   type PhishNetSetlist,
 } from "@/lib/phishnet"
-import { getOpenerSet } from "@/lib/pick-rules"
+import { MAX_SET_COUNT, getOpenerSet, getOpenerSets } from "@/lib/pick-rules"
+import { songsIn } from "@/lib/show-state"
 
 // Which setlist song each pick matches (terms are defined in CONTEXT.md).
 // Scoring and the results page both go through here, so the points a pick
-// earns and where the page shows it always agree.
+// earns and where the page shows it always agree. What a phish.net set label
+// means (a numbered set or an encore) is decided here and nowhere else.
 
 /** The fields of a setlist song that matching looks at. */
 export interface SetlistSongRef {
@@ -32,27 +34,63 @@ export interface PickMatch {
   inSlot: boolean
 }
 
-const SET_ORDER: Record<string, number> = { "1": 1, "2": 2, "3": 3, e: 4 }
+/** The numbered sets a show can have, as phish.net labels them: "1", "2", "3". */
+const NUMBERED_SETS = getOpenerSets(MAX_SET_COUNT).map(String)
+
+/**
+ * Which encore a set is, from phish.net's label: 1 for "e", 2 for "e2" and
+ * so on (phish.net numbers a later encore from 2). Null for any other set.
+ */
+function encoreNumber(set: string): number | null {
+  const match = /^e([2-9])?$/i.exec(set)
+  if (!match) return null
+  return match[1] ? Number(match[1]) : 1
+}
+
+/** Whether a set is an encore. A show's later encores count like its first. */
+function isEncoreSet(set: string): boolean {
+  return encoreNumber(set) !== null
+}
+
+/** A set's place in the show: the numbered sets, then each encore, then any other label. */
+function playOrder(set: string): number {
+  const encore = encoreNumber(set)
+  if (encore !== null) return NUMBERED_SETS.length + encore
+  const index = NUMBERED_SETS.indexOf(set)
+  return index === -1 ? Infinity : index + 1
+}
 
 /** Whether two song names are the same song: case, punctuation and spacing don't count. */
 export function isSameSong(a: string, b: string): boolean {
   return normalizeSongName(a) === normalizeSongName(b)
 }
 
-/** A setlist's songs in the order they were played: by set, encore last, then position. */
+/**
+ * A setlist's songs in the order they were played: by set, encores after the
+ * numbered sets, then position.
+ */
 export function songsInPlayOrder<T extends SetlistSongRef>(songs: T[]): T[] {
   return [...songs].sort((a, b) => {
-    const aSet = SET_ORDER[a.set.toLowerCase()] || 5
-    const bSet = SET_ORDER[b.set.toLowerCase()] || 5
+    const aSet = playOrder(a.set)
+    const bSet = playOrder(b.set)
     if (aSet !== bSet) return aSet - bSet
     return a.position - b.position
   })
+}
+
+/**
+ * Whether a setlist has an encore song yet, for a fresh phish.net response or
+ * the saved `Show.setlistJson`.
+ */
+export function hasEncore(setlist: unknown): boolean {
+  return songsIn(setlist).some((song) => isEncoreSet(song.set))
 }
 
 /** What scoring needs from a setlist, in play order. */
 export interface ParsedSetlist {
   /** First song of each numbered set, keyed by set number (1, 2, 3...) */
   setOpeners: Record<number, string>
+  /** Every encore's songs, a second or third encore's included */
   encoreSongs: string[]
   allSongs: string[]
   /** Every song in play order, for `matchPick()` */
@@ -75,9 +113,7 @@ export function parseSongsInPlayOrder(songs: SetlistSongRef[]): ParsedSetlist {
 
   return {
     setOpeners,
-    encoreSongs: songs
-      .filter((s) => s.set.toLowerCase() === "e")
-      .map((s) => s.song),
+    encoreSongs: songs.filter((s) => isEncoreSet(s.set)).map((s) => s.song),
     allSongs: songs.map((s) => s.song),
     songs,
   }
@@ -93,8 +129,8 @@ export function formatSetOpeners(parsed: ParsedSetlist): string {
 
 /**
  * Whether the song at `index` (in play order) is in this pick's slot: the
- * first song of the picked set for an opener pick, any encore song for an
- * encore pick. A regular pick has no slot.
+ * first song of the picked set for an opener pick, any song of any encore
+ * for an encore pick. A regular pick has no slot.
  */
 function isInSlot(
   pick: MatchablePick,
@@ -102,7 +138,7 @@ function isInSlot(
   index: number
 ): boolean {
   const set = songs[index].set
-  if (pick.pickType === "ENCORE") return set.toLowerCase() === "e"
+  if (pick.pickType === "ENCORE") return isEncoreSet(set)
   if (pick.pickType !== "OPENER") return false
   // Set numbers are read the same way parseSetlist() reads them
   return (
@@ -150,16 +186,15 @@ export interface SetlistSet {
 
 export interface SetlistView {
   setlistNotes: string
-  /** In play order, encore last */
+  /** In play order, encores after the numbered sets */
   sets: SetlistSet[]
 }
 
 /** A set's heading: "Set 1", "Encore", "Encore 2". */
 function setName(set: string): string {
-  const lower = set.toLowerCase()
-  if (lower === "e") return "Encore"
-  const encore = lower.match(/^e(\d+)$/)
-  return encore ? `Encore ${encore[1]}` : `Set ${set}`
+  const encore = encoreNumber(set)
+  if (encore === null) return `Set ${set}`
+  return encore === 1 ? "Encore" : `Encore ${encore}`
 }
 
 /**

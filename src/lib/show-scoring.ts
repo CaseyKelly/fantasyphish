@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma"
 import { getSetlist, type PhishNetSetlist } from "@/lib/phishnet"
 import {
   formatSetOpeners,
+  hasEncore,
   parseSetlist,
   type ParsedSetlist,
 } from "@/lib/setlist-matching"
@@ -12,7 +13,6 @@ import { withRetry } from "@/lib/db-retry"
 import { lockTimePassedWhere } from "@/lib/show-lock"
 import {
   finalAt,
-  hasEncore,
   isPastSetlistWait,
   isReadyToFinalize,
   nextLastSongAt,
