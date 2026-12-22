@@ -2,6 +2,8 @@ import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 
 const OUR_DOMAIN = "@fantasyphish.com"
+// Not @fantasyphish.com.example.net
+const OUR_ADDRESS = /@fantasyphish\.com(?![\w-]|\.\w)/i
 
 /** The parts of a received email that sorting and forwarding read. */
 export interface InboundEmail {
@@ -46,10 +48,7 @@ function spamSign(headers: InboundEmail["headers"]): string | null {
   // through someone else's mailing list or by BCC doesn't name us here.
   // Stringified because Resend sends some headers as objects, whatever its types say.
   const { to, cc } = headers
-  if (
-    (to || cc) &&
-    !JSON.stringify([to, cc]).toLowerCase().includes(OUR_DOMAIN)
-  ) {
+  if ((to || cc) && !OUR_ADDRESS.test(JSON.stringify([to, cc]))) {
     return `It isn't addressed to ${OUR_DOMAIN}`
   }
 
@@ -89,11 +88,18 @@ function withoutLinks(text: string): string {
 }
 
 function htmlToText(html: string): string {
-  return html
-    .replace(/<(style|script|head)\b[\s\S]*?<\/\1>/gi, "")
-    .replace(/<br\s*\/?>|<\/(p|div|tr|li|h\d)>/gi, "\n")
-    .replace(/<[^<>]*>/g, "")
-    .replace(/&nbsp;/g, " ")
+  let text = html
+  let previous: string
+  // Removing a tag can leave another one behind, so repeat until none are left
+  do {
+    previous = text
+    text = text
+      .replace(/<(style|script|head)\b[\s\S]*?<\/\1>/gi, "")
+      .replace(/<br\s*\/?>|<\/(p|div|tr|li|h\d)>/gi, "\n")
+      .replace(/<[^<>]*>/g, "")
+  } while (text !== previous)
+
+  return text.replace(/&nbsp;/g, " ")
 }
 
 /**
@@ -109,14 +115,16 @@ export function suspectedSpamMessage(
 
   return {
     subject: `[Suspected spam] ${withoutLinks(email.subject)}`,
-    text: [
-      `From: ${email.from}`,
-      `Why: ${reason}`,
-      ...(attachments.length > 0
-        ? [`Attachments (not forwarded): ${attachments.join(", ")}`]
-        : []),
-      "",
-      withoutLinks(body) || "No content",
-    ].join("\n"),
+    text: withoutLinks(
+      [
+        `From: ${email.from}`,
+        `Why: ${reason}`,
+        ...(attachments.length > 0
+          ? [`Attachments (not forwarded): ${attachments.join(", ")}`]
+          : []),
+        "",
+        body || "No content",
+      ].join("\n")
+    ),
   }
 }

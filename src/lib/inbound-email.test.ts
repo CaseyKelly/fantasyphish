@@ -60,6 +60,9 @@ describe("suspectedSpamReason", () => {
     expect(
       await reason({ to: "support@list.com", "x-ses-spam-verdict": "PASS" })
     ).toBe("It isn't addressed to @fantasyphish.com")
+    expect(await reason({ to: "x@fantasyphish.com.example.net" })).toBe(
+      "It isn't addressed to @fantasyphish.com"
+    )
   })
 
   it("never suspects a player, whatever case their address is in", async () => {
@@ -125,6 +128,7 @@ describe("suspectedSpamMessage", () => {
       suspectedSpamMessage(
         {
           ...email,
+          from: "www.spam.com <a@b.com>",
           subject: "See www.spam.com",
           text: "Buy<https://spam.com/x> at www.spam.com now",
         },
@@ -132,7 +136,7 @@ describe("suspectedSpamMessage", () => {
       )
     ).toEqual({
       subject: "[Suspected spam] See [link removed]",
-      text: "From: a@b.com\nWhy: Why not\n\nBuy<[link removed]> at [link removed] now",
+      text: "From: [link removed] <a@b.com>\nWhy: Why not\n\nBuy<[link removed]> at [link removed] now",
     })
   })
 
@@ -156,6 +160,14 @@ describe("suspectedSpamMessage", () => {
       "r"
     )
     expect(text).toContain("It scored < 5\nReal")
+  })
+
+  it("leaves no tags behind when they're nested", () => {
+    const { text } = suspectedSpamMessage(
+      { ...email, html: "Hi <scr<b>ipt>there" },
+      "r"
+    )
+    expect(text).toContain("\n\nHi there")
   })
 
   it("says when there's no content", () => {
