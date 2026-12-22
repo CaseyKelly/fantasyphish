@@ -164,6 +164,12 @@ _Avoid_: Automatic achievement
 An achievement given by a one-off admin action rather than a rule, such as Founding Member or a tour's podium placements. Nothing checks for it later.
 _Avoid_: Special achievement, manual award
 
+### Inbound email
+
+**Suspected spam**:
+An email sent to us that failed the mail provider's spam check or isn't addressed to us. It's still forwarded, marked in its subject. A player's email is never suspected.
+_Avoid_: Blocked, junk
+
 ### Admin
 
 **Admin**:

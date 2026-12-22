@@ -295,6 +295,13 @@ Login (Credentials `authorize`), register, forgot-password, reset-password and r
 - `RATE_LIMIT_DISABLED=true` turns it off (ignored when `VERCEL_ENV=production`); `playwright.config.ts` sets it so the e2e suite, which logs in and registers many times from one IP, can't trip the limits
 - Expired rows are deleted opportunistically (~1% of checks), no cron needed
 
+### Inbound Email (`src/lib/inbound-email.ts`)
+
+Mail to `@fantasyphish.com` reaches `/api/inbound-email` through Resend's webhook, which forwards it to `FORWARD_TO_EMAIL` with replies going to the person who wrote:
+
+- `suspectedSpamReason()` - Suspected spam is mail that failed Amazon's spam check (`x-ses-spam-verdict`, set by Resend's mail receiver) or whose To and Cc headers don't name our domain. Mail from a player's address is never suspected, and neither is mail that can't be checked
+- Suspected spam is always forwarded, never dropped, so a wrong guess can't lose a real email. `suspectedSpamMessage()` prefixes the subject with `[Suspected spam]`, which the owner's Gmail filter matches, so don't reword it. It's plain text without web links, images or attachments, because it goes out from the domain that sends our verification emails
+
 ### Cron Jobs (vercel.json)
 
 Every cron is an entry in `CRON_JOBS` (`src/lib/cron.ts`): its path, log prefix, Sentry monitor, whether it `needsActiveTour` (required), and optionally `onlyAtLocalHour`. Its route file is one line, `cronRoute(CRON_JOBS.<job>, <library call>)`, exported as GET (Vercel sends GET) and POST (manual triggers); a route holds no logic of its own, and the job lives in the module that owns its concept. Keep one route file per cron rather than one dynamic route (see `docs/adr/0002-one-route-file-per-cron.md`). `cronRoute()` owns everything around the job:
