@@ -22,8 +22,28 @@ vi.mock("resend", () => ({
   }),
 }))
 
+vi.mock("@/lib/prisma", async () => {
+  const { createPrismaMock } = await import("@/test-utils/prisma-mock")
+  const prisma = createPrismaMock()
+  return { prisma, default: prisma }
+})
+
+import { prisma } from "@/lib/prisma"
+import { resetPrismaMock, type PrismaMock } from "@/test-utils/prisma-mock"
 import { makeRequest } from "@/test-utils/request"
 import { POST } from "./route"
+
+const db = prisma as unknown as PrismaMock
+
+const content = {
+  from: "fan@example.com",
+  reply_to: null,
+  subject: "Hi",
+  html: "<p>hello</p>",
+  text: null,
+  headers: { to: "chalupa@fantasyphish.com", "x-ses-spam-verdict": "PASS" },
+  attachments: [],
+}
 
 const received = {
   type: "email.received",
@@ -55,10 +75,13 @@ const svix = {
 
 beforeEach(() => {
   Object.values(resend).forEach((fn) => fn.mockReset())
-  resend.get.mockResolvedValue({ data: { html: "<p>hello</p>" }, error: null })
+  resetPrismaMock(db)
+  db.user.findUnique.mockResolvedValue(null)
+  resend.get.mockResolvedValue({ data: content, error: null })
   resend.send.mockResolvedValue({ data: { id: "fwd_1" }, error: null })
   vi.stubEnv("RESEND_WEBHOOK_SECRET", "")
   vi.spyOn(console, "log").mockImplementation(() => {})
+  vi.spyOn(console, "warn").mockImplementation(() => {})
   vi.spyOn(console, "error").mockImplementation(() => {})
 })
 
@@ -86,7 +109,7 @@ describe("POST /api/inbound-email", () => {
 
   it("falls back to text, then a placeholder, and includes CC and attachments", async () => {
     resend.get.mockResolvedValueOnce({
-      data: { text: "line1\nline2" },
+      data: { ...content, html: null, text: "line1\nline2" },
       error: null,
     })
     resend.listAttachments.mockResolvedValue({
@@ -107,16 +130,71 @@ describe("POST /api/inbound-email", () => {
     expect(html).toContain("📎 a.pdf (2KB)")
     expect(html).toContain("📎 attachment (0KB)")
 
-    resend.get.mockResolvedValueOnce({ data: {}, error: null })
+    resend.get.mockResolvedValueOnce({
+      data: { ...content, html: null },
+      error: null,
+    })
     resend.listAttachments.mockResolvedValueOnce({ data: null })
     await post({ ...received, data: { ...received.data, attachments: [{}] } })
     expect(resend.send.mock.calls[1][0].html).toContain("<p>No content</p>")
   })
 
+  it("sends replies to the person who wrote", async () => {
+    resend.get.mockResolvedValue({
+      data: { ...content, reply_to: ["Fan <other@example.com>"] },
+      error: null,
+    })
+    await post(received)
+    expect(resend.send.mock.calls[0][0].replyTo).toEqual(["other@example.com"])
+  })
+
+  it("still forwards when the reply address is refused", async () => {
+    resend.send.mockResolvedValueOnce({ data: null, error: { message: "x" } })
+    const json = await (await post(received)).json()
+    expect(json).toEqual({ received: true, forwarded: "fwd_1" })
+    expect(resend.send.mock.calls[1][0].replyTo).toBeUndefined()
+    expect(resend.send.mock.calls[1][0].html).toContain("<p>hello</p>")
+  })
+
+  it("forwards a player's email in full even if it looks like spam", async () => {
+    db.user.findUnique.mockResolvedValue({ id: "u1" })
+    resend.get.mockResolvedValue({
+      data: {
+        ...content,
+        headers: { ...content.headers, "x-ses-spam-verdict": "FAIL" },
+      },
+      error: null,
+    })
+    await post(received)
+    const args = resend.send.mock.calls[0][0]
+    expect(args.subject).toBe("FWD: Hi")
+    expect(args.html).toContain("<p>hello</p>")
+  })
+
+  it("forwards suspected spam as marked plain text", async () => {
+    resend.get.mockResolvedValue({
+      data: {
+        ...content,
+        headers: { ...content.headers, "x-ses-spam-verdict": "FAIL" },
+      },
+      error: null,
+    })
+    const json = await (
+      await post({ ...received, data: { ...received.data, attachments: [{}] } })
+    ).json()
+    expect(json).toEqual({ received: true, forwarded: "fwd_1" })
+    const args = resend.send.mock.calls[0][0]
+    expect(args.subject).toBe("[Suspected spam] Hi")
+    expect(args.text).toContain("hello")
+    expect(args.html).toBeUndefined()
+    expect(args.replyTo).toEqual(["fan@example.com"])
+    expect(resend.listAttachments).not.toHaveBeenCalled()
+  })
+
   it("500s when fetching or forwarding fails", async () => {
     resend.get.mockResolvedValueOnce({ data: null, error: { message: "x" } })
     expect((await post(received)).status).toBe(500)
-    resend.send.mockResolvedValueOnce({ data: null, error: { message: "x" } })
+    resend.send.mockResolvedValue({ data: null, error: { message: "x" } })
     expect((await post(received)).status).toBe(500)
   })
 

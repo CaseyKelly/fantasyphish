@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server"
 import { Resend } from "resend"
 import { isProduction } from "@/lib/env"
+import {
+  replyAddresses,
+  suspectedSpamMessage,
+  suspectedSpamReason,
+} from "@/lib/inbound-email"
 
 const resend = new Resend(process.env.RESEND_API_KEY)
 
@@ -82,9 +87,11 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    const spamReason = await suspectedSpamReason(emailContent.data)
+
     // Build attachments section if any exist
     let attachmentsHtml = ""
-    if (emailData.attachments && emailData.attachments.length > 0) {
+    if (!spamReason && emailData.attachments?.length > 0) {
       const attachmentsList = await resend.emails.receiving.attachments.list({
         emailId: emailData.email_id,
       })
@@ -109,12 +116,11 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Forward the email to your personal email
-    const forwardResult = await resend.emails.send({
-      from: "FantasyPhish Forwarding <noreply@fantasyphish.com>",
-      to: FORWARD_TO_EMAIL,
-      subject: `FWD: ${emailData.subject}`,
-      html: `
+    const message = spamReason
+      ? suspectedSpamMessage(emailContent.data, spamReason)
+      : {
+          subject: `FWD: ${emailData.subject}`,
+          html: `
         <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
           <div style="background: #f3f4f6; padding: 16px; border-radius: 8px; margin-bottom: 20px;">
             <p style="margin: 0; color: #6b7280; font-size: 14px;"><strong>From:</strong> ${emailData.from}</p>
@@ -128,7 +134,24 @@ export async function POST(request: NextRequest) {
           ${attachmentsHtml}
         </div>
       `,
+        }
+
+    // Forward the email to your personal email
+    const forward = {
+      from: "FantasyPhish Forwarding <noreply@fantasyphish.com>",
+      to: FORWARD_TO_EMAIL,
+      ...message,
+    }
+    let forwardResult = await resend.emails.send({
+      ...forward,
+      replyTo: replyAddresses(emailContent.data),
     })
+
+    // The sender chose the reply address, so a bad one mustn't lose the email
+    if (forwardResult.error) {
+      console.warn("Retrying without a reply address:", forwardResult.error)
+      forwardResult = await resend.emails.send(forward)
+    }
 
     if (forwardResult.error) {
       console.error("Error forwarding email:", forwardResult.error)
@@ -138,7 +161,10 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    console.log("Forwarded email:", forwardResult.data?.id)
+    console.log("Forwarded email:", {
+      id: forwardResult.data?.id,
+      suspectedSpam: spamReason,
+    })
 
     return NextResponse.json({
       received: true,
