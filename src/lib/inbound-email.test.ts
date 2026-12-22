@@ -150,7 +150,7 @@ describe("suspectedSpamMessage", () => {
       "r"
     )
     expect(text).toBe(
-      "From: a@b.com\nWhy: r\nAttachments (not forwarded): a.pdf, attachment\n\nHi there\nClick"
+      "From: a@b.com\nWhy: r\nAttachments (not forwarded): a.pdf, attachment\n\nHi there\n\nClick"
     )
   })
 
@@ -159,15 +159,18 @@ describe("suspectedSpamMessage", () => {
       { ...email, text: " \n", html: "<p>It scored < 5</p><p>Real</p>" },
       "r"
     )
-    expect(text).toContain("It scored < 5\nReal")
+    expect(text).toContain("It scored < 5\n\nReal")
   })
 
-  it("leaves no tags behind when they're nested", () => {
+  it("leaves out scripts, and survives deeply nested HTML", () => {
     const { text } = suspectedSpamMessage(
-      { ...email, html: "Hi <scr<b>ipt>there" },
+      {
+        ...email,
+        html: `<p>Hi</p><script>alert(1)</script>${"<div>".repeat(50_000)}`,
+      },
       "r"
     )
-    expect(text).toContain("\n\nHi there")
+    expect(text).toBe("From: a@b.com\nWhy: r\n\nHi\n\n...")
   })
 
   it("says when there's no content", () => {

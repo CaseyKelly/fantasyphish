@@ -1,3 +1,4 @@
+import { convert } from "html-to-text"
 import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 
@@ -88,18 +89,15 @@ function withoutLinks(text: string): string {
 }
 
 function htmlToText(html: string): string {
-  let text = html
-  let previous: string
-  // Removing a tag can leave another one behind, so repeat until none are left
-  do {
-    previous = text
-    text = text
-      .replace(/<(style|script|head)\b[\s\S]*?<\/\1>/gi, "")
-      .replace(/<br\s*\/?>|<\/(p|div|tr|li|h\d)>/gi, "\n")
-      .replace(/<[^<>]*>/g, "")
-  } while (text !== previous)
-
-  return text.replace(/&nbsp;/g, " ")
+  return convert(html, {
+    wordwrap: false,
+    // Without a limit, deeply nested HTML overflows the stack and loses the email
+    limits: { maxDepth: 200 },
+    selectors: [
+      { selector: "a", options: { ignoreHref: true } },
+      { selector: "img", format: "skip" },
+    ],
+  }).replace(/\u00a0/g, " ")
 }
 
 /**
