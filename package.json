@@ -90,7 +90,7 @@
     "vitest": "^5.0.0"
   },
   "overrides": {
-    "effect": "3.22.1",
+    "effect": "4.2.1",
     "mysql2": "3.25.0",
     "html-to-text": {
       "domutils": "4.1.2"
