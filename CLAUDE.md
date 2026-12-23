@@ -301,6 +301,7 @@ Mail to `@fantasyphish.com` reaches `/api/inbound-email` through Resend's webhoo
 
 - `suspectedSpamReason()` - Suspected spam is mail that failed Amazon's spam check (`x-ses-spam-verdict`, set by Resend's mail receiver) or whose To and Cc headers don't name our domain. Mail from a player's address is never suspected, and neither is mail that can't be checked
 - Suspected spam is always forwarded, never dropped, so a wrong guess can't lose a real email. `suspectedSpamMessage()` prefixes the subject with `[Suspected spam]`, which the owner's Gmail filter matches, so don't reword it. It's plain text without web links, images or attachments, because it goes out from the domain that sends our verification emails
+- Suspected spam without a plain text part is read from its HTML, cut at `MAX_HTML_LENGTH` (base64 data such as inline images doesn't count) so that deeply nested tags can't make the route time out. The forwarded text says when that happened
 
 ### Cron Jobs (vercel.json)
 

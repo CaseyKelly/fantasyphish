@@ -5,6 +5,8 @@ import { prisma } from "@/lib/prisma"
 const OUR_DOMAIN = "@fantasyphish.com"
 // Not @fantasyphish.com.example.net
 const OUR_ADDRESS = /@fantasyphish\.com(?![\w-]|\.\w)/i
+// Parsing time grows with the square of how deeply tags nest
+export const MAX_HTML_LENGTH = 250_000
 
 /** The parts of a received email that sorting and forwarding read. */
 export interface InboundEmail {
@@ -85,7 +87,19 @@ export async function suspectedSpamReason(
 }
 
 function withoutLinks(text: string): string {
-  return text.replace(/([a-z]+:\/\/|www\.)[^\s<>]+/gi, "[link removed]")
+  // The lookbehind keeps a long run of letters from being rescanned at each one
+  return text.replace(
+    /((?<![a-z])[a-z]+:\/\/|www\.)[^\s<>]+/gi,
+    "[link removed]"
+  )
+}
+
+/**
+ * HTML without its base64 data. Resend puts inline images in the HTML, where
+ * one can be longer than everything the sender wrote.
+ */
+function withoutEmbeddedData(html: string): string {
+  return html.replace(/data:[^\s"'<>:,]+;base64,[\w+/=]+/gi, "")
 }
 
 function htmlToText(html: string): string {
@@ -108,7 +122,13 @@ export function suspectedSpamMessage(
   email: InboundEmail,
   reason: string
 ): { subject: string; text: string } {
-  const body = email.text?.trim() || htmlToText(email.html ?? "").trim()
+  const plainText = email.text?.trim()
+  const html = plainText ? "" : withoutEmbeddedData(email.html ?? "")
+  const isCut = html.length > MAX_HTML_LENGTH
+  // Well formed because the cut can split an emoji in half
+  const body =
+    plainText ||
+    htmlToText(html.slice(0, MAX_HTML_LENGTH).toWellFormed()).trim()
   const attachments = email.attachments.map((a) => a.filename ?? "attachment")
 
   return {
@@ -119,6 +139,9 @@ export function suspectedSpamMessage(
         `Why: ${reason}`,
         ...(attachments.length > 0
           ? [`Attachments (not forwarded): ${attachments.join(", ")}`]
+          : []),
+        ...(isCut
+          ? ["Cut short: the email was too long to forward in full"]
           : []),
         "",
         body || "No content",
