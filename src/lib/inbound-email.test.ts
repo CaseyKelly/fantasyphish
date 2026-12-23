@@ -9,6 +9,7 @@ vi.mock("@/lib/prisma", async () => {
 import { prisma } from "@/lib/prisma"
 import { resetPrismaMock, type PrismaMock } from "@/test-utils/prisma-mock"
 import {
+  MAX_HTML_LENGTH,
   replyAddresses,
   suspectedSpamMessage,
   suspectedSpamReason,
@@ -166,11 +167,71 @@ describe("suspectedSpamMessage", () => {
     const { text } = suspectedSpamMessage(
       {
         ...email,
-        html: `<p>Hi</p><script>alert(1)</script>${"<div>".repeat(50_000)}`,
+        html: `<p>Hi</p><script>alert(1)</script>${"<div>".repeat(40_000)}`,
       },
       "r"
     )
     expect(text).toBe("From: a@b.com\nWhy: r\n\nHi\n\n...")
+  })
+
+  it("cuts HTML that's too long, and says so", () => {
+    const { subject, text } = suspectedSpamMessage(
+      { ...email, html: `<p>Hi</p>${"<b>".repeat(200_000)}<p>End</p>` },
+      "r"
+    )
+    expect(subject).toBe("[Suspected spam] Offer")
+    expect(text).toBe(
+      "From: a@b.com\nWhy: r\nCut short: the email was too long to forward in full\n\nHi\n\n..."
+    )
+  })
+
+  it.each([
+    ["a link's tag", '<a href="https://spam.com/x">Click</a>', 15],
+    ["an image's tag", '<img src="https://spam.com/x.png">', 15],
+    ["an entity", "&nbsp;", 3],
+    ["an emoji", "😀", 1],
+  ])("survives a cut inside %s", (_, html, cutAt) => {
+    const start = "<p>Hi</p>"
+    const padding = " ".repeat(MAX_HTML_LENGTH - start.length - cutAt)
+    const { text } = suspectedSpamMessage(
+      { ...email, html: start + padding + html },
+      "r"
+    )
+    expect(text).toContain("Cut short")
+    expect(text).toContain("\n\nHi")
+    expect(text).not.toContain("spam.com")
+    expect(text.isWellFormed()).toBe(true)
+  })
+
+  it.each([
+    ["images", '<img src="data:image/png;base64,DATA">'],
+    ["fonts", "<style>p{src:url(data:font/woff2;base64,DATA)}</style>"],
+  ])("doesn't count embedded %s towards the length", (_, embed) => {
+    const data = embed.replace("DATA", "A".repeat(MAX_HTML_LENGTH))
+    const { text } = suspectedSpamMessage(
+      { ...email, html: `${data}<p>Hi</p>` },
+      "r"
+    )
+    expect(text).toBe("From: a@b.com\nWhy: r\n\nHi")
+  })
+
+  it("doesn't cut long plain text", () => {
+    const words = "word ".repeat(60_000).trim()
+    const { text } = suspectedSpamMessage(
+      { ...email, text: words, html: "<b>".repeat(200_000) },
+      "r"
+    )
+    expect(text).toBe(`From: a@b.com\nWhy: r\n\n${words}`)
+  })
+
+  // Rescanning the letters would take minutes, well past the test timeout
+  it("reads a long run of letters once", () => {
+    const letters = "a".repeat(1_000_000)
+    const { text } = suspectedSpamMessage(
+      { ...email, text: `${letters} 1http://spam.com` },
+      "r"
+    )
+    expect(text).toContain(`${letters} 1[link removed]`)
   })
 
   it("says when there's no content", () => {
