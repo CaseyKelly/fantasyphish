@@ -57,6 +57,7 @@ describe("loadLeaderboard", () => {
         endDate: new Date("2025-07-31T00:00:00Z"),
         status: "ACTIVE",
         podiumAwarded: false,
+        isNyeRun: false,
         nextShow: null,
       },
       tourStandings: [entry("tour")],
@@ -89,6 +90,29 @@ describe("loadLeaderboard", () => {
       city: "New York",
       state: "NY",
     })
+  })
+
+  it("marks the New Year's run, and midnight on its New Year's Eve show", async () => {
+    db.tour.findUnique.mockResolvedValue({
+      ...tour("ACTIVE"),
+      startDate: new Date("2026-12-30T00:00:00Z"),
+      endDate: new Date("2027-01-02T00:00:00Z"),
+    })
+    vi.mocked(lastLockedShow).mockResolvedValue({
+      id: "nye",
+      showDate: new Date("2026-12-31T00:00:00Z"),
+      venue: "Madison Square Garden",
+      city: "New York",
+      state: "NY",
+      isComplete: false,
+      lockTime: new Date("2027-01-01T00:00:00Z"),
+      setlistJson: null,
+    })
+
+    const data = await loadLeaderboard("t1", new Date("2027-01-01T01:00:00Z"))
+
+    expect(data?.tour.isNyeRun).toBe(true)
+    expect(data?.show?.newYear).toEqual(new Date("2027-01-01T05:00:00Z"))
   })
 
   it.each(["COMPLETED", "CLOSED"])(
@@ -154,6 +178,7 @@ describe("loadLeaderboard", () => {
       city: "NYC",
       state: "NY",
       status: "live",
+      newYear: null,
     })
     expect(showLeaderboard).toHaveBeenCalledWith("show-1")
     expect(data?.showStandings).toEqual([entry("show", 1), entry("late", 4)])

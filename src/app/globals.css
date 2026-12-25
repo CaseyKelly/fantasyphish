@@ -102,3 +102,24 @@ body {
     opacity: 0.2;
   }
 }
+
+/* The New Year's run podium: the hot dog floats over the crowd */
+@keyframes fp-hot-dog-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+.fp-hot-dog {
+  animation: fp-hot-dog-float 3.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fp-hot-dog {
+    animation: none;
+  }
+}

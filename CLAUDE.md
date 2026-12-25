@@ -131,6 +131,14 @@ The live leaderboard, tour history (`/leaderboard/history`) and completing a tou
 - An active tour opens on the Show view ("This Show"), with a toggle to its standings. Before its first show locks there is no Show view, so the page is just the tour with no toggle
 - `/leaderboard` shows `currentTour()` only, and nothing when there is none. `/leaderboard/[tourId]` serves only a tour whose podium is awarded and 404s for any other
 
+### New Year's Run (`src/lib/nye-run.ts`)
+
+The leaderboard dresses up for the 2026 New Year's run at Madison Square Garden (Dec 30 to Jan 2, the last night being Phish's 100th show there). Every other tour looks as usual, and another year's run means changing the dates in this module:
+
+- `isNyeRun()` - Goes by the tour's start date, not its name. `loadLeaderboard()` puts it on the tour card, and `LeaderboardClient` then draws `HotDogPodium` in place of `Podium` (the show's and the completed tour's) and hangs `HundredShowsBanner` beside the title
+- `newYearDuring()` - Midnight in New York for the Dec 31 show, null for any other. The hot dog podium counts down to it
+- `podiumGroups()` (`src/app/(main)/leaderboard/podium-groups.ts`) - Groups a podium by rank for both podiums, ties together. The hot dog draws and names at most three players per rank, then "+N more"; the table lists everyone
+
 ### Player Stats (`src/lib/player-stats.ts`)
 
 A player's numbers on the leaderboard, `/results` and the profile all come from here (terms are defined in `CONTEXT.md`). Every function takes all of a player's submissions and keeps only the counted ones itself, so no caller decides what counts:

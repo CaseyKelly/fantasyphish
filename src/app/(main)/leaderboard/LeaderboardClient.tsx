@@ -31,6 +31,9 @@ import { PickOutcomeMark } from "@/components/PickOutcomeMark"
 import type { LeaderboardEntry, LeaderboardShowPicks } from "@/lib/leaderboard"
 import type { SetlistView } from "@/lib/setlist-matching"
 import type { LeaderboardData } from "./leaderboard-data"
+import { HotDogPodium } from "./HotDogPodium"
+import { HundredShowsBanner } from "./HundredShowsBanner"
+import { podiumGroups } from "./podium-groups"
 
 interface LeaderboardClientProps {
   /** The tour's leaderboard, or null when there is no tour to show */
@@ -152,29 +155,19 @@ const PODIUM_SPOT_STYLES = {
 
 /** Draws a podium the server worked out (everyone ranked 1 to 3). */
 function Podium({ podium }: { podium: LeaderboardEntry[] }) {
-  // Group entries by their actual competition rank (1, 2, 3) so ties land in
-  // the same podium spot instead of being spread across positions 0/1/2.
-  const groupedByRank = new Map<number, LeaderboardEntry[]>()
-  for (const entry of podium) {
-    const group = groupedByRank.get(entry.rank)
-    if (group) {
-      group.push(entry)
-    } else {
-      groupedByRank.set(entry.rank, [entry])
-    }
-  }
+  const groups = podiumGroups(podium)
 
   // With all three spots filled, use the classic 2-1-3 podium arrangement.
   // Otherwise (e.g. only 1st and 2nd), fall back to rank order so 1st place
   // is always on the left.
-  const spotOrder = groupedByRank.has(3)
+  const spotOrder = groups.some((group) => group.rank === 3)
     ? ([2, 1, 3] as const)
     : ([1, 2, 3] as const)
 
   const podiumSpots = spotOrder
     .map((rankNum) => {
-      const group = groupedByRank.get(rankNum)
-      if (!group || group.length === 0) return null
+      const group = groups.find((group) => group.rank === rankNum)?.entries
+      if (!group) return null
       return { ...PODIUM_SPOT_STYLES[rankNum], tiedEntries: group }
     })
     .filter((spot): spot is NonNullable<typeof spot> => spot !== null)
@@ -686,6 +679,7 @@ export default function LeaderboardClient({
   const currentShowSetlist = leaderboard?.setlist ?? null
   const isActiveTour = tour?.status === "ACTIVE"
   const podiumAwarded = tour?.podiumAwarded ?? false
+  const isNyeRun = tour?.isNyeRun ?? false
   // The Show view is about the last locked show, so there is none before the
   // tour's first show locks
   const hasShowView = isActiveTour && currentShow !== null
@@ -747,9 +741,21 @@ export default function LeaderboardClient({
     <div className="space-y-8">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <h1 className="text-3xl font-bold font-display text-white">
-          Leaderboard
-        </h1>
+        <div
+          className={
+            isNyeRun
+              ? // Room for the banner, which hangs from the top of the page
+                "relative flex min-h-[5.5rem] items-center sm:min-h-[4.5rem] sm:items-start sm:pt-1 sm:pr-40"
+              : undefined
+          }
+        >
+          <h1 className="text-3xl font-bold font-display text-white">
+            Leaderboard
+          </h1>
+          {isNyeRun && (
+            <HundredShowsBanner className="absolute -top-8 right-0" />
+          )}
+        </div>
 
         {/* View toggle */}
         {hasShowView && (
@@ -847,7 +853,15 @@ export default function LeaderboardClient({
           )}
 
           {hasShowScores
-            ? showLeaderboard.length >= 3 && <Podium podium={showPodium} />
+            ? showLeaderboard.length >= 3 &&
+              (isNyeRun ? (
+                <HotDogPodium
+                  podium={showPodium}
+                  newYear={currentShow.newYear}
+                />
+              ) : (
+                <Podium podium={showPodium} />
+              ))
             : currentShow.status !== "final" && <WaitingForScores />}
 
           {currentUserShowEntry && (
@@ -945,9 +959,13 @@ export default function LeaderboardClient({
           )}
 
           {/* Podium Display for Completed Tours */}
-          {podiumAwarded && tourLeaderboard.length >= 3 && (
-            <Podium podium={tourPodium} />
-          )}
+          {podiumAwarded &&
+            tourLeaderboard.length >= 3 &&
+            (isNyeRun ? (
+              <HotDogPodium podium={tourPodium} />
+            ) : (
+              <Podium podium={tourPodium} />
+            ))}
 
           {/* Current User Rank */}
           {currentUserTourEntry && (
