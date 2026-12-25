@@ -310,6 +310,8 @@ Product analytics go to PostHog. Page views, clicks and session recordings are a
 
 - Off unless `NEXT_PUBLIC_POSTHOG_KEY` is set. Set it only for Vercel's Production environment, so local, preview and CI traffic stays out of the data
 - `track()` - The only way to send an event. Add new ones to `AnalyticsEvents` with their properties. Never throws or blocks, and posthog-js loads in its own chunk after the page, so never import it anywhere else
+- `picks_progressed` - Sent each time a picker holds more songs than before in that visit, so unique people by `picked` shows where they give up. Saved picks, a restored draft and swaps don't count
+- Links in reminders carry `utm_source=reminder` with `utm_medium=email` or `push`, so visits they bring can be told apart. The service worker ignores the query string when it looks for a page that's already open
 - `<Analytics />` (`src/components/Analytics.tsx`) - Starts analytics once the session is known and ties events to the player's id. `identifyPlayer()` does the same at signup and email verification, before there is a session, because a verify link often opens in another browser. `resetAnalytics()` runs on sign out
 - Nothing is sent while an admin impersonates a player, or when the browser sends Do Not Track
 - Never send an email address. Inputs are masked in recordings; put `ph-mask` on any other element that shows an email, and `ph-no-capture` around a whole block (the admin layout does this)

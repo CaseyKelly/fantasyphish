@@ -77,7 +77,10 @@ self.addEventListener("notificationclick", (event) => {
     (async () => {
       await setBadgeCount(0)
       const clientList = await self.clients.matchAll({ type: "window" })
-      const existing = clientList.find((client) => client.url.includes(url))
+      // The query string only says where the visit came from, so a page that's
+      // already open without it is still the right one
+      const [path] = url.split("?")
+      const existing = clientList.find((client) => client.url.includes(path))
       if (existing) {
         await existing.focus()
       } else {

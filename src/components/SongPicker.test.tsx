@@ -132,6 +132,14 @@ function selectAllDesktop() {
   for (let i = 2; i < 13; i++) fireEvent.click(songButton(name(i)))
 }
 
+/** The progress events of someone choosing all 13 songs, one by one */
+function progress(guest: boolean) {
+  return Array.from({ length: 13 }, (_, i) => [
+    "picks_progressed",
+    { show_id: "show-1", guest, picked: i + 1, total: 13 },
+  ])
+}
+
 function json(body: unknown, ok = true) {
   return { ok, json: async () => body }
 }
@@ -209,6 +217,7 @@ describe("SongPicker (desktop)", () => {
     const properties = { show_id: "show-1", guest: false, editing: false }
     expect(vi.mocked(track).mock.calls).toEqual([
       ["picks_started", properties],
+      ...progress(false),
       ["picks_saved", properties],
     ])
   })
@@ -281,6 +290,7 @@ describe("SongPicker (desktop)", () => {
     expect(fetchMock).not.toHaveBeenCalled()
     expect(vi.mocked(track).mock.calls).toEqual([
       ["picks_started", { show_id: "show-1", guest: true, editing: false }],
+      ...progress(true),
       ["guest_signup_prompted", { show_id: "show-1" }],
     ])
   })
@@ -330,6 +340,10 @@ describe("SongPicker (desktop)", () => {
     expect(
       screen.getByText("Click update to save your changes")
     ).toBeInTheDocument()
+    // Swapping a song is an edit, not progress
+    expect(vi.mocked(track).mock.calls).toEqual([
+      ["picks_started", { show_id: "show-1", guest: false, editing: true }],
+    ])
   })
 
   it("detects a swapped regular pick as unsaved", () => {
@@ -687,6 +701,15 @@ describe("SongPicker drafts", () => {
         openerPicks: [expect.objectContaining({ songId: "s1", openerSet: 1 })],
       })
     )
+    // The two restored songs aren't progress, and neither was the swap
+    fireEvent.click(songButton(name(2)))
+    expect(vi.mocked(track).mock.calls).toEqual([
+      ["picks_started", expect.anything()],
+      [
+        "picks_progressed",
+        { show_id: "show-1", guest: false, picked: 3, total: 13 },
+      ],
+    ])
   })
 
   it("doesn't announce a draft identical to the saved picks", () => {

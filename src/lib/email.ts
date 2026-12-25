@@ -235,7 +235,7 @@ ${
     : ""
 }
             <div style="text-align: center; margin: 30px 0;">
-              <a href="${picksUrl}" style="background: #c23a3a; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: 600; display: inline-block;">Make Your Picks</a>
+              <a href="${picksUrl}?utm_source=reminder&amp;utm_medium=email" style="background: #c23a3a; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: 600; display: inline-block;">Make Your Picks</a>
             </div>
 
             <p style="color: #666; font-size: 14px;">Or copy and paste this link into your browser:</p>

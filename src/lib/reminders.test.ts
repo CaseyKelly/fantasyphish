@@ -107,7 +107,7 @@ describe("sendPickReminders", () => {
     expect(pushMock.mock.calls[1][1]).toEqual({
       title: "Show tonight — pick your setlist",
       body: "You haven't submitted picks for MSG yet.",
-      url: "/pick/show-1",
+      url: "/pick/show-1?utm_source=reminder&utm_medium=push",
     })
   })
 

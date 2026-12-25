@@ -142,6 +142,7 @@ export function SongPicker({
   const [justSaved, setJustSaved] = useState(false)
   const mobileModalRef = useRef<HTMLDivElement>(null)
   const trackedStartRef = useRef(false)
+  const mostPickedRef = useRef(0)
   // The locked panel's pick view from the last refresh. Until then the
   // panel shows the one the page loaded with.
   const [livePickView, setLivePickView] = useState<PickView>()
@@ -343,6 +344,21 @@ export function SongPicker({
     regularPicks.forEach((p) => ids.add(p.songId))
     return ids
   }, [openerPicks, encorePick, regularPicks])
+
+  // Until the first choice this only notes where the visit starts from, so
+  // saved picks and a restored draft don't count as progress
+  const pickedCount = selectedSongIds.size
+  useEffect(() => {
+    if (pickedCount <= mostPickedRef.current) return
+    mostPickedRef.current = pickedCount
+    if (!trackedStartRef.current) return
+    track("picks_progressed", {
+      show_id: show.id,
+      guest: guestMode,
+      picked: pickedCount,
+      total: setCount + 1 + regularCount,
+    })
+  }, [pickedCount, show.id, guestMode, setCount, regularCount])
 
   const handleSelectSong = (song: Song, slot: Slot) => {
     if (isLocked) return
