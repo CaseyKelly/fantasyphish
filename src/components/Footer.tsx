@@ -1,4 +1,3 @@
-import Link from "next/link"
 import { FeedbackPanel } from "@/components/FeedbackPanel"
 
 interface FooterProps {
@@ -19,14 +18,7 @@ export function Footer({ showFeedback = false }: FooterProps) {
             className="text-red-400 underline hover:text-[#d64545]"
           >
             phish.net
-          </a>{" "}
-          ·{" "}
-          <Link
-            href="/privacy"
-            className="text-red-400 underline hover:text-[#d64545]"
-          >
-            Privacy
-          </Link>
+          </a>
         </p>
       </div>
     </footer>

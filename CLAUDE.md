@@ -314,7 +314,6 @@ Product analytics go to PostHog. Page views, clicks and session recordings are a
 - Nothing is sent while an admin impersonates a player, or when the browser sends Do Not Track
 - Never send an email address. Inputs are masked in recordings; put `ph-mask` on any other element that shows an email, and `ph-no-capture` around a whole block (the admin layout does this)
 - `token` URL parameters (verify and reset-password links) are redacted from everything sent. A new secret in a URL needs the same
-- `/privacy` tells players what is collected, so update it when that changes
 
 ### Inbound Email (`src/lib/inbound-email.ts`)
 
@@ -375,7 +374,6 @@ src/app/
 │   ├── results/         # A player's results across their shows
 │   ├── results_detail/[showId]/ # One show's results, open to everyone (see Show Results)
 │   ├── leaderboard/     # Tour leaderboards
-│   ├── privacy/         # What the site collects (see Analytics)
 │   └── profile/         # User profile with achievements
 ├── api/
 │   ├── auth/            # Registration, verification, NextAuth

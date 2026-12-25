@@ -26,10 +26,6 @@ describe("static components", () => {
       "href",
       "https://phish.net"
     )
-    expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute(
-      "href",
-      "/privacy"
-    )
     expect(screen.queryByText("Email Chalupa")).not.toBeInTheDocument()
     rerender(<Footer showFeedback />)
     expect(screen.getByText("Email Chalupa")).toBeInTheDocument()

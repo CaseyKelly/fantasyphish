@@ -104,7 +104,10 @@ export function track<E extends keyof AnalyticsEvents>(
   void load()?.then((posthog) => posthog?.capture(event, properties))
 }
 
-/** On sign out, so the next person on this browser is someone new */
+/**
+ * On sign out, so the next person on this browser is someone new. An expired
+ * session doesn't count: it's nearly always the same player coming back.
+ */
 export function resetAnalytics(): void {
   void client?.then((posthog) => posthog?.reset())
 }

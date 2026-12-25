@@ -9,7 +9,6 @@ import { useSession } from "next-auth/react"
 import { startAnalytics } from "@/lib/analytics"
 import { Analytics } from "./Analytics"
 import AdminLayout from "@/app/(main)/admin/layout"
-import PrivacyPage from "@/app/(main)/privacy/page"
 
 const session = (value: unknown) =>
   vi.mocked(useSession).mockReturnValue(value as never)
@@ -56,17 +55,9 @@ describe("Analytics", () => {
   })
 })
 
-describe("privacy", () => {
+describe("admin layout", () => {
   it("keeps admin pages out of recordings", () => {
     const { getByText } = render(<AdminLayout>emails</AdminLayout>)
     expect(getByText("emails")).toHaveClass("ph-no-capture")
-  })
-
-  it("tells players about analytics and how to get in touch", () => {
-    const { getByRole, getByText } = render(<PrivacyPage />)
-    expect(getByText(/We use PostHog/)).toBeInTheDocument()
-    expect(
-      getByRole("link", { name: "chalupa@fantasyphish.com" })
-    ).toHaveAttribute("href", expect.stringContaining("mailto:"))
   })
 })
