@@ -59,7 +59,7 @@ export default function RegisterClient() {
       if (!response.ok) {
         setError(data.error || "Registration failed")
       } else {
-        if (data.userId) identifyPlayer(data.userId)
+        identifyPlayer(data.userId)
         track("signed_up", { with_picks: false })
         setSuccess(true)
       }

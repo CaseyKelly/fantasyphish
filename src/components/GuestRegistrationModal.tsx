@@ -171,7 +171,7 @@ export function GuestRegistrationModal({
       if (!response.ok) {
         toast.error(data.error || "Failed to create account")
       } else {
-        if (data.userId) identifyPlayer(data.userId)
+        identifyPlayer(data.userId)
         track("signed_up", { with_picks: !data.picksLocked })
         if (data.picksLocked) {
           toast.warning(data.message)

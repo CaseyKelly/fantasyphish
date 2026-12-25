@@ -50,7 +50,7 @@ function VerifyContent() {
           setMessage(data.message)
           // The link often opens in another browser than the one they signed
           // up in, so say who this is here too
-          if (data.userId) identifyPlayer(data.userId)
+          identifyPlayer(data.userId)
           track("email_verified")
 
           // Auto-login the user after verification
