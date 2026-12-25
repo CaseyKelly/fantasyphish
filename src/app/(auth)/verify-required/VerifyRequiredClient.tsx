@@ -107,8 +107,8 @@ export default function VerifyRequiredClient() {
             <div className="mb-6 p-4 bg-blue-500/20 border border-blue-500/30 rounded-lg">
               <p className="text-sm text-blue-400">
                 A verification email has been sent to{" "}
-                <span className="font-semibold">{email}</span>. Please check
-                your inbox and click the verification link.
+                <span className="ph-mask font-semibold">{email}</span>. Please
+                check your inbox and click the verification link.
               </p>
             </div>
 

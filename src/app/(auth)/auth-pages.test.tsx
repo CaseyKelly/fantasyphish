@@ -21,10 +21,12 @@ vi.mock("next/link", () => ({
   ),
 }))
 vi.mock("@/lib/auth", () => ({ auth: vi.fn() }))
+vi.mock("@/lib/analytics", () => ({ identifyPlayer: vi.fn(), track: vi.fn() }))
 vi.mock("@/lib/auth-client", () => ({ signInWithRetry: vi.fn() }))
 
 import { useRouter, useSearchParams } from "next/navigation"
 import { auth } from "@/lib/auth"
+import { identifyPlayer, track } from "@/lib/analytics"
 import { signInWithRetry } from "@/lib/auth-client"
 import AuthLayout from "./layout"
 import LoginPage from "./login/page"
@@ -195,6 +197,7 @@ describe("LoginClient", () => {
     await submit("Sign In")
     expect(push).toHaveBeenCalledWith("/leaderboard")
     expect(refresh).toHaveBeenCalled()
+    expect(vi.mocked(track).mock.calls).toEqual([["logged_in"]])
   })
 
   it("never follows a callback URL to another site", async () => {
@@ -301,12 +304,15 @@ describe("RegisterClient", () => {
   })
 
   it("shows the check-your-email screen, with a way back", async () => {
-    fetchMock.mockResolvedValue(json({ success: true }))
+    fetchMock.mockResolvedValue(json({ success: true, userId: "u1" }))
     render(<RegisterClient />)
     fill()
     await submit("Create Account")
     expect(screen.getByText("Check your email")).toBeInTheDocument()
-    expect(screen.getByText("a@b.com")).toBeInTheDocument()
+    // Hidden in session recordings
+    expect(screen.getByText("a@b.com")).toHaveClass("ph-mask")
+    expect(identifyPlayer).toHaveBeenCalledWith("u1")
+    expect(track).toHaveBeenCalledWith("signed_up", { with_picks: false })
     fireEvent.click(screen.getByRole("button", { name: "try again" }))
     expect(screen.getByText("Create your account")).toBeInTheDocument()
   })
@@ -450,11 +456,15 @@ describe("VerifyPage", () => {
   it("verifies, stores the email, and redirects to login", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout"] })
     setParams("token=tok")
-    fetchMock.mockResolvedValue(json({ message: "ok", email: "a@b.com" }))
+    fetchMock.mockResolvedValue(
+      json({ message: "ok", email: "a@b.com", userId: "u1" })
+    )
     const { rerender } = render(<VerifyPage />)
     await act(async () => {})
     expect(screen.getByText("Email verified!")).toBeInTheDocument()
     expect(sessionStorage.getItem("verified-email")).toBe("a@b.com")
+    expect(identifyPlayer).toHaveBeenCalledWith("u1")
+    expect(vi.mocked(track).mock.calls).toEqual([["email_verified"]])
     // Re-rendering with the same token doesn't re-hit the one-shot endpoint
     rerender(<VerifyPage />)
     expect(fetchMock).toHaveBeenCalledTimes(1)

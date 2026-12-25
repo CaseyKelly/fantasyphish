@@ -114,6 +114,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
+      userId: result.user.id,
       picksLocked,
       message: result.submission
         ? "Registration successful! Your picks have been saved. Please check your email to verify your account."

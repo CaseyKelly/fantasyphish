@@ -47,6 +47,7 @@ export async function GET(request: NextRequest) {
       success: true,
       message: "Email verified successfully! Logging you in...",
       email: user.email,
+      userId: user.id,
     })
   } catch (error) {
     console.error("Verification error:", error)

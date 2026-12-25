@@ -23,6 +23,7 @@ vi.mock("next/link", () => ({
   ),
 }))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock("@/lib/analytics", () => ({ resetAnalytics: vi.fn() }))
 vi.mock("@/lib/push-client", () => ({
   isPushSupported: vi.fn(() => false),
   isStandalonePwa: vi.fn(() => false),
@@ -39,6 +40,7 @@ import {
   subscribeToPush,
   unsubscribeFromPush,
 } from "@/lib/push-client"
+import { resetAnalytics } from "@/lib/analytics"
 import { Navbar } from "./Navbar"
 import { ImpersonationBanner } from "./ImpersonationBanner"
 import { InviteFriendsModal } from "./InviteFriendsModal"
@@ -163,6 +165,7 @@ describe("Navbar", () => {
     await userEvent.click(screen.getAllByText("Sign Out")[0])
     await userEvent.click(screen.getAllByText("Sign Out")[1])
     expect(signOut).toHaveBeenCalledTimes(2)
+    expect(resetAnalytics).toHaveBeenCalledTimes(2)
     expect(signOut).toHaveBeenCalledWith({ callbackUrl: "/" })
     await userEvent.click(screen.getAllByText("Invite Friends")[0])
     expect(screen.getByRole("dialog")).toBeInTheDocument()

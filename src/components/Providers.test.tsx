@@ -23,6 +23,7 @@ vi.mock("@serwist/turbopack/react", () => ({
     </div>
   ),
 }))
+vi.mock("@/components/Analytics", () => ({ Analytics: () => null }))
 vi.mock("@/components/EasterEgg", () => ({ EasterEgg: () => <div>egg</div> }))
 vi.mock("@/components/ScrollToTop", () => ({ ScrollToTop: () => null }))
 vi.mock("@/components/ServiceWorkerUpdater", () => ({

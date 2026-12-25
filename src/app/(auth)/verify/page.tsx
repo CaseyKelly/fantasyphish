@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { DonutLogo } from "@/components/DonutLogo"
 import { LoadingDonut } from "@/components/LoadingDonut"
+import { identifyPlayer, track } from "@/lib/analytics"
 
 function VerifyContent() {
   const searchParams = useSearchParams()
@@ -47,6 +48,10 @@ function VerifyContent() {
         if (response.ok) {
           setStatus("success")
           setMessage(data.message)
+          // The link often opens in another browser than the one they signed
+          // up in, so say who this is here too
+          if (data.userId) identifyPlayer(data.userId)
+          track("email_verified")
 
           // Auto-login the user after verification
           // The user's email is now verified, but we need them to enter their password

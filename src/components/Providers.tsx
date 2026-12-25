@@ -4,6 +4,7 @@ import { SessionProvider } from "next-auth/react"
 import { Toaster } from "sonner"
 import { ReactNode } from "react"
 import { SerwistProvider } from "@serwist/turbopack/react"
+import { Analytics } from "@/components/Analytics"
 import { EasterEgg } from "@/components/EasterEgg"
 import { ScrollToTop } from "@/components/ScrollToTop"
 import { ServiceWorkerUpdater } from "@/components/ServiceWorkerUpdater"
@@ -18,6 +19,7 @@ export function Providers({ children }: { children: ReactNode }) {
       <ServiceWorkerUpdater />
       <ClearAppBadge />
       <SessionProvider>
+        <Analytics />
         <ScrollToTop />
         {children}
         <Toaster

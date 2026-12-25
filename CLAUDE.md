@@ -304,6 +304,18 @@ Login (Credentials `authorize`), register, forgot-password, reset-password and r
 - `RATE_LIMIT_DISABLED=true` turns it off (ignored when `VERCEL_ENV=production`); `playwright.config.ts` sets it so the e2e suite, which logs in and registers many times from one IP, can't trip the limits
 - Expired rows are deleted opportunistically (~1% of checks), no cron needed
 
+### Analytics (`src/lib/analytics.ts`)
+
+Product analytics go to PostHog. Page views, clicks and session recordings are automatic; the signup and pick flow sends its own events. Vercel Web Analytics is gone on purpose (it's billed per event); Speed Insights stays for page speed.
+
+- Off unless `NEXT_PUBLIC_POSTHOG_KEY` is set. Set it only for Vercel's Production environment, so local, preview and CI traffic stays out of the data
+- `track()` - The only way to send an event. Add new ones to `AnalyticsEvents` with their properties. Never throws or blocks, and posthog-js loads in its own chunk after the page, so never import it anywhere else
+- `<Analytics />` (`src/components/Analytics.tsx`) - Starts analytics once the session is known and ties events to the player's id. `identifyPlayer()` does the same at signup and email verification, before there is a session, because a verify link often opens in another browser. `resetAnalytics()` runs on sign out
+- Nothing is sent while an admin impersonates a player, or when the browser sends Do Not Track
+- Never send an email address. Inputs are masked in recordings; put `ph-mask` on any other element that shows an email, and `ph-no-capture` around a whole block (the admin layout does this)
+- `token` URL parameters (verify and reset-password links) are redacted from everything sent. A new secret in a URL needs the same
+- `/privacy` tells players what is collected, so update it when that changes
+
 ### Inbound Email (`src/lib/inbound-email.ts`)
 
 Mail to `@fantasyphish.com` reaches `/api/inbound-email` through Resend's webhook, which forwards it to `FORWARD_TO_EMAIL` with replies going to the person who wrote:
@@ -363,6 +375,7 @@ src/app/
 │   ├── results/         # A player's results across their shows
 │   ├── results_detail/[showId]/ # One show's results, open to everyone (see Show Results)
 │   ├── leaderboard/     # Tour leaderboards
+│   ├── privacy/         # What the site collects (see Analytics)
 │   └── profile/         # User profile with achievements
 ├── api/
 │   ├── auth/            # Registration, verification, NextAuth
@@ -473,6 +486,7 @@ Required for development:
 - `RESEND_WEBHOOK_SECRET` - Verifies inbound email webhooks; production refuses them all while it's unset (optional elsewhere)
 - `NEXT_PUBLIC_APP_URL` - Public app URL
 - `CRON_SECRET` - Cron job authentication (required to call any cron endpoint, including locally)
+- `NEXT_PUBLIC_POSTHOG_KEY` - PostHog project API key; set only in Vercel's Production environment (optional, analytics are off without it). `NEXT_PUBLIC_POSTHOG_HOST` overrides the US host for an EU project. Both are built into the client, so a change needs a redeploy
 - `PRIVATE_VIEWER_EMAIL` - Email of the sole account allowed to view owner-only pages (e.g. `/submissions`); no hardcoded fallback, so this must be set in every environment where those pages should work
 
 ## Common Pitfalls

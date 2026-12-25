@@ -24,6 +24,7 @@ vi.mock("next/link", () => ({
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
 }))
+vi.mock("@/lib/analytics", () => ({ track: vi.fn() }))
 vi.mock("@/lib/pickDraft", () => ({
   readPickDraft: vi.fn(() => null),
   writePickDraft: vi.fn(),
@@ -32,6 +33,7 @@ vi.mock("@/lib/pickDraft", () => ({
 
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
+import { track } from "@/lib/analytics"
 import { readPickDraft, writePickDraft, clearPickDraft } from "@/lib/pickDraft"
 import type { ShowStatus } from "@/lib/show-state"
 import type { PickOutcome, PickView } from "@/lib/pick-view"
@@ -204,6 +206,11 @@ describe("SongPicker (desktop)", () => {
     expect(clearPickDraft).toHaveBeenCalledWith("u1", "show-1")
     expect(push).toHaveBeenCalledWith("/picks")
     expect(screen.getByText("Picks saved!")).toBeInTheDocument()
+    const properties = { show_id: "show-1", guest: false, editing: false }
+    expect(vi.mocked(track).mock.calls).toEqual([
+      ["picks_started", properties],
+      ["picks_saved", properties],
+    ])
   })
 
   it("clears the saved banner after 3 seconds and when picks change again", async () => {
@@ -272,6 +279,10 @@ describe("SongPicker (desktop)", () => {
     fireEvent.click(screen.getByRole("button", { name: /Submit Picks/ }))
     expect(onGuestSubmit.mock.calls[0][0]).toHaveLength(13)
     expect(fetchMock).not.toHaveBeenCalled()
+    expect(vi.mocked(track).mock.calls).toEqual([
+      ["picks_started", { show_id: "show-1", guest: true, editing: false }],
+      ["guest_signup_prompted", { show_id: "show-1" }],
+    ])
   })
 
   it("removes opener and encore picks and toggles sections", () => {
