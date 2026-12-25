@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { Mail, MessageCircle, Copy, Share2, X, Check } from "lucide-react"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { useFocusTrap } from "@/hooks/useFocusTrap"
+import { track } from "@/lib/analytics"
 
 interface InviteFriendsModalProps {
   onClose: () => void
@@ -40,17 +41,20 @@ export function InviteFriendsModal({ onClose }: InviteFriendsModalProps) {
     typeof navigator !== "undefined" && typeof navigator.share === "function"
 
   const handleTextInvite = () => {
+    track("invite_shared", { method: "text" })
     window.location.href = `sms:?body=${encodeURIComponent(fullMessage)}`
   }
 
   const handleEmailInvite = () => {
     const subject = "Join me on FantasyPhish!"
+    track("invite_shared", { method: "email" })
     window.location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(fullMessage)}`
   }
 
   const handleCopyLink = async () => {
     try {
       await navigator.clipboard.writeText(fullMessage)
+      track("invite_shared", { method: "copy" })
       setCopied(true)
       toast.success("Invite link copied!")
       if (copiedTimeoutRef.current) clearTimeout(copiedTimeoutRef.current)
@@ -67,6 +71,7 @@ export function InviteFriendsModal({ onClose }: InviteFriendsModalProps) {
         text: INVITE_MESSAGE,
         url: inviteUrl,
       })
+      track("invite_shared", { method: "share_sheet" })
     } catch {
       // User cancelled the share sheet or it failed silently - no action needed
     }

@@ -111,7 +111,7 @@ export async function sendPickReminders(options?: {
           body: streakAtRisk
             ? `Pick for ${show.venue} before lock or your streak resets.`
             : `You haven't submitted picks for ${show.venue} yet.`,
-          url: `/pick/${show.id}`,
+          url: `/pick/${show.id}?utm_source=reminder&utm_medium=push`,
         })
 
         if (pushResult.success) {

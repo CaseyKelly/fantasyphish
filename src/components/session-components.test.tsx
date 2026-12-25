@@ -23,7 +23,7 @@ vi.mock("next/link", () => ({
   ),
 }))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
-vi.mock("@/lib/analytics", () => ({ resetAnalytics: vi.fn() }))
+vi.mock("@/lib/analytics", () => ({ resetAnalytics: vi.fn(), track: vi.fn() }))
 vi.mock("@/lib/push-client", () => ({
   isPushSupported: vi.fn(() => false),
   isStandalonePwa: vi.fn(() => false),
@@ -40,7 +40,7 @@ import {
   subscribeToPush,
   unsubscribeFromPush,
 } from "@/lib/push-client"
-import { resetAnalytics } from "@/lib/analytics"
+import { resetAnalytics, track } from "@/lib/analytics"
 import { Navbar } from "./Navbar"
 import { ImpersonationBanner } from "./ImpersonationBanner"
 import { InviteFriendsModal } from "./InviteFriendsModal"
@@ -222,6 +222,10 @@ describe("InviteFriendsModal", () => {
     await userEvent.click(screen.getByText("Email a Friend"))
     expect(window.location.href).toMatch(/^mailto:\?subject=Join/)
     expect(screen.queryByText("More Sharing Options")).not.toBeInTheDocument()
+    expect(vi.mocked(track).mock.calls).toEqual([
+      ["invite_shared", { method: "text" }],
+      ["invite_shared", { method: "email" }],
+    ])
   })
 
   it("copies the invite and resets the copied state", async () => {
@@ -240,6 +244,7 @@ describe("InviteFriendsModal", () => {
       expect.stringContaining("http://app.test/register")
     )
     expect(screen.getByText("Copied!")).toBeInTheDocument()
+    expect(track).toHaveBeenCalledWith("invite_shared", { method: "copy" })
     // Copying again restarts the reset timer
     await act(async () => {
       fireEvent.click(screen.getByText("Copied!"))
@@ -262,6 +267,7 @@ describe("InviteFriendsModal", () => {
     render(<InviteFriendsModal onClose={() => {}} />)
     await userEvent.click(screen.getByText("Copy Invite Link"))
     expect(toast.error).toHaveBeenCalledWith("Couldn't copy the link")
+    expect(track).not.toHaveBeenCalled()
   })
 
   it("uses the native share sheet when available, ignoring cancels", async () => {
@@ -277,6 +283,10 @@ describe("InviteFriendsModal", () => {
     await userEvent.click(screen.getByText("More Sharing Options"))
     await userEvent.click(screen.getByText("More Sharing Options"))
     expect(share).toHaveBeenCalledTimes(2)
+    // Only the one that went through, not the cancelled one
+    expect(vi.mocked(track).mock.calls).toEqual([
+      ["invite_shared", { method: "share_sheet" }],
+    ])
     delete (navigator as unknown as Record<string, unknown>).share
   })
 })

@@ -15,6 +15,9 @@ export function Providers({ children }: { children: ReactNode }) {
     <SerwistProvider
       swUrl="/serwist/sw.js"
       disable={process.env.NODE_ENV === "development"}
+      // On by default. Phones drop and regain their connection all the time,
+      // and the reload throws away a guest's picks, which are only on screen
+      reloadOnOnline={false}
     >
       <ServiceWorkerUpdater />
       <ClearAppBadge />

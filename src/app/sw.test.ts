@@ -124,7 +124,10 @@ describe("service worker", () => {
     ])
     const close = vi.fn()
     await dispatch("notificationclick", {
-      notification: { close, data: { url: "/pick/1" } },
+      notification: {
+        close,
+        data: { url: "/pick/1?utm_source=reminder&utm_medium=push" },
+      },
     })
     expect(close).toHaveBeenCalled()
     expect(clearAppBadge).toHaveBeenCalled()
@@ -138,6 +141,11 @@ describe("service worker", () => {
       notification: { close: vi.fn(), data: undefined },
     })
     expect(openWindow).toHaveBeenCalledWith("/")
+    const url = "/pick/1?utm_source=reminder&utm_medium=push"
+    await dispatch("notificationclick", {
+      notification: { close: vi.fn(), data: { url } },
+    })
+    expect(openWindow).toHaveBeenLastCalledWith(url)
   })
 
   it("clears the badge on request and ignores other messages", async () => {

@@ -13,12 +13,18 @@ vi.mock("@serwist/turbopack/react", () => ({
     children,
     swUrl,
     disable,
+    reloadOnOnline,
   }: {
     children: React.ReactNode
     swUrl: string
     disable: boolean
+    reloadOnOnline: boolean
   }) => (
-    <div data-sw={swUrl} data-disabled={String(disable)}>
+    <div
+      data-sw={swUrl}
+      data-disabled={String(disable)}
+      data-reload-on-online={String(reloadOnOnline)}
+    >
       {children}
     </div>
   ),
@@ -46,5 +52,7 @@ describe("Providers", () => {
     const sw = container.querySelector("[data-sw]")!
     expect(sw.getAttribute("data-sw")).toBe("/serwist/sw.js")
     expect(sw.getAttribute("data-disabled")).toBe("false")
+    // A reload on reconnect would lose a guest's unsaved picks
+    expect(sw.getAttribute("data-reload-on-online")).toBe("false")
   })
 })

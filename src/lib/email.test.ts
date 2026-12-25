@@ -154,7 +154,11 @@ describe("sendShowReminderEmail", () => {
     expect(args.subject).toContain("Keep your 5-show streak alive")
     expect(args.html).toContain("5 shows in a row")
     expect(args.html).not.toContain(" in New York")
-    expect(args.html).toContain("http://localhost:3000/picks")
+    // The button says where the visit came from; the link to copy stays plain
+    expect(args.html).toContain(
+      'href="http://localhost:3000/picks?utm_source=reminder&amp;utm_medium=email"'
+    )
+    expect(args.html).toContain(">http://localhost:3000/picks</p>")
   })
 
   it("reports Resend and thrown errors", async () => {
