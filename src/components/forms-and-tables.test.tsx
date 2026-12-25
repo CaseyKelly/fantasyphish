@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 import { render, screen, fireEvent, act } from "@testing-library/react"
 
+vi.mock("@/lib/analytics", () => ({ identifyPlayer: vi.fn(), track: vi.fn() }))
 vi.mock("next/navigation", () => ({ useRouter: vi.fn() }))
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() },
@@ -14,6 +15,7 @@ vi.mock("./DonutCatchGame", () => ({
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { signInWithRetry } from "@/lib/auth-client"
+import { identifyPlayer, track } from "@/lib/analytics"
 import { GuestRegistrationModal } from "./GuestRegistrationModal"
 import { EasterEgg } from "./EasterEgg"
 import { SortableTable, type Column } from "./admin/SortableTable"
@@ -93,7 +95,7 @@ describe("GuestRegistrationModal", () => {
   })
 
   it("registers with picks and redirects to login", async () => {
-    fetchMock.mockResolvedValue(json({ success: true }))
+    fetchMock.mockResolvedValue(json({ success: true, userId: "u1" }))
     renderModal()
     fillRegister()
     await submitRegister()
@@ -105,6 +107,11 @@ describe("GuestRegistrationModal", () => {
       picks: [{ songId: "s1", pickType: "OPENER" }],
     })
     expect(push).toHaveBeenCalledWith("/login?registered=true")
+    expect(identifyPlayer).toHaveBeenCalledWith("u1")
+    expect(vi.mocked(track).mock.calls).toEqual([
+      ["signed_up", { with_picks: true }],
+      ["picks_saved", { show_id: "show-1", guest: true, editing: false }],
+    ])
   })
 
   it("says so when the show locked before the picks were saved", async () => {
@@ -115,6 +122,9 @@ describe("GuestRegistrationModal", () => {
     fillRegister()
     await submitRegister()
     expect(toast.warning).toHaveBeenLastCalledWith("Already locked")
+    expect(vi.mocked(track).mock.calls).toEqual([
+      ["signed_up", { with_picks: false }],
+    ])
     expect(toast.success).not.toHaveBeenCalled()
     expect(push).toHaveBeenCalledWith("/login?registered=true")
   })
@@ -222,6 +232,10 @@ describe("GuestRegistrationModal", () => {
       expect(toast.success).toHaveBeenLastCalledWith(
         "Picks saved successfully!"
       )
+      expect(vi.mocked(track).mock.calls).toEqual([
+        ["logged_in"],
+        ["picks_saved", { show_id: "show-1", guest: true }],
+      ])
       expect(push).toHaveBeenCalledWith("/picks")
     })
 

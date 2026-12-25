@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { DonutLogo } from "@/components/DonutLogo"
 import { LoadingDonut } from "@/components/LoadingDonut"
+import { track } from "@/lib/analytics"
 import { signInWithRetry } from "@/lib/auth-client"
 import { RATE_LIMITED_CODE } from "@/lib/auth-errors"
 import { safeCallbackPath } from "@/lib/callback-path"
@@ -110,6 +111,7 @@ function LoginForm() {
       } else if (result?.error) {
         setError("Incorrect password. Please try again.")
       } else {
+        track("logged_in")
         router.push(safeCallbackPath(callbackUrl, window.location.origin))
         router.refresh()
       }

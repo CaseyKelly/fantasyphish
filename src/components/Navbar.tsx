@@ -18,6 +18,7 @@ import {
 import { DonutLogo } from "./DonutLogo"
 import { InviteFriendsModal } from "./InviteFriendsModal"
 import { isAdmin } from "@/lib/admin"
+import { resetAnalytics } from "@/lib/analytics"
 
 export function Navbar() {
   const pathname = usePathname()
@@ -35,6 +36,11 @@ export function Navbar() {
   ]
 
   const isActive = (href: string) => pathname === href
+
+  const handleSignOut = () => {
+    resetAnalytics()
+    signOut({ callbackUrl: "/" })
+  }
 
   return (
     <>
@@ -101,7 +107,7 @@ export function Navbar() {
                   </span>
                 </Link>
                 <button
-                  onClick={() => signOut({ callbackUrl: "/" })}
+                  onClick={handleSignOut}
                   className="flex items-center space-x-2 px-3 py-2 rounded-lg text-sm font-medium text-gray-300 hover:text-white hover:bg-[#3d5a6c]/50 transition-colors whitespace-nowrap"
                 >
                   <LogOut
@@ -198,7 +204,7 @@ export function Navbar() {
                     <span>{session.user.username}</span>
                   </Link>
                   <button
-                    onClick={() => signOut({ callbackUrl: "/" })}
+                    onClick={handleSignOut}
                     className="flex items-center space-x-3 w-full px-4 py-3 rounded-lg text-sm font-medium text-gray-300 hover:text-white hover:bg-[#3d5a6c]/50 transition-colors"
                   >
                     <LogOut aria-hidden="true" className="h-5 w-5" />

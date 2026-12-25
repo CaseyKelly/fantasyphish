@@ -204,6 +204,7 @@ describe("POST /api/auth/register", () => {
 
     expect(json).toEqual({
       success: true,
+      userId: "u1",
       picksLocked: false,
       message:
         "Registration successful! Please check your email to verify your account.",
@@ -477,7 +478,11 @@ describe("GET /api/auth/verify", () => {
       verificationExpiry: null,
     })
     const json = await (await get()).json()
-    expect(json).toMatchObject({ success: true, email: "a@b.com" })
+    expect(json).toMatchObject({
+      success: true,
+      email: "a@b.com",
+      userId: "u1",
+    })
     expect(db.user.update.mock.calls[0][0].data).toMatchObject({
       verificationToken: null,
       verificationExpiry: null,

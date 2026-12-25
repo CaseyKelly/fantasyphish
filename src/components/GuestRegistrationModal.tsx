@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { LoadingDonut } from "@/components/LoadingDonut"
 import { useFocusTrap } from "@/hooks/useFocusTrap"
+import { identifyPlayer, track } from "@/lib/analytics"
 import { signInWithRetry } from "@/lib/auth-client"
 import { RATE_LIMITED_CODE } from "@/lib/auth-errors"
 
@@ -99,6 +100,8 @@ export function GuestRegistrationModal({
         return
       }
 
+      track("logged_in")
+
       // Now submit picks
       const picksResponse = await fetch("/api/picks", {
         method: "POST",
@@ -117,6 +120,7 @@ export function GuestRegistrationModal({
         const data = await picksResponse.json()
         toast.error(data.error || "Failed to save picks")
       } else {
+        track("picks_saved", { show_id: showId, guest: true })
         toast.success("Picks saved successfully!")
         router.push("/picks")
         router.refresh()
@@ -167,9 +171,12 @@ export function GuestRegistrationModal({
       if (!response.ok) {
         toast.error(data.error || "Failed to create account")
       } else {
+        identifyPlayer(data.userId)
+        track("signed_up", { with_picks: !data.picksLocked })
         if (data.picksLocked) {
           toast.warning(data.message)
         } else {
+          track("picks_saved", { show_id: showId, guest: true, editing: false })
           toast.success("Account created and picks submitted!")
         }
         router.push("/login?registered=true")

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { DonutLogo } from "@/components/DonutLogo"
+import { identifyPlayer, track } from "@/lib/analytics"
 
 export default function RegisterClient() {
   const [email, setEmail] = useState("")
@@ -58,6 +59,8 @@ export default function RegisterClient() {
       if (!response.ok) {
         setError(data.error || "Registration failed")
       } else {
+        identifyPlayer(data.userId)
+        track("signed_up", { with_picks: false })
         setSuccess(true)
       }
     } catch {
@@ -91,8 +94,10 @@ export default function RegisterClient() {
                 </h1>
                 <p className="text-gray-400 mb-6">
                   We&apos;ve sent a verification link to{" "}
-                  <span className="text-white font-medium">{email}</span>. Click
-                  the link to verify your account.
+                  <span className="ph-mask text-white font-medium">
+                    {email}
+                  </span>
+                  . Click the link to verify your account.
                 </p>
                 <p className="text-sm text-gray-500">
                   Didn&apos;t receive the email? Check your spam folder or{" "}

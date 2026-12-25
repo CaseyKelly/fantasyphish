@@ -36,6 +36,7 @@ import { useLiveRefresh } from "@/hooks/useLiveRefresh"
 import { PickOutcomeMark } from "@/components/PickOutcomeMark"
 import type { PickOutcome, PickRow, PickView } from "@/lib/pick-view"
 import type { ShowResults } from "@/lib/show-results"
+import { track } from "@/lib/analytics"
 import { readPickDraft, writePickDraft, clearPickDraft } from "@/lib/pickDraft"
 import {
   describePickUpdateNeeded,
@@ -140,6 +141,7 @@ export function SongPicker({
   const [mobileModalOpen, setMobileModalOpen] = useState<Slot | null>(null)
   const [justSaved, setJustSaved] = useState(false)
   const mobileModalRef = useRef<HTMLDivElement>(null)
+  const trackedStartRef = useRef(false)
   // The locked panel's pick view from the last refresh. Until then the
   // panel shows the one the page loaded with.
   const [livePickView, setLivePickView] = useState<PickView>()
@@ -345,6 +347,15 @@ export function SongPicker({
   const handleSelectSong = (song: Song, slot: Slot) => {
     if (isLocked) return
 
+    if (!trackedStartRef.current) {
+      trackedStartRef.current = true
+      track("picks_started", {
+        show_id: show.id,
+        guest: guestMode,
+        editing: !!existingPicks,
+      })
+    }
+
     // Clear "just saved" state when making changes
     if (justSaved) setJustSaved(false)
 
@@ -430,6 +441,7 @@ export function SongPicker({
     // If in guest mode, call the onGuestSubmit callback
     if (guestMode && onGuestSubmit) {
       const allPicks = [...chosenOpeners, encorePick, ...regularPicks]
+      track("guest_signup_prompted", { show_id: show.id })
       onGuestSubmit(allPicks)
       return
     }
@@ -461,6 +473,11 @@ export function SongPicker({
         // Set justSaved state to show success feedback
         setJustSaved(true)
         if (userId) clearPickDraft(userId, show.id)
+        track("picks_saved", {
+          show_id: show.id,
+          guest: false,
+          editing: !!existingPicks,
+        })
 
         toast.success(data.message || "Picks submitted successfully!")
 

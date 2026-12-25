@@ -23,7 +23,6 @@ vi.mock("next/font/google", () => ({
   Inter: () => ({ variable: "font-inter" }),
   Righteous: () => ({ variable: "font-righteous" }),
 }))
-vi.mock("@vercel/analytics/next", () => ({ Analytics: () => null }))
 vi.mock("@vercel/speed-insights/next", () => ({ SpeedInsights: () => null }))
 vi.mock("@/components/Providers", () => ({
   Providers: ({ children }: { children: React.ReactNode }) => <>{children}</>,
