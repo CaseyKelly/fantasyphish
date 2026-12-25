@@ -9,15 +9,25 @@ import { podiumGroups, type PodiumGroup } from "./podium-groups"
 // the names above are HTML laid out in the same proportions.
 
 const WIDTH = 354
+/** Where the drawing starts, just above first place's hat */
 const TOP = 56
 const HEIGHT = 236
 /** The riders sit, and their names line up, inside this much of each side */
 const SIDE = 22
 const SEATS_WIDTH = WIDTH - SIDE * 2
 
-const HOT_DOG_TILT = "rotate(-9 177 205)"
+/** Degrees the front of the hot dog points up, turning about its middle */
+const TILT = 9
+const HOT_DOG_TILT = `rotate(${-TILT} ${WIDTH / 2} 205)`
 /** How far a seat rises for each step toward the front, to match the tilt */
-const SLOPE = Math.tan((9 * Math.PI) / 180)
+const SLOPE = Math.tan((TILT * Math.PI) / 180)
+/** How high the seats are at the hot dog's middle, hidden by the sausage */
+const SEAT_Y = 195
+
+/** From a rider's seat up to the middle of their medal */
+const SEAT_TO_HEAD = 62
+/** From the top of a rider's medal to the tip of their hat's pompom */
+const HAT_HEIGHT = 33
 
 /** Most riders, and names, a tied spot has room for */
 const MAX_RIDERS = 3
@@ -53,7 +63,11 @@ const RANKS = {
   },
 } as const
 
-/** Tied riders share a seat, so they're smaller and side by side. */
+/**
+ * Tied riders share a seat, so they're smaller and side by side: by how many
+ * there are, their size and how far each sits from the seat's middle. Three
+ * across just fit the narrowest seat (a third of SEATS_WIDTH).
+ */
 const TIED_RIDERS: Record<number, { scale: number; offsets: number[] }> = {
   1: { scale: 1, offsets: [0] },
   2: { scale: 0.8, offsets: [-20, 20] },
@@ -74,7 +88,7 @@ interface Seat extends PodiumGroup {
 
 /** Where a rider sits at `x`: the middle of the bun, under the sausage. */
 function seatY(x: number): number {
-  return 195 - SLOPE * (x - WIDTH / 2)
+  return SEAT_Y - SLOPE * (x - WIDTH / 2)
 }
 
 /** Seats from the back of the hot dog to the front, first place in front. */
@@ -91,7 +105,8 @@ function seatsFor(podium: LeaderboardEntry[]): Seat[] {
       y: seatY(center + offset),
       scale,
     }))
-    const riderHeight = (62 + RANKS[group.rank].radius + 33) * scale
+    const riderHeight =
+      (SEAT_TO_HEAD + RANKS[group.rank].radius + HAT_HEIGHT) * scale
     return {
       ...group,
       riders,
@@ -105,7 +120,7 @@ function RiderFigure({ rank, rider }: { rank: 1 | 2 | 3; rider: Rider }) {
   const { head, ink, hat, trim, radius: r } = RANKS[rank]
   return (
     <g
-      transform={`translate(${rider.x} ${rider.y}) scale(${rider.scale}) translate(0 -62)`}
+      transform={`translate(${rider.x} ${rider.y}) scale(${rider.scale}) translate(0 ${-SEAT_TO_HEAD})`}
     >
       <path
         d={`M${-r * 0.75} 74Q${-r * 0.8} ${r - 4} 0 ${r - 6}Q${r * 0.8} ${r - 4} ${r * 0.75} 74Z`}
