@@ -90,6 +90,7 @@ const tour = (
   endDate: new Date("2025-08-01T00:00:00Z"),
   status,
   podiumAwarded: status === "COMPLETED" || status === "CLOSED",
+  isNyeRun: false,
   nextShow:
     status === "ACTIVE"
       ? {
@@ -315,6 +316,7 @@ describe("LeaderboardClient — this show view", () => {
     city: "New York",
     state: "NY",
     status: "live" as const,
+    newYear: null,
   }
 
   it("defaults to the show view during an active tour and refreshes on return", () => {
@@ -415,5 +417,65 @@ describe("LeaderboardClient — this show view", () => {
     expect(screen.queryByText("Waiting for the first song")).toBeNull()
     expect(screen.queryByRole("button", { name: /Setlist/ })).toBeNull()
     expect(screen.getByText("0 of 13 picks correct")).toBeInTheDocument()
+  })
+})
+
+describe("LeaderboardClient — New Year's run", () => {
+  const banner = () => screen.queryByRole("img", { name: /100 shows at MSG/ })
+  const standings = [
+    entry("alice", 1, 20),
+    entry("bob", 2, 15),
+    entry("carol", 3, 10),
+  ]
+  // First place rides up front, so the hot dog's names run 3-2-1
+  const HOT_DOG_ORDER = ["3rd", "2nd", "1st"]
+  const podiumOrder = () =>
+    within(screen.getByRole("region", { name: "Leaderboard podium" }))
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("aria-label")?.slice(0, 3))
+
+  it("hangs the 100 shows banner and seats the show's podium on the hot dog", () => {
+    renderClient(
+      leaderboard({
+        tour: tour("ACTIVE", { isNyeRun: true }),
+        show: {
+          showDate: new Date("2026-12-31T00:00:00Z"),
+          venue: "Madison Square Garden",
+          city: "New York",
+          state: "NY",
+          status: "live",
+          newYear: new Date("2027-01-01T05:00:00Z"),
+        },
+        showStandings: standings,
+        showPodium: standings,
+      })
+    )
+    expect(banner()).toBeInTheDocument()
+    expect(podiumOrder()).toEqual(HOT_DOG_ORDER)
+    expect(screen.getByText("New Year's Eve")).toBeInTheDocument()
+  })
+
+  it("seats the run's final podium on the hot dog too", () => {
+    renderClient(
+      leaderboard({
+        tour: tour("COMPLETED", { isNyeRun: true }),
+        tourStandings: standings,
+        tourPodium: standings,
+      })
+    )
+    expect(podiumOrder()).toEqual(HOT_DOG_ORDER)
+    expect(screen.queryByText("New Year's Eve")).toBeNull()
+  })
+
+  it("leaves other tours as they were", () => {
+    renderClient(
+      leaderboard({
+        tour: tour("COMPLETED"),
+        tourStandings: standings,
+        tourPodium: standings,
+      })
+    )
+    expect(banner()).toBeNull()
+    expect(podiumOrder()).toEqual(["2nd", "1st", "3rd"])
   })
 })

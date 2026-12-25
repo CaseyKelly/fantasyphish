@@ -10,6 +10,7 @@ import {
   type LeaderboardEntry,
 } from "@/lib/leaderboard"
 import { isOnPodium } from "@/lib/standings"
+import { isNyeRun, newYearDuring } from "@/lib/nye-run"
 import { setlistView, type SetlistView } from "@/lib/setlist-matching"
 
 /** A show as the leaderboard names it: where and when. */
@@ -31,6 +32,8 @@ export interface LeaderboardTour {
   status: TourStatus
   /** Completed or closed: the card shows final results, not a next show */
   podiumAwarded: boolean
+  /** The New Year's run, which gets the hot dog podium and the 100 banner */
+  isNyeRun: boolean
   /** The tour's next open show, or null when it has none left */
   nextShow: LeaderboardShowPlace | null
 }
@@ -38,6 +41,8 @@ export interface LeaderboardTour {
 /** The last locked show as the leaderboard's Show view gets it. */
 export interface LeaderboardShow extends LeaderboardShowPlace {
   status: ShowStatus
+  /** Midnight at the New Year's Eve show, or null for any other show */
+  newYear: Date | null
 }
 
 export interface LeaderboardData {
@@ -98,12 +103,17 @@ export async function loadLeaderboard(
       endDate: tour.endDate,
       status: tour.status,
       podiumAwarded: isPodiumAwarded(tour.status),
+      isNyeRun: isNyeRun(tour),
       nextShow: nextShow ? place(nextShow) : null,
     },
     tourStandings,
     tourPodium: tourStandings.filter(isOnPodium),
     show: lockedShow
-      ? { ...place(lockedShow), status: clockShowStatus(lockedShow, now) }
+      ? {
+          ...place(lockedShow),
+          status: clockShowStatus(lockedShow, now),
+          newYear: newYearDuring(lockedShow),
+        }
       : null,
     showStandings,
     showPodium: showStandings.filter(isOnPodium),
