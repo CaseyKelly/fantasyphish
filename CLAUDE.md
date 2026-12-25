@@ -128,6 +128,7 @@ The live leaderboard, tour history (`/leaderboard/history`) and completing a tou
 - `tourLeaderboard(tourId)` / `showLeaderboard(showId)` - The leaderboard's two views, each player with their picks and streak
 - `getTourStandings()` - A tour's standings without picks; history recomputes these on every request (nothing is stored when a tour closes)
 - Both leaderboard pages load through `loadLeaderboard(tourId)` (`src/app/(main)/leaderboard/leaderboard-data.ts`), null for an unknown tour: the tour card (the tour with its next open show, and `podiumAwarded` once it's completed or closed), the tour's standings and podium (`isOnPodium()`), and its last locked show (`lastLockedShow()`, see Schedule) with that show's standings, podium and setlist. The same tour gets the same card on both pages, and `LeaderboardClient` only draws what the loader decided (it imports the loader's types, never a rule)
+- An active tour opens on the Show view ("This Show"), with a toggle to its standings. Before its first show locks there is no Show view, so the page is just the tour with no toggle
 - `/leaderboard` shows `currentTour()` only, and nothing when there is none. `/leaderboard/[tourId]` serves only a tour whose podium is awarded and 404s for any other
 
 ### New Year's Run (`src/lib/nye-run.ts`)

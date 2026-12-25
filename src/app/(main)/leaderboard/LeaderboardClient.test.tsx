@@ -132,9 +132,6 @@ function renderClient(
   )
 }
 
-const openTourView = () =>
-  fireEvent.click(screen.getByRole("button", { name: "Tour Standings" }))
-
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(useRouter).mockReturnValue({ refresh } as never)
@@ -164,7 +161,6 @@ describe("LeaderboardClient — tour view", () => {
       }),
       { currentUserId: "bob", hasPastTours: true }
     )
-    openTourView()
     expect(screen.getByText("Summer Tour")).toBeInTheDocument()
     expect(screen.getByText("Jul 1, 2025 - Aug 1, 2025")).toBeInTheDocument()
     expect(
@@ -190,7 +186,6 @@ describe("LeaderboardClient — tour view", () => {
 
   it("leaves Next off when the tour has no open show left", () => {
     renderClient(leaderboard({ tour: tour("ACTIVE", { nextShow: null }) }))
-    openTourView()
     expect(screen.getByText("Summer Tour")).toBeInTheDocument()
     expect(screen.queryByText(/Next:/)).toBeNull()
     expect(screen.queryByText("Tour Complete - Final Results")).toBeNull()
@@ -268,7 +263,6 @@ describe("LeaderboardClient — tour view", () => {
         ],
       })
     )
-    openTourView()
     const [aliceRow, bobRow] = screen.getAllByRole("button", {
       expanded: false,
     })
@@ -304,7 +298,6 @@ describe("LeaderboardClient — tour view", () => {
         ],
       })
     )
-    openTourView()
     expect(screen.queryByText(/earlier show/)).toBeNull()
   })
 })
@@ -350,9 +343,47 @@ describe("LeaderboardClient — this show view", () => {
     expect(screen.queryByText("Live Scoring")).toBeNull()
   })
 
-  it("tells you when no show has locked yet", () => {
+  it("shows only the tour, with no view toggle, before any show has locked", () => {
     renderClient(leaderboard())
-    expect(screen.getByText(/No show has locked yet/)).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "This Show" })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Tour Standings" })).toBeNull()
+    expect(screen.getByText("Summer Tour")).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        "No show has locked yet. Standings start once the first show's picks lock."
+      )
+    ).toBeInTheDocument()
+  })
+
+  it("brings up the show view when the first show locks while the page is open", () => {
+    const { rerender } = renderClient(leaderboard())
+    rerender(
+      <LeaderboardClient
+        leaderboard={leaderboard({ show: liveShow })}
+        currentUserId={null}
+        hasPastTours={false}
+      />
+    )
+    expect(
+      screen.getByText("Points shown are for this show only")
+    ).toBeInTheDocument()
+  })
+
+  it("keeps the view you picked when the page refreshes", () => {
+    const { rerender } = renderClient(leaderboard({ show: liveShow }))
+    fireEvent.click(screen.getByRole("button", { name: "Tour Standings" }))
+    rerender(
+      <LeaderboardClient
+        leaderboard={leaderboard({ show: { ...liveShow, status: "final" } })}
+        currentUserId={null}
+        hasPastTours={false}
+      />
+    )
+    expect(
+      screen.getByText("Points are cumulative per tour")
+    ).toBeInTheDocument()
+    // A show has locked, so an empty tour just has no scores
+    expect(screen.getByText("No scores yet for this tour.")).toBeInTheDocument()
   })
 
   it("shows the podium, your correct picks, and an expandable setlist", () => {

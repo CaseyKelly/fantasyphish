@@ -680,7 +680,13 @@ export default function LeaderboardClient({
   const isActiveTour = tour?.status === "ACTIVE"
   const podiumAwarded = tour?.podiumAwarded ?? false
   const isNyeRun = tour?.isNyeRun ?? false
-  const [view, setView] = useState<View>(isActiveTour ? "show" : "tour")
+  // The Show view is about the last locked show, so there is none before the
+  // tour's first show locks
+  const hasShowView = isActiveTour && currentShow !== null
+  // Null until the player picks a view, so the first show to lock while the
+  // page is open brings up the Show view, as a fresh load would
+  const [chosenView, setChosenView] = useState<View | null>(null)
+  const view: View = hasShowView ? (chosenView ?? "show") : "tour"
   const [expandedShow, setExpandedShow] = useState<Set<string>>(new Set())
   const [expandedTour, setExpandedTour] = useState<Set<string>>(new Set())
 
@@ -752,11 +758,11 @@ export default function LeaderboardClient({
         </div>
 
         {/* View toggle */}
-        {isActiveTour && (
+        {hasShowView && (
           <div className="inline-flex self-start rounded-lg border-2 border-[#4a6b7d]/60 bg-[#1e3340]/60 p-1">
             <button
               type="button"
-              onClick={() => setView("show")}
+              onClick={() => setChosenView("show")}
               className={`px-4 py-1.5 rounded-md text-sm font-semibold transition-colors ${
                 view === "show"
                   ? "bg-orange-500 text-white shadow"
@@ -767,7 +773,7 @@ export default function LeaderboardClient({
             </button>
             <button
               type="button"
-              onClick={() => setView("tour")}
+              onClick={() => setChosenView("tour")}
               className={`px-4 py-1.5 rounded-md text-sm font-semibold transition-colors ${
                 view === "tour"
                   ? "bg-orange-500 text-white shadow"
@@ -780,90 +786,83 @@ export default function LeaderboardClient({
         )}
       </div>
 
-      {isActiveTour && view === "show" ? (
+      {currentShow && view === "show" ? (
         <>
           {/* This Show banner */}
-          {currentShow ? (
-            <Card
-              className={
-                currentShow.status !== "live"
-                  ? "bg-[#233d4d]/90 border-2 border-[#4a6b7d]/60"
-                  : "bg-gradient-to-r from-orange-500/20 to-red-500/20 border-2 border-orange-500/50"
-              }
-            >
-              <CardContent className="py-4">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                  <div className="flex items-center space-x-4">
-                    <div
+          <Card
+            className={
+              currentShow.status !== "live"
+                ? "bg-[#233d4d]/90 border-2 border-[#4a6b7d]/60"
+                : "bg-gradient-to-r from-orange-500/20 to-red-500/20 border-2 border-orange-500/50"
+            }
+          >
+            <CardContent className="py-4">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div className="flex items-center space-x-4">
+                  <div
+                    className={
+                      currentShow.status !== "live"
+                        ? "p-2 bg-[#4a6b7d]/30 rounded-lg"
+                        : "p-2 bg-orange-500/20 rounded-lg"
+                    }
+                  >
+                    <MapPin
                       className={
                         currentShow.status !== "live"
-                          ? "p-2 bg-[#4a6b7d]/30 rounded-lg"
-                          : "p-2 bg-orange-500/20 rounded-lg"
+                          ? "h-5 w-5 text-slate-400"
+                          : "h-5 w-5 text-orange-500"
                       }
-                    >
-                      <MapPin
-                        className={
-                          currentShow.status !== "live"
-                            ? "h-5 w-5 text-slate-400"
-                            : "h-5 w-5 text-orange-500"
-                        }
-                      />
-                    </div>
-                    <div>
-                      <p className="font-semibold text-white">
-                        {locationLabel(currentShow)}
-                      </p>
-                      <p className="text-sm text-slate-400">
-                        {parseUTCDate(currentShow.showDate, "MMM d, yyyy")}
-                      </p>
-                    </div>
+                    />
                   </div>
-                  <div className="flex items-center space-x-2 text-sm">
-                    {currentShow.status === "final" ? (
-                      <span className="font-semibold text-slate-300">
-                        Final Results
-                      </span>
-                    ) : currentShow.status === "live" ? (
-                      <>
-                        <Radio className="h-4 w-4 text-orange-400 animate-pulse" />
-                        <span className="font-semibold text-orange-400">
-                          Live Scoring
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <Clock className="h-4 w-4 text-slate-400" />
-                        <span className="font-semibold text-slate-300">
-                          Waiting for setlist
-                        </span>
-                      </>
-                    )}
+                  <div>
+                    <p className="font-semibold text-white">
+                      {locationLabel(currentShow)}
+                    </p>
+                    <p className="text-sm text-slate-400">
+                      {parseUTCDate(currentShow.showDate, "MMM d, yyyy")}
+                    </p>
                   </div>
                 </div>
-              </CardContent>
-            </Card>
-          ) : (
-            <EmptyState message="No show has locked yet. Check back after the next show's picks lock!" />
+                <div className="flex items-center space-x-2 text-sm">
+                  {currentShow.status === "final" ? (
+                    <span className="font-semibold text-slate-300">
+                      Final Results
+                    </span>
+                  ) : currentShow.status === "live" ? (
+                    <>
+                      <Radio className="h-4 w-4 text-orange-400 animate-pulse" />
+                      <span className="font-semibold text-orange-400">
+                        Live Scoring
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <Clock className="h-4 w-4 text-slate-400" />
+                      <span className="font-semibold text-slate-300">
+                        Waiting for setlist
+                      </span>
+                    </>
+                  )}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {currentShowSetlist && currentShowSetlist.sets.length > 0 && (
+            <SetlistSection setlist={currentShowSetlist} />
           )}
 
-          {currentShow &&
-            currentShowSetlist &&
-            currentShowSetlist.sets.length > 0 && (
-              <SetlistSection setlist={currentShowSetlist} />
-            )}
-
-          {currentShow &&
-            (hasShowScores
-              ? showLeaderboard.length >= 3 &&
-                (isNyeRun ? (
-                  <HotDogPodium
-                    podium={showPodium}
-                    newYear={currentShow.newYear}
-                  />
-                ) : (
-                  <Podium podium={showPodium} />
-                ))
-              : currentShow.status !== "final" && <WaitingForScores />)}
+          {hasShowScores
+            ? showLeaderboard.length >= 3 &&
+              (isNyeRun ? (
+                <HotDogPodium
+                  podium={showPodium}
+                  newYear={currentShow.newYear}
+                />
+              ) : (
+                <Podium podium={showPodium} />
+              ))
+            : currentShow.status !== "final" && <WaitingForScores />}
 
           {currentUserShowEntry && (
             <YourRankCard
@@ -874,18 +873,17 @@ export default function LeaderboardClient({
             />
           )}
 
-          {currentShow &&
-            (showLeaderboard.length === 0 ? (
-              <EmptyState message="No picks were submitted for this show." />
-            ) : (
-              <LeaderboardTable
-                entries={showLeaderboard}
-                currentUserId={currentUserId}
-                showsColumn={false}
-                expandedUserIds={expandedShow}
-                onToggle={toggleShow}
-              />
-            ))}
+          {showLeaderboard.length === 0 ? (
+            <EmptyState message="No picks were submitted for this show." />
+          ) : (
+            <LeaderboardTable
+              entries={showLeaderboard}
+              currentUserId={currentUserId}
+              showsColumn={false}
+              expandedUserIds={expandedShow}
+              onToggle={toggleShow}
+            />
+          )}
 
           <div className="flex items-center justify-center text-sm text-slate-500">
             <TrendingUp className="h-4 w-4 mr-1" />
@@ -981,7 +979,13 @@ export default function LeaderboardClient({
           {!leaderboard ? (
             <EmptyState message="No tour is under way. Check back when the next tour starts." />
           ) : tourLeaderboard.length === 0 ? (
-            <EmptyState message="No scores yet for this tour." />
+            <EmptyState
+              message={
+                isActiveTour && !currentShow
+                  ? "No show has locked yet. Standings start once the first show's picks lock."
+                  : "No scores yet for this tour."
+              }
+            />
           ) : (
             <LeaderboardTable
               entries={tourLeaderboard}
