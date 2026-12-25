@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from "vitest"
-import { fireEvent, render, screen } from "@testing-library/react"
+import { render, screen } from "@testing-library/react"
 
 vi.mock("next/navigation", () => ({
   useRouter: vi.fn(() => ({ refresh: vi.fn() })),
@@ -281,7 +281,6 @@ describe("leaderboard page", () => {
     expect(nextOpenShow).toHaveBeenCalledWith(expect.any(Date), {
       tourId: "t1",
     })
-    fireEvent.click(screen.getByRole("button", { name: "Tour Standings" }))
     expect(screen.getByText("Summer Tour")).toBeInTheDocument()
     expect(
       screen.getByText(/Next: MSG, New York, NY • Jul 6/)
