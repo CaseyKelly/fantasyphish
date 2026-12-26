@@ -37,6 +37,16 @@
       ]
     },
     {
+      "description": "Prisma - stay on 7 until the app is migrated: 8 removes @prisma/client and `prisma generate`",
+      "matchPackageNames": ["prisma", "@prisma/client", "@prisma/adapter-pg"],
+      "allowedVersions": "<8"
+    },
+    {
+      "description": "effect - only here as an override for @prisma/config 7, which can't load effect 4",
+      "matchPackageNames": ["effect"],
+      "allowedVersions": "<4"
+    },
+    {
       "description": "NextAuth beta - grouped and labelled",
       "groupName": "NextAuth",
       "matchPackageNames": ["next-auth", "/^@auth//"],
