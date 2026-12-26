@@ -69,6 +69,8 @@ Minor and patch updates to these packages merge on their own, so these steps are
 
 After any Prisma update, minor ones included, check whether the `effect` and `mysql2` pins in `package.json` `overrides` can go. They're there because Prisma 7.10.1 asks for versions with security advisories. Remove each one once `npm view @prisma/config@<version> dependencies.effect` shows 3.22.1 or later, and `npm view prisma@<version> dependencies.mysql2` shows 3.25.0 or later.
 
+`renovate.json` holds `prisma`, `@prisma/client` and `@prisma/adapter-pg` below 8, and `effect` below 4 (`allowedVersions`). Prisma 8 replaces the client, the `prisma generate` step and the migration history, so it needs a migration of its own rather than a version bump, and Prisma 7's config loader fails on `effect` 4. Remove both rules as part of that migration.
+
 ### NextAuth Updates
 
 1. Review beta changelog for breaking changes
