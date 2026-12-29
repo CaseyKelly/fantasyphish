@@ -39,7 +39,8 @@ import type { ShowResults } from "@/lib/show-results"
 import { track } from "@/lib/analytics"
 import {
   GUEST_DRAFT_ID,
-  clearGuestDrafts,
+  clearAllGuestDrafts,
+  clearOtherGuestDrafts,
   clearPickDraft,
   readPickDraft,
   writePickDraft,
@@ -262,7 +263,8 @@ export function SongPicker({
         readPickDraft(owner, show.id, validSongIds, setCount)
       const guestDraft = guestMode ? null : read(GUEST_DRAFT_ID)
       const draft = (!existingPicks && guestDraft) || read(draftOwner)
-      clearGuestDrafts(guestMode ? show.id : undefined)
+      if (guestMode) clearOtherGuestDrafts(show.id)
+      else clearAllGuestDrafts()
 
       if (existingPicks && guestDraft) {
         toast.info(

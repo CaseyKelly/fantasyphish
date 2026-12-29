@@ -27,7 +27,8 @@ vi.mock("sonner", () => ({
 vi.mock("@/lib/analytics", () => ({ track: vi.fn() }))
 vi.mock("@/lib/pickDraft", () => ({
   GUEST_DRAFT_ID: "guest",
-  clearGuestDrafts: vi.fn(),
+  clearAllGuestDrafts: vi.fn(),
+  clearOtherGuestDrafts: vi.fn(),
   readPickDraft: vi.fn(() => null),
   writePickDraft: vi.fn(),
   clearPickDraft: vi.fn(),
@@ -40,7 +41,8 @@ import {
   readPickDraft,
   writePickDraft,
   clearPickDraft,
-  clearGuestDrafts,
+  clearAllGuestDrafts,
+  clearOtherGuestDrafts,
   type PickDraft,
 } from "@/lib/pickDraft"
 import type { ShowStatus } from "@/lib/show-state"
@@ -713,7 +715,8 @@ describe("SongPicker drafts", () => {
     render(<SongPicker show={show} songs={songs} guestMode />)
     expect(songButton(name(0))).toHaveAttribute("aria-pressed", "true")
     // Only drafts for other shows are dropped
-    expect(clearGuestDrafts).toHaveBeenCalledWith("show-1")
+    expect(clearOtherGuestDrafts).toHaveBeenCalledWith("show-1")
+    expect(clearAllGuestDrafts).not.toHaveBeenCalled()
     expect(writePickDraft).toHaveBeenLastCalledWith(
       "guest",
       "show-1",
@@ -727,7 +730,7 @@ describe("SongPicker drafts", () => {
     storeDrafts({ guest: fullDraft(), u1: oneDraft(14) })
     fetchMock.mockResolvedValue(json({}))
     render(<SongPicker show={show} songs={songs} userId="u1" />)
-    expect(clearGuestDrafts).toHaveBeenCalledWith(undefined)
+    expect(clearAllGuestDrafts).toHaveBeenCalled()
     expect(writePickDraft).toHaveBeenLastCalledWith("u1", "show-1", fullDraft())
     expect(fetchMock).not.toHaveBeenCalled()
 
@@ -770,7 +773,7 @@ describe("SongPicker drafts", () => {
       "You already have picks saved for this show, so we kept them"
     )
     expect(screen.getByText("Picks saved")).toBeInTheDocument()
-    expect(clearGuestDrafts).toHaveBeenCalledWith(undefined)
+    expect(clearAllGuestDrafts).toHaveBeenCalled()
     expect(writePickDraft).not.toHaveBeenCalled()
   })
 

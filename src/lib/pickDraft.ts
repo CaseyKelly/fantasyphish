@@ -113,20 +113,28 @@ export function clearPickDraft(userId: string, showId: string): void {
   }
 }
 
-/**
- * Drops this browser's guest drafts, whichever show they were for: they've
- * been handed to a player, or aren't for the show being picked.
- */
-export function clearGuestDrafts(exceptShowId?: string): void {
+function removeGuestDrafts(shouldRemove: (key: string) => boolean): void {
   if (typeof window === "undefined") return
   try {
-    const keep = exceptShowId && getDraftKey(GUEST_DRAFT_ID, exceptShowId)
     for (const key of Object.keys(window.localStorage)) {
-      if (key.startsWith(getDraftKey(GUEST_DRAFT_ID, "")) && key !== keep) {
+      if (
+        key.startsWith(getDraftKey(GUEST_DRAFT_ID, "")) &&
+        shouldRemove(key)
+      ) {
         window.localStorage.removeItem(key)
       }
     }
   } catch (err) {
     console.warn("Failed to clear guest pick drafts from localStorage", err)
   }
+}
+
+/** Drops every guest draft in this browser, once a player has signed in. */
+export function clearAllGuestDrafts(): void {
+  removeGuestDrafts(() => true)
+}
+
+/** Drops the guest drafts for any show but the one being picked. */
+export function clearOtherGuestDrafts(showId: string): void {
+  removeGuestDrafts((key) => key !== getDraftKey(GUEST_DRAFT_ID, showId))
 }

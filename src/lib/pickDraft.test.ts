@@ -3,7 +3,8 @@ import {
   readPickDraft,
   writePickDraft,
   clearPickDraft,
-  clearGuestDrafts,
+  clearAllGuestDrafts,
+  clearOtherGuestDrafts,
   type PickDraft,
 } from "./pickDraft"
 
@@ -47,7 +48,8 @@ describe("server-side (no window)", () => {
     expect(readPickDraft("user-1", "show-1", valid, 1)).toBeNull()
     writePickDraft("user-1", "show-1", draft)
     clearPickDraft("user-1", "show-1")
-    clearGuestDrafts()
+    clearAllGuestDrafts()
+    clearOtherGuestDrafts("show-1")
     expect(storage.setItem).not.toHaveBeenCalled()
     expect(storage.removeItem).not.toHaveBeenCalled()
   })
@@ -143,7 +145,7 @@ describe("writePickDraft / readPickDraft", () => {
   })
 })
 
-describe("clearGuestDrafts", () => {
+describe("clearing guest drafts", () => {
   const PREFIX = "fp:draft-picks:v1"
 
   // Lists its keys as the browser's localStorage does
@@ -163,7 +165,7 @@ describe("clearGuestDrafts", () => {
   })
 
   it("drops every guest draft and nothing else", () => {
-    clearGuestDrafts()
+    clearAllGuestDrafts()
     expect(Object.keys(stored).sort()).toEqual([
       `${PREFIX}:user-1:show-1`,
       "other",
@@ -171,7 +173,7 @@ describe("clearGuestDrafts", () => {
   })
 
   it("keeps the draft for the show being picked", () => {
-    clearGuestDrafts("show-1")
+    clearOtherGuestDrafts("show-1")
     expect(Object.keys(stored)).toContain(`${PREFIX}:guest:show-1`)
     expect(Object.keys(stored)).not.toContain(`${PREFIX}:guest:show-2`)
   })
@@ -182,7 +184,7 @@ describe("clearGuestDrafts", () => {
         throw new Error("denied")
       },
     })
-    expect(() => clearGuestDrafts()).not.toThrow()
+    expect(() => clearAllGuestDrafts()).not.toThrow()
     expect(console.warn).toHaveBeenCalled()
   })
 })
