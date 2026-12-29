@@ -1,3 +1,5 @@
+import type { Page } from "@playwright/test"
+import type { PrismaClient, Show, Song } from "@prisma/client"
 import { test, expect, uniqueUsername, hashPassword } from "./helpers/fixtures"
 import { PRIVATE_VIEWER_EMAIL } from "@/lib/private-access"
 
@@ -202,6 +204,212 @@ test.describe("Submission timestamp formatting", () => {
       await prisma.submission.delete({ where: { id: submission.id } })
       await prisma.show.delete({ where: { id: show.id } })
       await prisma.user.delete({ where: { email: OWNER_EMAIL } })
+    }
+  })
+})
+
+// These live here because, like the test above, they need their own show to be
+// the current one. Tests in one file never run at the same time, so the two
+// can't take the current show from each other.
+test.describe("Guest picks carry over to an account", () => {
+  const password = "GuestPassword123!"
+  let show: Show
+  let songs: Song[]
+
+  async function createShow(prisma: PrismaClient, venue: string, date: string) {
+    return prisma.show.create({
+      data: {
+        venue,
+        city: "Test City",
+        state: "NY",
+        showDate: new Date(date),
+        lockTime: new Date(Date.now() + 60 * 60 * 1000),
+      },
+    })
+  }
+
+  test.beforeEach(async ({ prisma }) => {
+    // Earlier than any other show, so it's the current one, and before Phish
+    // existed, so phish.net has no setlist that would lock it
+    show = await createShow(
+      prisma,
+      "Test Venue Guest Picks",
+      "1970-01-02T00:00:00.000Z"
+    )
+    songs = await prisma.song.findMany({ take: 14, orderBy: { name: "asc" } })
+    if (songs.length < 14) throw new Error("Not enough songs in database")
+  })
+
+  test.afterEach(async ({ prisma }) => {
+    await prisma.show.deleteMany({ where: { id: show.id } })
+  })
+
+  function songButton(page: Page, song: Song) {
+    return page
+      .locator("button[aria-pressed]")
+      .filter({ has: page.getByText(song.name, { exact: true }) })
+  }
+
+  /** Picks songs in order; the picker opens each next section by itself. */
+  async function pickSongs(page: Page, count: number) {
+    await page.goto("/")
+    const search = page.getByLabel("Search songs")
+    for (const song of songs.slice(0, count)) {
+      await search.fill(song.name)
+      await songButton(page, song).click()
+    }
+    await expect(remaining(page, 13 - count)).toBeVisible()
+  }
+
+  function remaining(page: Page, count: number) {
+    return page.getByText(
+      count === 0
+        ? "Click submit to save your picks"
+        : new RegExp(`^${count} picks? remaining`)
+    )
+  }
+
+  async function logIn(page: Page, email: string) {
+    await page.getByPlaceholder("Email address").fill(email)
+    await page.getByPlaceholder("Password").fill(password)
+    await page.click('button[type="submit"]')
+    await expect(page).toHaveURL(/\/picks/, { timeout: 10000 })
+  }
+
+  function savedPicks(prisma: PrismaClient, email: string) {
+    return prisma.pick.findMany({
+      where: { submission: { showId: show.id, user: { email } } },
+    })
+  }
+
+  test("all 13 survive sign-up, verifying in a new tab and logging in", async ({
+    page,
+    context,
+    prisma,
+    cleanupEmail,
+  }) => {
+    test.slow()
+    const username = uniqueUsername("g").slice(0, 20)
+    const email = `${username}@example.com`
+    await cleanupEmail(email)
+    await pickSongs(page, 13)
+
+    // The nav's Sign Up, not the picker's Submit, which saves them itself
+    await page.getByRole("link", { name: "Sign Up" }).click()
+    await page.getByPlaceholder("Username").fill(username)
+    await page.getByPlaceholder("Email address").fill(email)
+    await page.getByPlaceholder("Password (min 8 characters)").fill(password)
+    await page.getByPlaceholder("Confirm password").fill(password)
+    await page.click('button[type="submit"]')
+    await expect(page.getByText(/check your email/i)).toBeVisible({
+      timeout: 10000,
+    })
+
+    const user = await prisma.user.findUniqueOrThrow({ where: { email } })
+    const emailTab = await context.newPage()
+    await emailTab.goto(`/verify?token=${user.verificationToken}`)
+    await expect(emailTab).toHaveURL(/\/login/, { timeout: 15000 })
+    await logIn(emailTab, email)
+
+    await expect(remaining(emailTab, 0)).toBeVisible()
+    expect(await savedPicks(prisma, email)).toHaveLength(0)
+
+    await emailTab.getByRole("button", { name: /Submit/ }).click()
+    await expect(emailTab.getByText("All picks completed")).toBeVisible({
+      timeout: 10000,
+    })
+    const saved = await savedPicks(prisma, email)
+    expect(saved.map((p) => p.songId).sort()).toEqual(
+      songs
+        .slice(0, 13)
+        .map((s) => s.id)
+        .sort()
+    )
+    const drafts = await emailTab.evaluate(() =>
+      Object.keys(localStorage).filter((k) => k.includes("draft-picks"))
+    )
+    expect(drafts).toEqual([])
+  })
+
+  test("1 pick survives logging in", async ({ page, createUser }) => {
+    const username = uniqueUsername("guestlogin")
+    const email = `${username}@example.com`
+    await createUser({ email, username, password })
+    await pickSongs(page, 1)
+
+    await page.getByRole("link", { name: "Log In" }).click()
+    await logIn(page, email)
+    await expect(remaining(page, 12)).toBeVisible()
+    await expect(page.getByText(songs[0].name).first()).toBeVisible()
+  })
+
+  test("picks already saved are kept", async ({ page, createUser, prisma }) => {
+    const username = uniqueUsername("guestsaved")
+    const email = `${username}@example.com`
+    await createUser({ email, username, password })
+    const user = await prisma.user.findUniqueOrThrow({ where: { email } })
+    // Songs 2-14 are saved; the guest picks songs 1-13
+    const pickTypes = ["OPENER", "OPENER", "ENCORE"] as const
+    await prisma.submission.create({
+      data: {
+        userId: user.id,
+        showId: show.id,
+        picks: {
+          create: songs.slice(1).map((song, i) => ({
+            songId: song.id,
+            pickType: pickTypes[i] ?? "REGULAR",
+            openerSet: i < 2 ? i + 1 : null,
+          })),
+        },
+      },
+    })
+    await pickSongs(page, 13)
+
+    // The picker's own sign-in saves picks, so it's the one that could
+    // overwrite them
+    await page.getByRole("button", { name: /Submit/ }).click()
+    await page.getByRole("button", { name: /Already have an account/ }).click()
+    await page.getByLabel("Email").fill(email)
+    await page.getByLabel("Password").fill(password)
+    await page.getByRole("button", { name: "Sign In & Save Picks" }).click()
+    await expect(page).toHaveURL(/\/picks/, { timeout: 10000 })
+
+    await expect(page.getByText("All picks completed")).toBeVisible()
+    const saved = await savedPicks(prisma, email)
+    expect(saved.map((p) => p.songId)).not.toContain(songs[0].id)
+  })
+
+  test("picks for a show that locked or changed are dropped", async ({
+    page,
+    createUser,
+    prisma,
+  }) => {
+    const username = uniqueUsername("guestlocked")
+    const email = `${username}@example.com`
+    await createUser({ email, username, password })
+    await pickSongs(page, 1)
+
+    await prisma.show.update({
+      where: { id: show.id },
+      data: { lockTime: new Date(Date.now() - 1000) },
+    })
+    await page.getByRole("link", { name: "Log In" }).click()
+    await logIn(page, email)
+    await expect(page.getByText("Picks Are Closed").first()).toBeVisible()
+
+    // Another show becomes the current one
+    const nextShow = await createShow(
+      prisma,
+      "Test Venue Guest Next Show",
+      "1970-01-01T00:00:00.000Z"
+    )
+    try {
+      await page.goto("/picks")
+      await expect(page.getByText("Test Venue Guest Next Show")).toBeVisible()
+      await expect(page.getByText("Complete your picks")).toBeVisible()
+      await expect(remaining(page, 13)).toBeVisible()
+    } finally {
+      await prisma.show.delete({ where: { id: nextShow.id } })
     }
   })
 })

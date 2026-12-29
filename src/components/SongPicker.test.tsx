@@ -26,6 +26,9 @@ vi.mock("sonner", () => ({
 }))
 vi.mock("@/lib/analytics", () => ({ track: vi.fn() }))
 vi.mock("@/lib/pickDraft", () => ({
+  GUEST_DRAFT_ID: "guest",
+  clearAllGuestDrafts: vi.fn(),
+  clearOtherGuestDrafts: vi.fn(),
   readPickDraft: vi.fn(() => null),
   writePickDraft: vi.fn(),
   clearPickDraft: vi.fn(),
@@ -34,7 +37,14 @@ vi.mock("@/lib/pickDraft", () => ({
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { track } from "@/lib/analytics"
-import { readPickDraft, writePickDraft, clearPickDraft } from "@/lib/pickDraft"
+import {
+  readPickDraft,
+  writePickDraft,
+  clearPickDraft,
+  clearAllGuestDrafts,
+  clearOtherGuestDrafts,
+  type PickDraft,
+} from "@/lib/pickDraft"
 import type { ShowStatus } from "@/lib/show-state"
 import type { PickOutcome, PickView } from "@/lib/pick-view"
 import { SongPicker } from "./SongPicker"
@@ -680,11 +690,126 @@ describe("SongPicker (mobile)", () => {
 })
 
 describe("SongPicker drafts", () => {
+  /** What's in storage for the show, by whose draft it is */
+  function storeDrafts(drafts: Record<string, PickDraft>) {
+    vi.mocked(readPickDraft).mockImplementation(
+      (owner) => drafts[owner] ?? null
+    )
+  }
+  const fullDraft = (): PickDraft => {
+    const [opener, encore, ...regulars] = fullPicks()
+    return {
+      openerPicks: [{ ...opener, openerSet: 1 }],
+      encorePick: encore,
+      regularPicks: regulars,
+    }
+  }
+  const oneDraft = (i: number): PickDraft => ({
+    openerPicks: [pick(i, "OPENER", { openerSet: 1 })],
+    encorePick: null,
+    regularPicks: [],
+  })
+
+  it("keeps and restores a guest's picks under the guest draft", () => {
+    storeDrafts({ guest: oneDraft(0) })
+    render(<SongPicker show={show} songs={songs} guestMode />)
+    expect(songButton(name(0))).toHaveAttribute("aria-pressed", "true")
+    // Only drafts for other shows are dropped
+    expect(clearOtherGuestDrafts).toHaveBeenCalledWith("show-1")
+    expect(clearAllGuestDrafts).not.toHaveBeenCalled()
+    expect(writePickDraft).toHaveBeenLastCalledWith(
+      "guest",
+      "show-1",
+      expect.objectContaining({
+        openerPicks: [expect.objectContaining({ songId: "s0" })],
+      })
+    )
+  })
+
+  it("hands all 13 guest picks to a player signing in, unsaved", async () => {
+    storeDrafts({ guest: fullDraft(), u1: oneDraft(14) })
+    fetchMock.mockResolvedValue(json({}))
+    render(<SongPicker show={show} songs={songs} userId="u1" />)
+    expect(clearAllGuestDrafts).toHaveBeenCalled()
+    expect(writePickDraft).toHaveBeenLastCalledWith("u1", "show-1", fullDraft())
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Submit Picks/ }))
+    })
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).picks).toHaveLength(13)
+    expect(clearPickDraft).toHaveBeenCalledWith("u1", "show-1")
+    // Restored picks were tracked when the guest made them
+    expect(vi.mocked(track).mock.calls).toEqual([
+      ["picks_saved", { show_id: "show-1", guest: false, editing: false }],
+    ])
+  })
+
+  it("counts on from one guest pick after signing in", () => {
+    storeDrafts({ guest: oneDraft(0) })
+    render(<SongPicker show={show} songs={songs} userId="u1" />)
+    fireEvent.click(screen.getByText("Encore Pick").closest("button")!)
+    fireEvent.click(songButton(name(1)))
+    expect(vi.mocked(track).mock.calls).toEqual([
+      [
+        "picks_progressed",
+        { show_id: "show-1", guest: false, picked: 2, total: 13 },
+      ],
+    ])
+  })
+
+  it("keeps saved picks over a guest's, and says so", () => {
+    storeDrafts({ guest: oneDraft(14) })
+    render(
+      <SongPicker
+        show={show}
+        songs={songs}
+        userId="u1"
+        existingPicks={fullPicks()}
+      />
+    )
+    expect(toast.info).toHaveBeenCalledTimes(1)
+    expect(toast.info).toHaveBeenCalledWith(
+      "You already have picks saved for this show, so we kept them"
+    )
+    expect(screen.getByText("Picks saved")).toBeInTheDocument()
+    expect(clearAllGuestDrafts).toHaveBeenCalled()
+    expect(writePickDraft).not.toHaveBeenCalled()
+  })
+
+  it("doesn't count a restored edit of saved picks as progress", () => {
+    storeDrafts({ u1: { ...fullDraft(), encorePick: null } })
+    render(
+      <SongPicker
+        show={show}
+        songs={songs}
+        userId="u1"
+        existingPicks={fullPicks()}
+      />
+    )
+    fireEvent.click(screen.getByText("Encore Pick").closest("button")!)
+    fireEvent.click(songButton(name(13)))
+    expect(track).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ["a guest", { guestMode: true }],
+    ["a player", { userId: "u1" }],
+  ])("drops the guest draft of a locked show for %s", (_, props) => {
+    storeDrafts({ guest: fullDraft() })
+    render(<SongPicker show={locked} songs={songs} {...props} />)
+    expect(clearPickDraft).toHaveBeenCalledWith("guest", "show-1")
+    expect(readPickDraft).not.toHaveBeenCalled()
+    expect(toast.info).not.toHaveBeenCalled()
+  })
+
   it("restores a saved draft once and persists later changes", () => {
-    vi.mocked(readPickDraft).mockReturnValue({
-      openerPicks: [pick(5, "OPENER", { openerSet: 1 }) as never],
-      encorePick: null,
-      regularPicks: [pick(6, "REGULAR") as never],
+    storeDrafts({
+      u1: {
+        openerPicks: [pick(5, "OPENER", { openerSet: 1 })],
+        encorePick: null,
+        regularPicks: [pick(6, "REGULAR")],
+      },
     })
     render(<SongPicker show={show} songs={songs} userId="u1" />)
     expect(toast.info).toHaveBeenCalledWith(
@@ -704,7 +829,6 @@ describe("SongPicker drafts", () => {
     // The two restored songs aren't progress, and neither was the swap
     fireEvent.click(songButton(name(2)))
     expect(vi.mocked(track).mock.calls).toEqual([
-      ["picks_started", expect.anything()],
       [
         "picks_progressed",
         { show_id: "show-1", guest: false, picked: 3, total: 13 },
@@ -713,11 +837,7 @@ describe("SongPicker drafts", () => {
   })
 
   it("doesn't announce a draft identical to the saved picks", () => {
-    vi.mocked(readPickDraft).mockReturnValue({
-      openerPicks: [pick(0, "OPENER", { openerSet: 1 }) as never],
-      encorePick: pick(1, "ENCORE") as never,
-      regularPicks: fullPicks().slice(2) as never,
-    })
+    storeDrafts({ u1: fullDraft() })
     render(
       <SongPicker
         show={show}
@@ -759,11 +879,13 @@ describe("SongPicker drafts", () => {
     expect(readPickDraft).not.toHaveBeenCalled()
     expect(writePickDraft).not.toHaveBeenCalled()
     rerender(<SongPicker show={show} songs={songs} userId="u1" />)
-    await waitFor(() => expect(readPickDraft).toHaveBeenCalledTimes(1))
-  })
-
-  it("skips drafts for guests and locked shows", () => {
-    render(<SongPicker show={locked} songs={songs} guestMode userId="u1" />)
-    expect(readPickDraft).not.toHaveBeenCalled()
+    await waitFor(() =>
+      expect(readPickDraft).toHaveBeenCalledWith(
+        "u1",
+        "show-1",
+        expect.any(Set),
+        1
+      )
+    )
   })
 })

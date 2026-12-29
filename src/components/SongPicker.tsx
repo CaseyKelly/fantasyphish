@@ -37,7 +37,14 @@ import { PickOutcomeMark } from "@/components/PickOutcomeMark"
 import type { PickOutcome, PickRow, PickView } from "@/lib/pick-view"
 import type { ShowResults } from "@/lib/show-results"
 import { track } from "@/lib/analytics"
-import { readPickDraft, writePickDraft, clearPickDraft } from "@/lib/pickDraft"
+import {
+  GUEST_DRAFT_ID,
+  clearAllGuestDrafts,
+  clearOtherGuestDrafts,
+  clearPickDraft,
+  readPickDraft,
+  writePickDraft,
+} from "@/lib/pickDraft"
 import {
   describePickUpdateNeeded,
   getOpenerLabel,
@@ -220,10 +227,13 @@ export function SongPicker({
     return false
   }, [openerPicks, encorePick, regularPicks, existingPicks, setCount])
 
+  const draftOwner = guestMode ? GUEST_DRAFT_ID : userId
   const restoredDraftKeyRef = useRef<string | null>(null)
   const [draftHydrated, setDraftHydrated] = useState(false)
 
-  // Restore an unsaved draft from localStorage once per (userId, show) pair.
+  // Restore an unsaved draft from localStorage once per (owner, show) pair.
+  // A player who picked as a guest before signing in gets those picks, unless
+  // they already have saved picks for the show: those are kept.
   // This runs post-mount rather than in the useState initializers above
   // because those also run during SSR (no `window`) - reading localStorage
   // there would make the client's first hydration render disagree with the
@@ -232,7 +242,11 @@ export function SongPicker({
   // acceptable tradeoff for avoiding hydration mismatches.
   useEffect(() => {
     const restoreDraft = () => {
-      if (guestMode || isLocked || !userId) return
+      if (!draftOwner) return
+      if (isLocked) {
+        clearPickDraft(GUEST_DRAFT_ID, show.id)
+        return
+      }
       // Wait for the song catalog to actually load before restoring - an
       // empty `songs` list (e.g. a transient fetch failure on the client
       // picks page, which starts `songs` at []) would make every stored
@@ -240,12 +254,23 @@ export function SongPicker({
       // restored, letting the persist effect below wipe a real draft.
       if (songs.length === 0) return
 
-      const key = `${userId}:${show.id}`
+      const key = `${draftOwner}:${show.id}`
       if (restoredDraftKeyRef.current === key) return
       restoredDraftKeyRef.current = key
 
       const validSongIds = new Set(songs.map((s) => s.id))
-      const draft = readPickDraft(userId, show.id, validSongIds, setCount)
+      const read = (owner: string) =>
+        readPickDraft(owner, show.id, validSongIds, setCount)
+      const guestDraft = guestMode ? null : read(GUEST_DRAFT_ID)
+      const draft = (!existingPicks && guestDraft) || read(draftOwner)
+      if (guestMode) clearOtherGuestDrafts(show.id)
+      else clearAllGuestDrafts()
+
+      if (existingPicks && guestDraft) {
+        toast.info(
+          "You already have picks saved for this show, so we kept them"
+        )
+      }
 
       if (draft) {
         const draftRegularIds = new Set(draft.regularPicks.map((p) => p.songId))
@@ -262,6 +287,16 @@ export function SongPicker({
           setOpenerPicks(draft.openerPicks)
           setEncorePick(draft.encorePick)
           setRegularPicks(draft.regularPicks)
+          // These were tracked when they were picked, so count on from them
+          trackedStartRef.current = true
+          mostPickedRef.current = Math.max(
+            existingPicks?.length ?? 0,
+            [
+              ...draft.openerPicks,
+              draft.encorePick,
+              ...draft.regularPicks,
+            ].filter(Boolean).length
+          )
           toast.info("Restored your unsaved picks from last time")
         }
       }
@@ -271,7 +306,7 @@ export function SongPicker({
 
     restoreDraft()
     // oxlint-disable-next-line react/exhaustive-deps
-  }, [userId, show.id, guestMode, isLocked, songs.length])
+  }, [draftOwner, show.id, guestMode, isLocked, songs.length])
 
   // Persist every pick change once the initial restore pass has run.
   // Gated on `draftHydrated` so this effect doesn't overwrite the
@@ -281,16 +316,19 @@ export function SongPicker({
   // dropped, so a later visit never restores picks that were already
   // saved, or that have since been replaced from another device.
   useEffect(() => {
-    if (guestMode || isLocked || !userId || !draftHydrated) return
+    if (isLocked || !draftOwner || !draftHydrated) return
     if (!hasUnsavedChanges) {
-      clearPickDraft(userId, show.id)
+      clearPickDraft(draftOwner, show.id)
       return
     }
-    writePickDraft(userId, show.id, { openerPicks, encorePick, regularPicks })
+    writePickDraft(draftOwner, show.id, {
+      openerPicks,
+      encorePick,
+      regularPicks,
+    })
   }, [
-    userId,
+    draftOwner,
     show.id,
-    guestMode,
     isLocked,
     draftHydrated,
     hasUnsavedChanges,
@@ -346,7 +384,8 @@ export function SongPicker({
   }, [openerPicks, encorePick, regularPicks])
 
   // Until the first choice this only notes where the visit starts from, so
-  // saved picks and a restored draft don't count as progress
+  // saved picks don't count as progress. A restored draft sets its own count
+  // above.
   const pickedCount = selectedSongIds.size
   useEffect(() => {
     if (pickedCount <= mostPickedRef.current) return

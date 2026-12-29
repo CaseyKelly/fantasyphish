@@ -3,6 +3,8 @@ import {
   readPickDraft,
   writePickDraft,
   clearPickDraft,
+  clearAllGuestDrafts,
+  clearOtherGuestDrafts,
   type PickDraft,
 } from "./pickDraft"
 
@@ -46,6 +48,8 @@ describe("server-side (no window)", () => {
     expect(readPickDraft("user-1", "show-1", valid, 1)).toBeNull()
     writePickDraft("user-1", "show-1", draft)
     clearPickDraft("user-1", "show-1")
+    clearAllGuestDrafts()
+    clearOtherGuestDrafts("show-1")
     expect(storage.setItem).not.toHaveBeenCalled()
     expect(storage.removeItem).not.toHaveBeenCalled()
   })
@@ -138,5 +142,49 @@ describe("writePickDraft / readPickDraft", () => {
     storage.store.set(KEY, "x")
     clearPickDraft("user-1", "show-1")
     expect(storage.store.has(KEY)).toBe(false)
+  })
+})
+
+describe("clearing guest drafts", () => {
+  const PREFIX = "fp:draft-picks:v1"
+
+  // Lists its keys as the browser's localStorage does
+  let stored: Record<string, string>
+
+  beforeEach(() => {
+    stored = {
+      [`${PREFIX}:guest:show-1`]: "x",
+      [`${PREFIX}:guest:show-2`]: "x",
+      [`${PREFIX}:user-1:show-1`]: "x",
+      other: "x",
+    }
+    Object.defineProperty(stored, "removeItem", {
+      value: (key: string) => delete stored[key],
+    })
+    vi.stubGlobal("window", { localStorage: stored })
+  })
+
+  it("drops every guest draft and nothing else", () => {
+    clearAllGuestDrafts()
+    expect(Object.keys(stored).sort()).toEqual([
+      `${PREFIX}:user-1:show-1`,
+      "other",
+    ])
+  })
+
+  it("keeps the draft for the show being picked", () => {
+    clearOtherGuestDrafts("show-1")
+    expect(Object.keys(stored)).toContain(`${PREFIX}:guest:show-1`)
+    expect(Object.keys(stored)).not.toContain(`${PREFIX}:guest:show-2`)
+  })
+
+  it("swallows storage errors", () => {
+    vi.stubGlobal("window", {
+      get localStorage() {
+        throw new Error("denied")
+      },
+    })
+    expect(() => clearAllGuestDrafts()).not.toThrow()
+    expect(console.warn).toHaveBeenCalled()
   })
 })
