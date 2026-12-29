@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 import {
   readPickDraft,
@@ -147,22 +146,25 @@ describe("writePickDraft / readPickDraft", () => {
 describe("clearGuestDrafts", () => {
   const PREFIX = "fp:draft-picks:v1"
 
+  // Lists its keys as the browser's localStorage does
+  let stored: Record<string, string>
+
   beforeEach(() => {
-    localStorage.clear()
-    vi.stubGlobal("window", { localStorage })
-    for (const key of [
-      `${PREFIX}:guest:show-1`,
-      `${PREFIX}:guest:show-2`,
-      `${PREFIX}:user-1:show-1`,
-      "other",
-    ]) {
-      localStorage.setItem(key, "x")
+    stored = {
+      [`${PREFIX}:guest:show-1`]: "x",
+      [`${PREFIX}:guest:show-2`]: "x",
+      [`${PREFIX}:user-1:show-1`]: "x",
+      other: "x",
     }
+    Object.defineProperty(stored, "removeItem", {
+      value: (key: string) => delete stored[key],
+    })
+    vi.stubGlobal("window", { localStorage: stored })
   })
 
   it("drops every guest draft and nothing else", () => {
     clearGuestDrafts()
-    expect(Object.keys(localStorage).sort()).toEqual([
+    expect(Object.keys(stored).sort()).toEqual([
       `${PREFIX}:user-1:show-1`,
       "other",
     ])
@@ -170,8 +172,8 @@ describe("clearGuestDrafts", () => {
 
   it("keeps the draft for the show being picked", () => {
     clearGuestDrafts("show-1")
-    expect(Object.keys(localStorage)).toContain(`${PREFIX}:guest:show-1`)
-    expect(Object.keys(localStorage)).not.toContain(`${PREFIX}:guest:show-2`)
+    expect(Object.keys(stored)).toContain(`${PREFIX}:guest:show-1`)
+    expect(Object.keys(stored)).not.toContain(`${PREFIX}:guest:show-2`)
   })
 
   it("swallows storage errors", () => {
