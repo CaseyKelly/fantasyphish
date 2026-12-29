@@ -224,6 +224,7 @@ describe("GuestRegistrationModal", () => {
     it("signs in and saves picks", async () => {
       fetchMock
         .mockResolvedValueOnce(json({ exists: true, verified: true }))
+        .mockResolvedValueOnce(json({ submission: null }))
         .mockResolvedValueOnce(json({ success: true }))
       vi.mocked(signInWithRetry).mockResolvedValue({ ok: true } as never)
       renderModal()
@@ -242,6 +243,7 @@ describe("GuestRegistrationModal", () => {
     it("shows the server's reason when picks are rejected", async () => {
       fetchMock
         .mockResolvedValueOnce(json({ exists: true, verified: true }))
+        .mockResolvedValueOnce(json({ submission: null }))
         .mockResolvedValueOnce(
           json({ error: "Submissions are locked." }, false)
         )
@@ -255,6 +257,7 @@ describe("GuestRegistrationModal", () => {
     it("reports pick save failures and unexpected errors", async () => {
       fetchMock
         .mockResolvedValueOnce(json({ exists: true, verified: true }))
+        .mockResolvedValueOnce(json({ submission: null }))
         .mockResolvedValueOnce(json({}, false))
         .mockRejectedValueOnce(new Error("offline"))
       vi.mocked(signInWithRetry).mockResolvedValue(undefined as never)
@@ -266,6 +269,31 @@ describe("GuestRegistrationModal", () => {
       expect(toast.error).toHaveBeenLastCalledWith(
         "An unexpected error occurred"
       )
+    })
+
+    it("keeps picks the player already saved", async () => {
+      fetchMock
+        .mockResolvedValueOnce(json({ exists: true, verified: true }))
+        .mockResolvedValueOnce(json({ submission: { id: "sub-1" } }))
+      vi.mocked(signInWithRetry).mockResolvedValue({ ok: true } as never)
+      renderModal()
+      switchToSignIn()
+      await submit()
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+      expect(fetchMock).toHaveBeenLastCalledWith("/api/picks?showId=show-1")
+      expect(push).toHaveBeenCalledWith("/picks")
+    })
+
+    it("doesn't save when it can't tell whether picks are saved", async () => {
+      fetchMock
+        .mockResolvedValueOnce(json({ exists: true, verified: true }))
+        .mockResolvedValueOnce(json({}, false))
+      vi.mocked(signInWithRetry).mockResolvedValue({ ok: true } as never)
+      renderModal()
+      switchToSignIn()
+      await submit()
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+      expect(toast.error).toHaveBeenLastCalledWith("Failed to save picks")
     })
   })
 })

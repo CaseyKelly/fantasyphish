@@ -12,6 +12,7 @@ import { useFocusTrap } from "@/hooks/useFocusTrap"
 import { identifyPlayer, track } from "@/lib/analytics"
 import { signInWithRetry } from "@/lib/auth-client"
 import { RATE_LIMITED_CODE } from "@/lib/auth-errors"
+import { GUEST_DRAFT_ID, clearPickDraft } from "@/lib/pickDraft"
 
 interface Pick {
   songId: string
@@ -102,6 +103,21 @@ export function GuestRegistrationModal({
 
       track("logged_in")
 
+      // Picks they saved before are kept. /picks says so, and drops these
+      const savedResponse = await fetch(
+        `/api/picks?showId=${encodeURIComponent(showId)}`
+      )
+      if (!savedResponse.ok) {
+        toast.error("Failed to save picks")
+        return
+      }
+      const { submission } = await savedResponse.json()
+      if (submission) {
+        router.push("/picks")
+        router.refresh()
+        return
+      }
+
       // Now submit picks
       const picksResponse = await fetch("/api/picks", {
         method: "POST",
@@ -120,6 +136,7 @@ export function GuestRegistrationModal({
         const data = await picksResponse.json()
         toast.error(data.error || "Failed to save picks")
       } else {
+        clearPickDraft(GUEST_DRAFT_ID, showId)
         track("picks_saved", { show_id: showId, guest: true })
         toast.success("Picks saved successfully!")
         router.push("/picks")
@@ -171,6 +188,8 @@ export function GuestRegistrationModal({
       if (!response.ok) {
         toast.error(data.error || "Failed to create account")
       } else {
+        // Saved with the account, or too late to save
+        clearPickDraft(GUEST_DRAFT_ID, showId)
         identifyPlayer(data.userId)
         track("signed_up", { with_picks: !data.picksLocked })
         if (data.picksLocked) {

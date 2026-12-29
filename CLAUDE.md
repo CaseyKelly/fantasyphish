@@ -310,7 +310,7 @@ Product analytics go to PostHog. Page views, clicks and session recordings are a
 
 - Off unless `NEXT_PUBLIC_POSTHOG_KEY` is set. Set it only for Vercel's Production environment, so local, preview and CI traffic stays out of the data
 - `track()` - The only way to send an event. Add new ones to `AnalyticsEvents` with their properties. Never throws or blocks, and posthog-js loads in its own chunk after the page, so never import it anywhere else
-- `picks_progressed` - Sent each time a picker holds more songs than before in that visit, so unique people by `picked` shows where they give up. Saved picks, a restored draft and swaps don't count
+- `picks_progressed` - Sent each time a picker holds more songs than before in that visit, so unique people by `picked` shows where they give up. Saved picks and swaps don't count, and a restored draft counts on from what it held (without another `picks_started`)
 - `invite_shared` - Sent when a player shares an invite, by `method`. For `copy` and `share_sheet` it means the share went through; for `text` and `email` only that the app was opened with the invite
 - Links in reminders carry `utm_source=reminder` with `utm_medium=email` or `push`, so visits they bring can be told apart. The service worker ignores the query string when it looks for a page that's already open
 - `<Analytics />` (`src/components/Analytics.tsx`) - Starts analytics once the session is known and ties events to the player's id. `identifyPlayer()` does the same at signup and email verification, before there is a session, because a verify link often opens in another browser. `resetAnalytics()` runs on sign out
@@ -501,7 +501,7 @@ Required for development:
 7. **Finalizing:** Only `scoreShow()` makes a show final, so every pick is settled and every submission scored
 8. **Active tours check:** Declare `needsActiveTour` on a cron's `CRON_JOBS` entry instead of checking for active tours in its job (see note 5)
 9. **Manual Prisma migrate commands need the direct (non-pooled) connection string:** Running `prisma migrate resolve` or `migrate deploy` by hand against a Neon branch's pooled URL can leave an idle backend holding Prisma's advisory lock forever, since pgbouncer's transaction-pooling mode doesn't release session-level locks cleanly — this hangs every future migration on that database until the stuck backend is found (`pg_locks` joined to `pg_stat_activity` where `locktype = 'advisory'`) and terminated with `pg_terminate_backend()`. Always use the direct URL (`neonctl connection-string <branch>`, no `--pooled`) for these commands
-10. **Reloading the page loses a guest's picks:** they are only on screen until signup. Keep `reloadOnOnline={false}` on `SerwistProvider` (`src/components/Providers.tsx`); its default reloads the page whenever a phone's connection comes back
+10. **Unsaved picks live in this browser only** (`src/lib/pickDraft.ts`), a guest's included. The first picker a player opens after signing in takes over the guest draft for that show, unless they already have saved picks for it, which are never replaced. Nothing on the sign-up path may clear localStorage, and a verification link opened in another browser won't have the draft. Reloading still loses anything else half done on the page, so keep `reloadOnOnline={false}` on `SerwistProvider` (`src/components/Providers.tsx`); its default reloads the page whenever a phone's connection comes back
 
 ## Agent skills
 

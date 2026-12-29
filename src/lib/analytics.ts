@@ -11,12 +11,15 @@ import type { CaptureResult, PostHog } from "posthog-js"
  */
 
 interface AnalyticsEvents {
-  /** The first song chosen on a picker, per visit */
+  /**
+   * The first song chosen on a picker, per visit. Carrying on from restored
+   * picks sends nothing: they were started before.
+   */
   picks_started: { show_id: string; guest: boolean; editing: boolean }
   /**
    * More songs chosen than at any point so far this visit, so the counts show
-   * how far people get before giving up. Swapping a song or adding one back
-   * sends nothing.
+   * how far people get before giving up. Restored picks count as chosen
+   * already. Swapping a song or adding one back sends nothing.
    */
   picks_progressed: {
     show_id: string

@@ -52,7 +52,7 @@ describe("Providers", () => {
     const sw = container.querySelector("[data-sw]")!
     expect(sw.getAttribute("data-sw")).toBe("/serwist/sw.js")
     expect(sw.getAttribute("data-disabled")).toBe("false")
-    // A reload on reconnect would lose a guest's unsaved picks
+    // A reload on reconnect would lose whatever is half done on the page
     expect(sw.getAttribute("data-reload-on-online")).toBe("false")
   })
 })

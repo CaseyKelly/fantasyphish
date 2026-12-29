@@ -16,6 +16,9 @@ export interface PickDraft {
 
 const DRAFT_KEY_PREFIX = "fp:draft-picks:v1"
 
+/** Whose draft it is while someone picks without being signed in */
+export const GUEST_DRAFT_ID = "guest"
+
 function getDraftKey(userId: string, showId: string): string {
   return `${DRAFT_KEY_PREFIX}:${userId}:${showId}`
 }
@@ -107,5 +110,23 @@ export function clearPickDraft(userId: string, showId: string): void {
     window.localStorage.removeItem(getDraftKey(userId, showId))
   } catch (err) {
     console.warn("Failed to clear pick draft from localStorage", err)
+  }
+}
+
+/**
+ * Drops this browser's guest drafts, whichever show they were for: they've
+ * been handed to a player, or aren't for the show being picked.
+ */
+export function clearGuestDrafts(exceptShowId?: string): void {
+  if (typeof window === "undefined") return
+  try {
+    const keep = exceptShowId && getDraftKey(GUEST_DRAFT_ID, exceptShowId)
+    for (const key of Object.keys(window.localStorage)) {
+      if (key.startsWith(getDraftKey(GUEST_DRAFT_ID, "")) && key !== keep) {
+        window.localStorage.removeItem(key)
+      }
+    }
+  } catch (err) {
+    console.warn("Failed to clear guest pick drafts from localStorage", err)
   }
 }
