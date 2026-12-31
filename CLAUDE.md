@@ -236,6 +236,7 @@ Which show and which tour the app is about right now (terms are defined in `CONT
 - `pastTours()` / `hasPastTours()` - CLOSED tours with at least one counted submission, for the history page and the leaderboard's History link
 - `toClientShow()` (`src/lib/client-show.ts`) - A show (with its tour) as the browser gets it: dates as ISO strings, missing places as "", and its `status` from `showStatus()` with `isShowLocked()`. The home page and both pick pages send shows this way
 - Both pick pages load the picker through `loadPicker()` (`src/app/(main)/pick/picker-data.ts`): `/pick/[showId]` for a given show, `/picks` for the current show
+- `getPickerSongs()` (`src/lib/picker-songs.ts`) - The picker's songs, most played in recent years first (`Song.recentTimesPlayed`), then by name. Both pick pages and `/api/songs` (the home page's guest picker) use it, so never query the picker's songs anywhere else
 
 ### Achievements (`src/lib/achievement-awards.ts`)
 

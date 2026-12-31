@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma"
 import { withRetry } from "@/lib/db-retry"
 import { toClientShow, type ClientShow } from "@/lib/client-show"
+import { getPickerSongs } from "@/lib/picker-songs"
 import { pickView, type PickView } from "@/lib/pick-view"
 
 /**
@@ -19,7 +20,7 @@ export interface PickerData {
   }>
   /** How those picks are doing, for the locked panel */
   pickView?: PickView
-  songs: Awaited<ReturnType<typeof getAllSongs>>
+  songs: Awaited<ReturnType<typeof getPickerSongs>>
   notificationsEnabled: boolean
 }
 
@@ -60,25 +61,6 @@ async function hasNotificationsEnabled(userId: string): Promise<boolean> {
   return !!user?.emailPickReminders || (user?._count.pushSubscriptions ?? 0) > 0
 }
 
-async function getAllSongs() {
-  return withRetry(
-    () =>
-      prisma.song.findMany({
-        orderBy: { name: "asc" },
-        select: {
-          id: true,
-          name: true,
-          slug: true,
-          artist: true,
-          timesPlayed: true,
-          gap: true,
-          lastPlayed: true,
-        },
-      }),
-    { operationName: "find all songs for picks" }
-  )
-}
-
 /** The picker's data for a show, or null when there's no such show. */
 export async function loadPicker(
   showId: string,
@@ -86,7 +68,7 @@ export async function loadPicker(
 ): Promise<PickerData | null> {
   const [show, songs, notificationsEnabled] = await Promise.all([
     getShow(showId, userId),
-    getAllSongs(),
+    getPickerSongs(),
     hasNotificationsEnabled(userId),
   ])
   if (!show) return null
