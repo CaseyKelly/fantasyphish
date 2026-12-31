@@ -197,6 +197,7 @@ Runs every 10 minutes while a tour is active (`needsActiveTour`, see Cron Jobs),
 4. Award show-pick achievements via `awardShowPickAchievements(show.id)` (see Achievements)
 5. Set `lastSongAt` whenever the setlist's songs change
 6. Make the show final once it has gone long enough without a new song (see Show State)
+7. Catch song stats up with a show that became final lately (`syncStatsAfterShow()`, see Song Stats Sync). A failure here is logged and never fails the scoring run
 
 Shows still without a setlist 24 hours after their lock time are no longer checked (`showsToScoreWhere()`); they stay listed on `/admin/complete-shows` as "No setlist 24h after lock".
 
@@ -357,6 +358,7 @@ When you add or reschedule a cron in `vercel.json`, update `CRON_JOBS` to match.
    - Updates `timesPlayed`, `gap`, `lastPlayed` for all songs (`syncSongStats()`, `src/lib/song-stats.ts`)
    - Then recounts `recentTimesPlayed`: the shows each song was played at in the last 5 calendar years, from phish.net's setlists. All or nothing, so a failed fetch fails the run and leaves the old counts
    - A song that fails to save is skipped, but the run fails if none saved or the database can't be reached
+   - `syncStatsAfterShow()` runs the same sync sooner: for 24 hours after a final show's last song, each scoring run checks whether any of its songs still lack its date as `lastPlayed`, and syncs once phish.net has counted the show for one of them. Until then it saves nothing and logs how long phish.net is taking. The daily run is the backup
    - Powers "played X shows ago" UI feature and the picker's song order (`getPickerSongs()`)
 
 4. **Award Achievements** (`/api/award-achievements`) - Daily at 8 AM UTC

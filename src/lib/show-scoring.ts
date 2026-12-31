@@ -18,6 +18,7 @@ import {
   nextLastSongAt,
 } from "@/lib/show-state"
 import { currentShowWhere } from "@/lib/schedule"
+import { syncStatsAfterShow } from "@/lib/song-stats"
 
 const showWithSubmissionsInclude = {
   submissions: {
@@ -70,7 +71,8 @@ export type LockedShowResult = { showId: string } & ScoreShowResult
 /**
  * Score every show the scoring cron checks (see `showsToScoreWhere()`), one
  * at a time: each is scored with a fresh setlist and made final when it's
- * time, as `scoreShow()` does.
+ * time, as `scoreShow()` does. Then catch song stats up with a show that
+ * became final lately (see `syncStatsAfterShow()`).
  */
 export async function scoreLockedShows({
   logPrefix,
@@ -97,6 +99,15 @@ export async function scoreLockedShows({
   console.log(
     `${logPrefix} Summary: ${count("live")} live, ${count("final")} final`
   )
+
+  try {
+    await syncStatsAfterShow({ logPrefix })
+  } catch (error) {
+    // Scoring is done, so this doesn't fail the run: the next one tries
+    // again, and the daily song stats sync catches up anything missed here
+    console.error(`${logPrefix} Song stats sync failed:`, error)
+  }
+
   return { showsProcessed: shows.length, results }
 }
 
