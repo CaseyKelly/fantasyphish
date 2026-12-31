@@ -22,6 +22,7 @@ import { parseUTCDate } from "@/lib/date-utils"
 import { useRefetchOnReturn } from "@/hooks/useRefetchOnReturn"
 import { TOTAL_PICKS } from "@/lib/pick-rules"
 import {
+  isPlayedElsewhere,
   pickRows,
   type PickOutcome,
   type PickRow,
@@ -270,10 +271,9 @@ function PickChip({
   /** Whether it's an opener or encore pick */
   hasSlot?: boolean
 }) {
-  const chipClass =
-    hasSlot && row.outcome === "played"
-      ? PLAYED_ELSEWHERE_CHIP_CLASS
-      : PICK_CHIP_CLASS[row.outcome]
+  const chipClass = isPlayedElsewhere(row.outcome, hasSlot)
+    ? PLAYED_ELSEWHERE_CHIP_CLASS
+    : PICK_CHIP_CLASS[row.outcome]
 
   return (
     <div

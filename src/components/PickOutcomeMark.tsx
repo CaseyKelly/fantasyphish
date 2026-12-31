@@ -1,5 +1,5 @@
 import { Check, Circle, X } from "lucide-react"
-import type { PickOutcome } from "@/lib/pick-view"
+import { isPlayedElsewhere, type PickOutcome } from "@/lib/pick-view"
 
 // How a pick's outcome looks on every page that draws picks (terms are
 // defined in CONTEXT.md). Pages lay out the pick; this is the mark after it.
@@ -43,7 +43,7 @@ export function PickOutcomeMark({
     icon: Icon,
     color,
     name,
-  } = hasSlot && outcome === "played" ? PLAYED_ELSEWHERE : MARK[outcome]
+  } = isPlayedElsewhere(outcome, hasSlot) ? PLAYED_ELSEWHERE : MARK[outcome]
   const label = outcome === "pending" ? name : `${name}, ${pointsText(points)}`
 
   return (

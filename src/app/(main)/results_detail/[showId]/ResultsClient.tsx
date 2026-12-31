@@ -9,7 +9,11 @@ import { format } from "date-fns"
 import { Trash2, ScrollText, ChevronDown } from "lucide-react"
 import { useLiveRefresh } from "@/hooks/useLiveRefresh"
 import { PickOutcomeMark } from "@/components/PickOutcomeMark"
-import type { PickOutcome, PickRow } from "@/lib/pick-view"
+import {
+  isPlayedElsewhere,
+  type PickOutcome,
+  type PickRow,
+} from "@/lib/pick-view"
 import type { SetlistViewSong } from "@/lib/setlist-matching"
 import type { ShowResults } from "@/lib/show-results"
 import { POINTS } from "@/lib/pick-rules"
@@ -115,7 +119,7 @@ export default function ResultsClient({
     const { row, hasSlot } = match
     // An opener or encore pick played outside its slot still earns regular
     // points, the slot bonus just didn't land
-    const playedElsewhere = hasSlot && row.outcome === "played"
+    const playedElsewhere = isPlayedElsewhere(row.outcome, hasSlot)
     return {
       pickType: !hasSlot
         ? "Pick"
@@ -134,7 +138,7 @@ export default function ResultsClient({
     >
       <span
         className={
-          hasSlot && row.outcome === "played"
+          isPlayedElsewhere(row.outcome, hasSlot)
             ? PLAYED_ELSEWHERE_SONG_CLASS
             : SONG_CLASS[row.outcome]
         }
