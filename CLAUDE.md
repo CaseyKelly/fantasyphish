@@ -245,7 +245,7 @@ Which show and which tour the app is about right now (terms are defined in `CONT
 After a signed-in player's first save on a tour, the picker's save bar gains one quiet line ("Know someone who'd call it better?") that opens `InviteFriendsModal`. It stays until they dismiss it, save again, leave the page or the show locks, and doesn't come back on that tour:
 
 - `claimInvitePrompt()` - Whether a save shows it. Remembered per player and tour in this browser's localStorage, so another browser can show it once more. Any save uses the tour up, including an update to picks saved before (which never shows it), and it stays hidden when localStorage is unavailable
-- `carryInvitePrompt()` / `isInvitePromptCarried()` / `dropCarriedInvitePrompt()` - Saving on `/pick/[showId]` redirects to `/picks`, which mounts a new picker; this hands the line over in memory
+- `carryInvitePrompt()` / `isInvitePromptCarried()` / `dropCarriedInvitePrompt()` - Saving on `/pick/[showId]` redirects to `/picks`, which mounts a new picker; this hands the line over in memory. `settleCarriedInvitePrompt()` runs as that picker opens: if it can't show the line (an earlier show is current and already locked), the line is held for the player's next new show, and updates don't use it up
 
 ### Achievements (`src/lib/achievement-awards.ts`)
 

@@ -5,6 +5,7 @@ import {
   claimInvitePrompt,
   dropCarriedInvitePrompt,
   isInvitePromptCarried,
+  settleCarriedInvitePrompt,
 } from "./invitePrompt"
 
 beforeEach(() => {
@@ -49,11 +50,47 @@ describe("carryInvitePrompt", () => {
   it("hands the line to a picker on the same tour until it's dropped", () => {
     expect(isInvitePromptCarried("t1")).toBe(false)
     expect(isInvitePromptCarried(undefined)).toBe(false)
-    carryInvitePrompt("t1")
+    carryInvitePrompt("u1", "t1")
     expect(isInvitePromptCarried("t1")).toBe(true)
     expect(isInvitePromptCarried("t2")).toBe(false)
     expect(isInvitePromptCarried(undefined)).toBe(false)
     dropCarriedInvitePrompt()
+    expect(isInvitePromptCarried("t1")).toBe(false)
+  })
+})
+
+describe("settleCarriedInvitePrompt", () => {
+  it("leaves the tour used up when the line was shown", () => {
+    claimInvitePrompt("u1", "t1", false)
+    carryInvitePrompt("u1", "t1")
+    settleCarriedInvitePrompt(true)
+    expect(isInvitePromptCarried("t1")).toBe(false)
+    expect(claimInvitePrompt("u1", "t1", false)).toBe(false)
+  })
+
+  it("holds an unseen line for the next first save, not an update", () => {
+    claimInvitePrompt("u1", "t1", false)
+    carryInvitePrompt("u1", "t1")
+    settleCarriedInvitePrompt(false)
+    expect(isInvitePromptCarried("t1")).toBe(false)
+    expect(claimInvitePrompt("u1", "t1", true)).toBe(false)
+    expect(claimInvitePrompt("u1", "t1", false)).toBe(true)
+    expect(claimInvitePrompt("u1", "t1", false)).toBe(false)
+  })
+
+  it("does nothing without a carried line", () => {
+    settleCarriedInvitePrompt(false)
+    expect(window.localStorage).toHaveLength(0)
+  })
+
+  it("survives localStorage being unavailable", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("denied")
+    })
+    carryInvitePrompt("u1", "t1")
+    settleCarriedInvitePrompt(false)
+    expect(warn).toHaveBeenCalled()
     expect(isInvitePromptCarried("t1")).toBe(false)
   })
 })

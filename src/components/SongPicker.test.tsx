@@ -1026,6 +1026,34 @@ describe("SongPicker invite line", () => {
     expect(line()).toBeNull()
   })
 
+  it("waits for the next new show when the redirect lands on a locked one", async () => {
+    window.history.replaceState(null, "", "/pick/show-2")
+    const tomorrow = { ...tourShow, id: "show-2" }
+    const own = await pickAndSave({ show: tomorrow })
+    own.unmount()
+    const props = { songs, userId: "u1" }
+    const landed = render(
+      <SongPicker {...props} show={{ ...tourShow, status: "live" }} />
+    )
+    expect(line()).toBeNull()
+    landed.unmount()
+
+    // An update doesn't use it up
+    const update = render(
+      <SongPicker {...props} show={tomorrow} existingPicks={fullPicks()} />
+    )
+    await save()
+    expect(line()).toBeNull()
+    update.unmount()
+
+    const next = await pickAndSave({ show: { ...tourShow, id: "show-3" } })
+    expect(line()).toBeInTheDocument()
+    next.unmount()
+    window.history.replaceState(null, "", "/picks")
+    await pickAndSave({ show: { ...tourShow, id: "show-4" } })
+    expect(line()).toBeNull()
+  })
+
   it("stays dismissed when the redirect to /picks lands afterwards", async () => {
     window.history.replaceState(null, "", "/pick/show-1")
     const own = await pickAndSave()

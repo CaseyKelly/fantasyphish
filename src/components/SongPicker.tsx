@@ -44,6 +44,7 @@ import {
   claimInvitePrompt,
   dropCarriedInvitePrompt,
   isInvitePromptCarried,
+  settleCarriedInvitePrompt,
 } from "@/lib/invitePrompt"
 import {
   GUEST_DRAFT_ID,
@@ -155,13 +156,6 @@ export function SongPicker({
   const [isMobile, setIsMobile] = useState(false)
   const [mobileModalOpen, setMobileModalOpen] = useState<Slot | null>(null)
   const [justSaved, setJustSaved] = useState(false)
-  // The save bar's invite line, after a player's first save on a tour. That
-  // save may have been on /pick/[showId], which then redirected here.
-  const tourId = show.tour?.id
-  const [showInvitePrompt, setShowInvitePrompt] = useState(() =>
-    isInvitePromptCarried(tourId)
-  )
-  useEffect(() => dropCarriedInvitePrompt(), [])
   const [isInviteOpen, setIsInviteOpen] = useState(false)
   const mobileModalRef = useRef<HTMLDivElement>(null)
   const trackedStartRef = useRef(false)
@@ -175,6 +169,17 @@ export function SongPicker({
   const status = laterStatus(useShowStatus(show), polledStatus)
   const isLocked = status !== "open"
   const isFinal = status === "final"
+  // The save bar's invite line, after a player's first save on a tour. That
+  // save may have been on /pick/[showId], which then redirected here.
+  const tourId = show.tour?.id
+  const [showInvitePrompt, setShowInvitePrompt] = useState(
+    () => !isLocked && isInvitePromptCarried(tourId)
+  )
+  useEffect(() => {
+    settleCarriedInvitePrompt(showInvitePrompt)
+    // Only as this picker opens: later changes aren't about the redirect
+    // oxlint-disable-next-line react/exhaustive-deps
+  }, [])
   const activeModalSlot = isLocked ? null : mobileModalOpen
 
   // Keep the locked panel's scores current until the show is final. Reads
@@ -568,7 +573,7 @@ export function SongPicker({
           onSubmitSuccess()
         } else {
           if (promptInvite && window.location.pathname !== "/picks") {
-            carryInvitePrompt(tourId)
+            carryInvitePrompt(userId, tourId)
           }
           router.push("/picks")
           router.refresh()
