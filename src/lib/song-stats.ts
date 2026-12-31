@@ -152,7 +152,9 @@ export async function syncSongStats(): Promise<SongStatsSyncSummary> {
  *   every song was synced. Any still behind are tried again on the next run.
  *
  * Gives up `CATCH_UP_WINDOW_MS` after the show's last song, so a song
- * phish.net never counts isn't retried forever.
+ * phish.net never counts isn't retried forever. Only the latest final show is
+ * checked: on back-to-back nights, anything still missing from the earlier one
+ * comes in with the later show's sync or the daily one, as both save every song.
  */
 export async function syncStatsAfterShow({
   logPrefix,
@@ -193,6 +195,7 @@ export async function syncStatsAfterShow({
   const ready = songs.filter(
     (s) => behind.has(s.slug) && s.last_played >= showDate
   ).length
+  // Never null: the query above only finds shows with a lastSongAt
   const minutes = Math.round((Date.now() - show.lastSongAt!.getTime()) / 60000)
   console.log(
     `${logPrefix} Song stats for ${showDate}: phish.net has ${ready} of the ${behind.size} song(s) still behind, ${minutes}m after the last song`
