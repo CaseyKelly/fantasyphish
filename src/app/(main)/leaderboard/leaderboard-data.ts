@@ -34,6 +34,8 @@ export interface LeaderboardTour {
   podiumAwarded: boolean
   /** The New Year's run, which gets the 100 shows banner */
   isNyeRun: boolean
+  /** Final results ride the hot dog until the tour is closed; the run's always do */
+  hotDogPodium: boolean
   /** The tour's next open show, or null when it has none left */
   nextShow: LeaderboardShowPlace | null
 }
@@ -104,6 +106,7 @@ export async function loadLeaderboard(
       status: tour.status,
       podiumAwarded: isPodiumAwarded(tour.status),
       isNyeRun: isNyeRun(tour),
+      hotDogPodium: tour.status !== "CLOSED" || isNyeRun(tour),
       nextShow: nextShow ? place(nextShow) : null,
     },
     tourStandings,

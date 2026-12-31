@@ -1,8 +1,9 @@
 /**
  * The 2026 New Year's run: four nights at Madison Square Garden, the last of
- * them Phish's 100th show there. The leaderboard hangs a banner for the run and
- * counts down to midnight on New Year's Eve. No server imports. For another
- * year's run, change the dates here.
+ * them Phish's 100th show there. The leaderboard hangs a banner for the run,
+ * counts down to midnight on New Year's Eve, and keeps the hot dog podium after
+ * the tour is closed. No server imports. For another year's run, change the
+ * dates here.
  */
 const FIRST_NIGHT = new Date("2026-12-30T00:00:00Z")
 const LAST_NIGHT = new Date("2027-01-02T00:00:00Z")

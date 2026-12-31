@@ -4,9 +4,10 @@ import type { LeaderboardEntry } from "@/lib/leaderboard"
 import { NewYearCountdown } from "./NewYearCountdown"
 import { podiumGroups, type PodiumGroup } from "./podium-groups"
 
-// The leaderboard's podium: its players ride Phish's flying hot dog, first
-// place up front. Everything is drawn in one coordinate space, WIDTH across;
-// the names above are HTML laid out in the same proportions.
+// The hot dog podium: the players ride Phish's flying hot dog, first place up
+// front. Which tours get it is up to loadLeaderboard(). Everything is drawn in
+// one coordinate space, WIDTH across; the names above are HTML laid out in the
+// same proportions.
 
 const WIDTH = 354
 /** Where the drawing starts, just above first place's hat */

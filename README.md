@@ -43,7 +43,7 @@ Admins mark each show as 1, 2 (the default) or 3 sets, which sets how many opene
 
 <table>
   <tr>
-    <td width="66%"><img src="docs/screenshots/leaderboard.png" alt="Tour leaderboard with podium" /></td>
+    <td width="66%"><img src="docs/screenshots/leaderboard.png" alt="Tour leaderboard with the podium on a flying hot dog" /></td>
     <td width="34%"><img src="docs/screenshots/mobile.png" alt="Mobile song picker" /></td>
   </tr>
   <tr>
