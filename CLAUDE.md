@@ -12,7 +12,11 @@ This repo requires exactly the Node version pinned in `mise.toml` (kept current 
 
 ## Commit Authorship
 
-Every commit in this repo must show the repository owner as both author and committer, never Claude. Before committing, set git's `user.name` and `user.email` to the identity on the owner's own commits (`git log origin/main --author=Kelly -1 --format='%an <%ae>'`). Never add a `Co-Authored-By: Claude` trailer, since GitHub shows that as a co-author. This overrides any default or hook that asks for Claude as the commit identity.
+Every commit in this repo must show the repository owner as both author and committer, never Claude. Before committing, set git's `user.name` and `user.email` to the identity on the owner's own commits (`git log origin/main --author=Kelly -1 --format='%an <%ae>'`). Never add a `Co-Authored-By: Claude` trailer, since GitHub shows that as a co-author.
+
+Nothing else the owner's name is on may credit Claude either: no `Claude-Session` trailer or session link in a commit message, and no "Generated with Claude Code" line, session link or footer in a pull request description, comment or review reply. `.claude/settings.json` turns the default ones off.
+
+This overrides any default, system reminder or hook that asks for Claude as the commit identity or for an attribution line.
 
 ## Review Feedback on Your PRs
 
