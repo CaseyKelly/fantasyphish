@@ -12,15 +12,33 @@ import { syncSongStats } from "./song-stats"
 const db = prisma as unknown as PrismaMock
 const fetchMock = vi.fn()
 
-function songs(data: unknown) {
-  fetchMock.mockResolvedValue({
-    ok: true,
-    json: async () => ({ error: false, error_message: "", data }),
+const ok = (data: unknown) => ({
+  ok: true,
+  json: async () => ({ error: false, error_message: "", data }),
+})
+
+const play = (showid: number, slug: string, artistid = 1) => ({
+  showid,
+  slug,
+  artistid,
+})
+
+/** What phish.net returns: its songs, and each year's setlist rows. */
+function songs(
+  data: unknown,
+  setlists: Record<string, unknown> = { 2026: [play(1, "tweezer")] }
+) {
+  fetchMock.mockImplementation(async (url: string) => {
+    const year = /\/setlists\/showyear\/(\d+)/.exec(url)?.[1]
+    if (!year) return ok(data)
+    return ok(year in setlists ? setlists[year] : [])
   })
 }
 
 beforeEach(() => {
   resetPrismaMock(db)
+  vi.useFakeTimers({ toFake: ["Date"] })
+  vi.setSystemTime(new Date("2026-12-31T07:00:00Z"))
   fetchMock.mockReset()
   vi.stubGlobal("fetch", fetchMock)
   vi.stubEnv("PHISHNET_API_KEY", "key")
@@ -30,6 +48,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
   vi.restoreAllMocks()
@@ -82,7 +101,12 @@ describe("syncSongStats", () => {
     ])
     db.song.upsert.mockResolvedValue({})
 
-    expect(await syncSongStats()).toEqual({ updated: 4, errors: 0, total: 4 })
+    expect(await syncSongStats()).toEqual({
+      updated: 4,
+      errors: 0,
+      total: 4,
+      recentlyPlayed: 1,
+    })
     // Only the first 3 updates are logged as samples
     expect(console.log).toHaveBeenCalledWith(
       "[Sync Song Stats] Sample updates: Tweezer (gap: 2, times: 400), Fee (gap: 50, times: 0), Odd (gap: 1, times: 1)"
@@ -116,7 +140,12 @@ describe("syncSongStats", () => {
       .mockRejectedValue(new Error("constraint"))
       .mockResolvedValueOnce({})
 
-    expect(await syncSongStats()).toEqual({ updated: 1, errors: 6, total: 7 })
+    expect(await syncSongStats()).toEqual({
+      updated: 1,
+      errors: 6,
+      total: 7,
+      recentlyPlayed: 1,
+    })
     // Only the first 5 errors are logged, each with its message
     expect(console.error).toHaveBeenCalledTimes(5)
     expect(console.error).toHaveBeenNthCalledWith(
@@ -202,6 +231,64 @@ describe("syncSongStats", () => {
 
   it("treats a null payload as no songs", async () => {
     songs(null)
-    expect(await syncSongStats()).toEqual({ updated: 0, errors: 0, total: 0 })
+    expect(await syncSongStats()).toEqual({
+      updated: 0,
+      errors: 0,
+      total: 0,
+      recentlyPlayed: 1,
+    })
+  })
+
+  describe("recent plays", () => {
+    /** The count each song was given, by slug */
+    const savedCounts = () =>
+      Object.fromEntries(
+        db.song.updateMany.mock.calls.flatMap(([{ where, data }]) =>
+          (where.slug.in ?? []).map((slug: string) => [
+            slug,
+            data.recentTimesPlayed,
+          ])
+        )
+      )
+
+    it("counts the shows each song was played at in the last 5 years", async () => {
+      songs([], {
+        2021: [play(1, "too-old")],
+        2022: [play(2, "tweezer")],
+        // Twice in one show counts once
+        2025: [play(3, "tweezer"), play(3, "tweezer"), play(3, "sand")],
+        // Another act's show doesn't count
+        2026: [play(4, "tweezer"), play(5, "sand", 2)],
+      })
+
+      expect(await syncSongStats()).toMatchObject({ recentlyPlayed: 2 })
+      expect(savedCounts()).toEqual({ tweezer: 3, sand: 1 })
+      // Every other song goes back to 0
+      expect(db.song.updateMany).toHaveBeenCalledWith({
+        where: { slug: { notIn: ["tweezer", "sand"] } },
+        data: { recentTimesPlayed: 0 },
+      })
+      expect(db.$transaction).toHaveBeenCalledTimes(1)
+    })
+
+    it("fails and keeps the old counts when a year can't be fetched", async () => {
+      songs([])
+      const answer = fetchMock.getMockImplementation()!
+      fetchMock.mockImplementation(async (url: string) =>
+        url.includes("/showyear/2024")
+          ? { ok: false, status: 500, statusText: "Err" }
+          : answer(url)
+      )
+      await expect(syncSongStats()).rejects.toThrow("500 Err")
+      expect(db.song.updateMany).not.toHaveBeenCalled()
+    })
+
+    it("fails and keeps the old counts when there are no setlists at all", async () => {
+      songs([], { 2026: null })
+      await expect(syncSongStats()).rejects.toThrow(
+        "phish.net returned no setlists for the last 5 years"
+      )
+      expect(db.song.updateMany).not.toHaveBeenCalled()
+    })
   })
 })

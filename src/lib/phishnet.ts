@@ -194,6 +194,22 @@ export async function getShowsByYear(year: number): Promise<PhishNetShow[]> {
   return shows || []
 }
 
+/**
+ * Every song Phish played in a year, one row per performance, fresh (no
+ * cache). Throws on failure, like `getShowsByYear()`, so an outage can't look
+ * like a year with no shows. Side projects' rows are dropped, as in
+ * `getSetlist()`.
+ */
+export async function getSetlistSongsByYear(
+  year: number
+): Promise<PhishNetSetlistSong[]> {
+  const rows = await fetchPhishNet<PhishNetSetlistSong[] | null>(
+    `/setlists/showyear/${year}`,
+    { cache: "no-store" }
+  )
+  return (rows || []).filter((song) => song.artistid === PHISH_ARTIST_ID)
+}
+
 // Normalize song name for comparison
 export function normalizeSongName(name: string): string {
   return name
