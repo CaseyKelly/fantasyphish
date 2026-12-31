@@ -3,10 +3,15 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 import { render } from "@testing-library/react"
 
 vi.mock("next-auth/react", () => ({ useSession: vi.fn() }))
-vi.mock("@/lib/analytics", () => ({ startAnalytics: vi.fn() }))
+vi.mock("next/navigation", () => ({ usePathname: vi.fn(() => "/") }))
+vi.mock("@/lib/analytics", () => ({
+  startAnalytics: vi.fn(),
+  trackPixelPageView: vi.fn(),
+}))
 
 import { useSession } from "next-auth/react"
-import { startAnalytics } from "@/lib/analytics"
+import { usePathname } from "next/navigation"
+import { startAnalytics, trackPixelPageView } from "@/lib/analytics"
 import { Analytics } from "./Analytics"
 import AdminLayout from "@/app/(main)/admin/layout"
 
@@ -40,6 +45,25 @@ describe("Analytics", () => {
       userId: "u1",
       impersonating: false,
     })
+  })
+
+  it("sends the pixel one page view per page, once the session is known", () => {
+    session({ data: undefined, status: "loading" })
+    const { rerender } = render(<Analytics />)
+    expect(trackPixelPageView).not.toHaveBeenCalled()
+
+    session({ data: null, status: "unauthenticated" })
+    rerender(<Analytics />)
+    rerender(<Analytics />)
+    expect(trackPixelPageView).toHaveBeenCalledTimes(1)
+    // An impersonation has to be known before the page view goes out
+    expect(vi.mocked(startAnalytics).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(trackPixelPageView).mock.invocationCallOrder[0]
+    )
+
+    vi.mocked(usePathname).mockReturnValue("/leaderboard")
+    rerender(<Analytics />)
+    expect(trackPixelPageView).toHaveBeenCalledTimes(2)
   })
 
   it("says when an admin is impersonating", () => {
