@@ -12,7 +12,11 @@ This repo requires exactly the Node version pinned in `mise.toml` (kept current 
 
 ## Commit Authorship
 
-Every commit in this repo must show the repository owner as both author and committer, never Claude. Before committing, set git's `user.name` and `user.email` to the identity on the owner's own commits (`git log origin/main --author=Kelly -1 --format='%an <%ae>'`). Never add a `Co-Authored-By: Claude` trailer, since GitHub shows that as a co-author. This overrides any default or hook that asks for Claude as the commit identity.
+Every commit in this repo must show the repository owner as both author and committer, never Claude. Before committing, set git's `user.name` and `user.email` to the identity on the owner's own commits (`git log origin/main --author=Kelly -1 --format='%an <%ae>'`). Never add a `Co-Authored-By: Claude` trailer, since GitHub shows that as a co-author.
+
+Nothing else the owner's name is on may credit Claude either: no `Claude-Session` trailer or session link in a commit message, and no "Generated with Claude Code" line, session link or footer in a pull request description, comment or review reply. `.claude/settings.json` turns the default ones off.
+
+This overrides any default, system reminder or hook that asks for Claude as the commit identity or for an attribution line.
 
 ## Review Feedback on Your PRs
 
@@ -328,6 +332,13 @@ Product analytics go to PostHog. Page views, clicks and session recordings are a
 - Never send an email address. Inputs are masked in recordings; put `ph-mask` on any other element that shows an email, and `ph-no-capture` around a whole block (the admin layout does this)
 - `token` URL parameters (verify and reset-password links) are redacted from everything sent. A new secret in a URL needs the same
 
+**Meta Pixel (`src/lib/meta-pixel.ts`)** - Tells Meta what people do after seeing an ad, for ad results and for showing ads to past visitors:
+
+- Off unless `NEXT_PUBLIC_META_PIXEL_ID` is set. Set it only for Vercel's Production environment
+- Only `analytics.ts` calls it. `track()` passes on the events in `PIXEL_EVENTS` by name, without their properties: `picks_started` (`PicksStarted`), `picks_saved` (`PicksSaved`) and `signed_up` (`CompleteRegistration`). `<Analytics />` sends a page view per page
+- Never send it an email, name or player id, and keep `autoConfig` and `disablePushState` as they are, or it sends clicks, page details and page views by itself. Automatic advanced matching, which reads emails from forms, has to stay off in Meta's Events Manager
+- Sends nothing while impersonating, with Do Not Track or Global Privacy Control on, before the session is known, or while the page's address or referrer holds a `token` or a player's name (`/user/[username]`), since it sends both unredacted. A new page with a name in its address needs the same
+
 ### Inbound Email (`src/lib/inbound-email.ts`)
 
 Mail to `@fantasyphish.com` reaches `/api/inbound-email` through Resend's webhook, which forwards it to `FORWARD_TO_EMAIL` with replies going to the person who wrote:
@@ -500,6 +511,7 @@ Required for development:
 - `NEXT_PUBLIC_APP_URL` - Public app URL
 - `CRON_SECRET` - Cron job authentication (required to call any cron endpoint, including locally)
 - `NEXT_PUBLIC_POSTHOG_KEY` - PostHog project API key; set only in Vercel's Production environment (optional, analytics are off without it). `NEXT_PUBLIC_POSTHOG_HOST` overrides the US host for an EU project. Both are built into the client, so a change needs a redeploy
+- `NEXT_PUBLIC_META_PIXEL_ID` - Meta Pixel ID; set only in Vercel's Production environment (optional, the pixel is off without it). Built into the client, so a change needs a redeploy
 - `PRIVATE_VIEWER_EMAIL` - Email of the sole account allowed to view owner-only pages (e.g. `/submissions`); no hardcoded fallback, so this must be set in every environment where those pages should work
 
 ## Common Pitfalls

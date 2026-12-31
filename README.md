@@ -161,6 +161,7 @@ PHISHNET_API_KEY=""
 RESEND_API_KEY=""
 CRON_SECRET=""                        # optional locally
 NEXT_PUBLIC_POSTHOG_KEY=""            # leave empty locally; analytics are off without it
+NEXT_PUBLIC_META_PIXEL_ID=""          # leave empty locally; the Meta Pixel is off without it
 PRIVATE_VIEWER_EMAIL=""               # account allowed to view owner-only pages
 ```
 

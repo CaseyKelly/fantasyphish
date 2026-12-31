@@ -1,4 +1,5 @@
 import type { CaptureResult, PostHog } from "posthog-js"
+import { sendToPixel, type PixelEvent } from "@/lib/meta-pixel"
 
 /**
  * Product analytics (PostHog). Every event the app sends itself goes through
@@ -45,8 +46,17 @@ interface AnalyticsEvents {
   }
 }
 
+/** The events Meta hears about too, by name only (see `meta-pixel.ts`) */
+const PIXEL_EVENTS: Partial<Record<keyof AnalyticsEvents, PixelEvent>> = {
+  picks_started: "PicksStarted",
+  picks_saved: "PicksSaved",
+  signed_up: "CompleteRegistration",
+}
+
 let client: Promise<PostHog | null> | null = null
 let impersonating = false
+/** Until then nobody can say whether this is an impersonation */
+let sessionKnown = false
 
 /** Verify and reset-password links carry one-time tokens in the URL */
 export function redactTokens(text: string): string {
@@ -109,6 +119,7 @@ export function startAnalytics(session: {
   impersonating: boolean
 }): void {
   impersonating = session.impersonating
+  sessionKnown = true
   if (session.userId) identifyPlayer(session.userId)
   else void load()
 }
@@ -125,6 +136,13 @@ export function track<E extends keyof AnalyticsEvents>(
     : [AnalyticsEvents[E]]
 ): void {
   void load()?.then((posthog) => posthog?.capture(event, properties))
+  const pixelEvent = PIXEL_EVENTS[event]
+  if (pixelEvent && sessionKnown && !impersonating) sendToPixel(pixelEvent)
+}
+
+/** A page view for the Meta Pixel. PostHog records its own */
+export function trackPixelPageView(): void {
+  if (sessionKnown && !impersonating) sendToPixel("PageView")
 }
 
 /**
