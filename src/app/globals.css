@@ -53,6 +53,23 @@ body {
   min-height: 100vh;
 }
 
+/* The html background shows when you scroll past an end of the page. It matches
+   the top of the page, then the footer once you're halfway down. A page too
+   short to scroll keeps the top color. */
+@keyframes fp-overscroll {
+  to {
+    background: var(--color-phish-blue-darker);
+  }
+}
+
+@supports (animation-timeline: scroll()) {
+  html {
+    background: var(--color-phish-blue-dark);
+    animation: fp-overscroll steps(2, jump-none) both;
+    animation-timeline: scroll();
+  }
+}
+
 /* Easter egg trigger: shakes briefly on each tap that doesn't unlock the game */
 @keyframes fp-egg-shake {
   0%,
