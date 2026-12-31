@@ -282,6 +282,7 @@ npx tsx scripts/sync-tours.ts 2024
    - Updates `gap` (shows since last played)
    - Updates `lastPlayed` (date of last performance)
    - Skips a song that fails to save. The run fails if none saved or the database can't be reached
+   - Then clears the `gap` of every song phish.net no longer lists (its slug changed, or it was dropped), so the picker doesn't show a count that stopped updating
 
 3. Recounts `recentTimesPlayed`, the shows each song was played at in the last 5 calendar years:
    - Fetches each year's setlists from `/v5/setlists/showyear/{year}`
@@ -492,7 +493,7 @@ Shows lock at **7 PM in the venue's timezone** unless an admin sets an override.
 ### Gap Info Not Showing in UI
 
 1. Ensure song stats sync has run at least once
-2. Check that gap field is not null in database
+2. Check that gap field is not null in database. It's null on purpose for a song phish.net no longer lists, and a song played earlier in the show's run says "played this run" instead
 3. Verify /api/songs includes gap and lastPlayed fields
 4. Clear browser cache and reload
 

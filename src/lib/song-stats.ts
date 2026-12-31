@@ -125,10 +125,40 @@ async function syncRecentPlays(now: Date): Promise<number> {
 }
 
 /**
+ * Clear the `gap` of every song phish.net no longer lists. Songs are matched by
+ * slug, so when phish.net changes a slug or drops a song, our row for the old
+ * one is never updated again and its gap stays frozen while shows go by. The
+ * picker shows no count for a song without a gap. If phish.net lists the slug
+ * again, the next sync fills it back in.
+ */
+async function clearUnlistedGaps(songs: PhishNetSong[]): Promise<void> {
+  // No songs at all is a bad answer, not a catalog phish.net emptied
+  if (songs.length === 0) return
+
+  const { count } = await withRetry(
+    () =>
+      prisma.song.updateMany({
+        where: {
+          slug: { notIn: songs.map((s) => s.slug) },
+          gap: { not: null },
+        },
+        data: { gap: null },
+      }),
+    { operationName: "clear gaps of unlisted songs" }
+  )
+  if (count > 0) {
+    console.log(
+      `[Sync Song Stats] Cleared the gap of ${count} song(s) phish.net no longer lists`
+    )
+  }
+}
+
+/**
  * Update every song's `timesPlayed`, `gap` and `lastPlayed` from phish.net,
  * which power the picker's "played X shows ago", then its `recentTimesPlayed`
  * (see `syncRecentPlays()`). A new song is created; an
- * existing one keeps its name and artist so existing picks don't break. A
+ * existing one keeps its name and artist so existing picks don't break. One
+ * phish.net no longer lists loses its `gap` (see `clearUnlistedGaps()`). A
  * song that fails to save is counted and skipped. Throws when phish.net fails,
  * the database can't be reached, or not one song could be saved, so the cron
  * checks in as failed.
@@ -206,7 +236,7 @@ export async function syncStatsAfterShow({
   return "synced"
 }
 
-/** Saves what `fetchSongs()` returned, then recounts recent plays. */
+/** Saves what `fetchSongs()` returned, clears stale gaps, then recounts recent plays. */
 async function saveSongStats(
   songs: PhishNetSong[]
 ): Promise<SongStatsSyncSummary> {
@@ -291,6 +321,8 @@ async function saveSongStats(
   if (errors > 0 && updated === 0) {
     throw new Error(`None of the ${songs.length} songs could be saved`)
   }
+
+  await clearUnlistedGaps(songs)
 
   // After the songs above, so one that just debuted is there to count
   const recentlyPlayed = await syncRecentPlays(new Date())

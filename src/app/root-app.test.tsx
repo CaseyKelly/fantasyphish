@@ -160,6 +160,12 @@ describe("landing page", () => {
 })
 
 describe("HomeClient", () => {
+  it("asks for the show's songs, so the ones played this run are marked", async () => {
+    respond(show())
+    await renderHome()
+    expect(fetchMock.mock.calls).toEqual([["/api/songs?showId=show-1"]])
+  })
+
   it("shows the next show with venue and local lock times", async () => {
     vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({
       timeZone: "America/Los_Angeles",

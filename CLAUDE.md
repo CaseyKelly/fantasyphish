@@ -243,7 +243,15 @@ Which show and which tour the app is about right now (terms are defined in `CONT
 - `pastTours()` / `hasPastTours()` - CLOSED tours with at least one counted submission, for the history page and the leaderboard's History link
 - `toClientShow()` (`src/lib/client-show.ts`) - A show (with its tour) as the browser gets it: dates as ISO strings, missing places as "", and its `status` from `showStatus()` with `isShowLocked()`. The home page and both pick pages send shows this way
 - Both pick pages load the picker through `loadPicker()` (`src/app/(main)/pick/picker-data.ts`): `/pick/[showId]` for a given show, `/picks` for the current show
-- `getPickerSongs()` (`src/lib/picker-songs.ts`) - The picker's songs, most played in recent years first (`Song.recentTimesPlayed`), then by name. Both pick pages and `/api/songs` (the home page's guest picker) use it, so never query the picker's songs anywhere else
+- `getPickerSongs(showId)` (`src/lib/picker-songs.ts`) - The songs for a show's picker, most played in recent years first (`Song.recentTimesPlayed`), then by name. Both pick pages and `/api/songs` (the home page's guest picker) use it, so never query the picker's songs anywhere else
+
+### Played This Run (`src/lib/played-this-run.ts`)
+
+Which songs were played earlier in a show's run (terms are defined in `CONTEXT.md`). Phish almost never repeats a song within a run, so the picker dims these and says "played this run" in place of "played X shows ago". Players can still pick them, and nothing that saves picks checks this.
+
+- `earlierInRun(showId, shows)` - Pure: the shows before this one in its run. Pass every show, not just the tour's, because phish.net files one-off shows from different years under one "Not Part of a Tour" tour, and only the shows between them set those runs apart
+- `loadPlayedThisRun(showId)` - Loads the run's saved setlists and returns a function that says whether a song was in one, by name (`normalizeSongName()`). If that fails it marks nothing, so a hint can't break the picker
+- `getPickerSongs(showId)` puts the answer on each song as `playedThisRun`, for all three pickers. The guest picker passes its show as `/api/songs?showId=`
 
 ### Invite Line (`src/lib/invitePrompt.ts`)
 
@@ -377,6 +385,7 @@ When you add or reschedule a cron in `vercel.json`, update `CRON_JOBS` to match.
    - Only runs while a tour is active
    - Updates `timesPlayed`, `gap`, `lastPlayed` for all songs (`syncSongStats()`, `src/lib/song-stats.ts`)
    - Then recounts `recentTimesPlayed`: the shows each song was played at in the last 5 calendar years, from phish.net's setlists. All or nothing, so a failed fetch fails the run and leaves the old counts
+   - Songs are matched by slug, so one whose slug phish.net changed or dropped is never updated again. The sync clears its `gap`, and the picker shows no count for a song without one
    - A song that fails to save is skipped, but the run fails if none saved or the database can't be reached
    - `syncStatsAfterShow()` runs the same sync sooner: for 24 hours after a final show's last song, each scoring run checks whether any of its songs still lack its date as `lastPlayed`, and syncs once phish.net has counted the show for one of them. Until then it saves nothing and logs how long phish.net is taking. The daily run is the backup
    - Powers "played X shows ago" UI feature and the picker's song order (`getPickerSongs()`)
