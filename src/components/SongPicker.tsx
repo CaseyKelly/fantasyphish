@@ -79,7 +79,7 @@ interface Pick {
 const SLOT_PICK_CLASS: Record<PickOutcome, string> = {
   pending: "bg-[#3d5a6c]/30 border border-[#3d5a6c]/50",
   missed: "bg-red-500/10 border border-red-500/30",
-  played: "bg-green-500/10 border border-green-500/30",
+  played: "bg-yellow-500/10 border border-yellow-500/30",
   slotHit: "bg-green-500/10 border border-green-500/30",
 }
 
@@ -831,7 +831,7 @@ export function SongPicker({
           {row.songName}
         </span>
         <span className="text-xs">
-          <PickOutcomeMark outcome={row.outcome} points={row.points} />
+          <PickOutcomeMark outcome={row.outcome} points={row.points} hasSlot />
         </span>
       </div>
     )

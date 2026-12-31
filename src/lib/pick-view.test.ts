@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest"
-import { pickRows, pickView, type ViewablePick } from "./pick-view"
+import {
+  isPlayedElsewhere,
+  pickRows,
+  pickView,
+  type ViewablePick,
+} from "./pick-view"
 
 function pick(
   id: string,
@@ -153,5 +158,15 @@ describe("pickRows", () => {
     )
     expect(rows.map((row) => row.id)).toEqual(["o", "e", "r"])
     expect(pickRows(view([pick("r", "REGULAR", "Fee")]))).toHaveLength(1)
+  })
+})
+
+describe("isPlayedElsewhere", () => {
+  it("is true only for a slot pick that was played without a slot hit", () => {
+    expect(isPlayedElsewhere("played", true)).toBe(true)
+    expect(isPlayedElsewhere("played", false)).toBe(false)
+    expect(isPlayedElsewhere("slotHit", true)).toBe(false)
+    expect(isPlayedElsewhere("missed", true)).toBe(false)
+    expect(isPlayedElsewhere("pending", true)).toBe(false)
   })
 })

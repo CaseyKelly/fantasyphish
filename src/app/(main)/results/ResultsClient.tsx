@@ -51,7 +51,7 @@ interface Submission {
 const SLOT_PICK_CLASS: Record<PickOutcome, string> = {
   pending: "bg-[#4a6b7d]/30 border-2 border-[#4a6b7d]/40",
   missed: "bg-red-500/10 border-2 border-red-500/30",
-  played: "bg-green-500/10 border-2 border-green-500/30",
+  played: "bg-yellow-500/10 border-2 border-yellow-500/30",
   slotHit: "bg-green-500/10 border-2 border-green-500/30",
 }
 
@@ -335,6 +335,7 @@ export default function ResultsClient({
                         <PickOutcomeMark
                           outcome={row.outcome}
                           points={row.points}
+                          hasSlot
                         />
                       </div>
                     ))}

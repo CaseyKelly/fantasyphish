@@ -288,6 +288,19 @@ describe("LeaderboardClient — tour view", () => {
     expect(bobRow).toHaveAttribute("aria-expanded", "true")
   })
 
+  it("sets an opener pick played outside its slot apart from a regular pick", () => {
+    const picks = showPicks("s1", 1, 2)
+    Object.assign(picks.pickView.openers[0], { outcome: "played", points: 1 })
+    renderClient(
+      leaderboard({
+        tourStandings: [entry("alice", 1, 2, { picksByShow: [picks] })],
+      })
+    )
+    fireEvent.click(screen.getByRole("button", { expanded: false }))
+    expect(screen.getByText("Played elsewhere, 1 point")).toBeInTheDocument()
+    expect(screen.getByText("Played, 1 point")).toBeInTheDocument()
+  })
+
   it("doesn't collapse a history that's only one show longer than the limit", () => {
     renderClient(
       leaderboard({

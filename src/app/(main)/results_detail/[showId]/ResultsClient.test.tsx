@@ -187,7 +187,8 @@ describe("ResultsClient", () => {
     expect(screen.getByText("Set 2 Opener (3 pts)")).toBeInTheDocument()
     expect(screen.getByText("Slot hit, 3 points")).toBeInTheDocument()
     expect(screen.getByText("Missed, 0 points")).toBeInTheDocument()
-    expect(screen.getAllByText("Played, 1 point")).toHaveLength(2)
+    expect(screen.getByText("Played elsewhere, 1 point")).toBeInTheDocument()
+    expect(screen.getByText("Played, 1 point")).toBeInTheDocument()
     expect(screen.getByText("Pending")).toBeInTheDocument()
   })
 

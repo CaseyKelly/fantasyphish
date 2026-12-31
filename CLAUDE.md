@@ -173,7 +173,8 @@ How a player's picks for one show are doing, built on the server for every page 
 
 - `pickView(submission, show)` - `{ openers, encore, regulars, totalPoints }`: openers in set order, the encore (or null), regular picks by name. Each row is `{ id, songName, label, outcome, points }`, its outcome pending, missed, played or slotHit from what scoring stored. Needs no setlist
 - `pickRows()` - Every row of a view, for counts
-- `<PickOutcomeMark outcome points />` (`src/components/PickOutcomeMark.tsx`) - How every page draws an outcome (○ pending, ✗ missed, ✓ played or slot hit, with the points), with a screen reader label
+- `isPlayedElsewhere(outcome, hasSlot)` - Whether an opener or encore pick was played outside its slot. Pages ask this rather than checking the outcome themselves
+- `<PickOutcomeMark outcome points hasSlot />` (`src/components/PickOutcomeMark.tsx`) - How every page draws an outcome (○ pending, ✗ missed, ✓ played or slot hit, with the points), with a screen reader label. Pages pass `hasSlot` for opener and encore picks, so one played outside its slot (1 point) is yellow and says "Played elsewhere"; green means full points. Pages color the pick around the mark the same way
 - `useLiveRefresh(refetch, active)` (`src/hooks/useLiveRefresh.ts`) - Refetches every minute and when the player comes back to the tab, while `active` (a show isn't final yet). `/results`, `/results_detail` and the picker's locked panel use it
 
 ### Show Results (`src/lib/show-results.ts`)

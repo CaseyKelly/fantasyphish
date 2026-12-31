@@ -171,7 +171,8 @@ describe("ResultsClient (results list)", () => {
     // Each pick with its label and outcome mark
     expect(screen.getAllByText("Set 2 Opener").length).toBe(5)
     expect(screen.getAllByText("Slot hit, 3 points").length).toBe(5)
-    expect(screen.getAllByText("Played, 1 point").length).toBe(10)
+    expect(screen.getAllByText("Played elsewhere, 1 point").length).toBe(5)
+    expect(screen.getAllByText("Played, 1 point").length).toBe(5)
     expect(screen.getAllByText("Missed, 0 points").length).toBe(9)
     expect(screen.getAllByText("Pending").length).toBe(5)
     expect(screen.getAllByText("View Details")[0]).toHaveAttribute(

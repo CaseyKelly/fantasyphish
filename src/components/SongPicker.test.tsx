@@ -518,6 +518,19 @@ describe("SongPicker locked panel", () => {
     expect(screen.getByText("4 pts")).toBeInTheDocument()
   })
 
+  it("sets an opener pick played outside its slot apart from a regular pick", () => {
+    render(
+      <SongPicker
+        show={final}
+        songs={songs}
+        existingPicks={fullPicks()}
+        pickView={lockedView({ 0: ["played", 1], 2: ["played", 1] }, 2)}
+      />
+    )
+    expect(screen.getByText("Played elsewhere, 1 point")).toBeInTheDocument()
+    expect(screen.getByText("Played, 1 point")).toBeInTheDocument()
+  })
+
   it("refreshes the pick view every minute until the show is final", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] })
     fetchMock
