@@ -321,6 +321,13 @@ Product analytics go to PostHog. Page views, clicks and session recordings are a
 - Never send an email address. Inputs are masked in recordings; put `ph-mask` on any other element that shows an email, and `ph-no-capture` around a whole block (the admin layout does this)
 - `token` URL parameters (verify and reset-password links) are redacted from everything sent. A new secret in a URL needs the same
 
+**Meta Pixel (`src/lib/meta-pixel.ts`)** - Tells Meta what people do after seeing an ad, for ad results and for showing ads to past visitors:
+
+- Off unless `NEXT_PUBLIC_META_PIXEL_ID` is set. Set it only for Vercel's Production environment
+- Only `analytics.ts` calls it. `track()` passes on the events in `PIXEL_EVENTS` by name, without their properties: `picks_started` (`PicksStarted`), `picks_saved` (`PicksSaved`) and `signed_up` (`CompleteRegistration`). `<Analytics />` sends a page view per page
+- Never send it an email, name or player id, and keep `autoConfig` and `disablePushState` as they are, or it sends clicks, page details and page views by itself. Automatic advanced matching, which reads emails from forms, has to stay off in Meta's Events Manager
+- Sends nothing while impersonating, with Do Not Track or Global Privacy Control on, or while the page's address or referrer holds a `token`, since it sends both unredacted
+
 ### Inbound Email (`src/lib/inbound-email.ts`)
 
 Mail to `@fantasyphish.com` reaches `/api/inbound-email` through Resend's webhook, which forwards it to `FORWARD_TO_EMAIL` with replies going to the person who wrote:
@@ -493,6 +500,7 @@ Required for development:
 - `NEXT_PUBLIC_APP_URL` - Public app URL
 - `CRON_SECRET` - Cron job authentication (required to call any cron endpoint, including locally)
 - `NEXT_PUBLIC_POSTHOG_KEY` - PostHog project API key; set only in Vercel's Production environment (optional, analytics are off without it). `NEXT_PUBLIC_POSTHOG_HOST` overrides the US host for an EU project. Both are built into the client, so a change needs a redeploy
+- `NEXT_PUBLIC_META_PIXEL_ID` - Meta Pixel ID; set only in Vercel's Production environment (optional, the pixel is off without it). Built into the client, so a change needs a redeploy
 - `PRIVATE_VIEWER_EMAIL` - Email of the sole account allowed to view owner-only pages (e.g. `/submissions`); no hardcoded fallback, so this must be set in every environment where those pages should work
 
 ## Common Pitfalls

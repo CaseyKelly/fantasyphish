@@ -1,4 +1,5 @@
 import type { CaptureResult, PostHog } from "posthog-js"
+import { sendToPixel, type PixelEvent } from "@/lib/meta-pixel"
 
 /**
  * Product analytics (PostHog). Every event the app sends itself goes through
@@ -39,6 +40,13 @@ interface AnalyticsEvents {
    * opened with the invite in it, not that it was sent.
    */
   invite_shared: { method: "text" | "email" | "copy" | "share_sheet" }
+}
+
+/** The events Meta hears about too, by name only (see `meta-pixel.ts`) */
+const PIXEL_EVENTS: Partial<Record<keyof AnalyticsEvents, PixelEvent>> = {
+  picks_started: "PicksStarted",
+  picks_saved: "PicksSaved",
+  signed_up: "CompleteRegistration",
 }
 
 let client: Promise<PostHog | null> | null = null
@@ -121,6 +129,13 @@ export function track<E extends keyof AnalyticsEvents>(
     : [AnalyticsEvents[E]]
 ): void {
   void load()?.then((posthog) => posthog?.capture(event, properties))
+  const pixelEvent = PIXEL_EVENTS[event]
+  if (pixelEvent && !impersonating) sendToPixel(pixelEvent)
+}
+
+/** A page view for the Meta Pixel. PostHog records its own */
+export function trackPixelPageView(): void {
+  if (!impersonating) sendToPixel("PageView")
 }
 
 /**

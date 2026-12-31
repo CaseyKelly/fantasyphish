@@ -9,6 +9,9 @@ const posthog = {
 }
 vi.mock("posthog-js", () => ({ default: posthog }))
 
+const sendToPixel = vi.fn()
+vi.mock("./meta-pixel", () => ({ sendToPixel }))
+
 const SIGNED_OUT = { userId: undefined, impersonating: false }
 
 // The module keeps the loaded client, so each test gets a fresh copy
@@ -119,6 +122,33 @@ describe("events", () => {
     // Automatic events and recordings are dropped too
     expect(send(config, { event: "$pageview", properties: {} })).toBeNull()
     expect(send(config, { event: "$snapshot", properties: {} })).toBeNull()
+  })
+})
+
+describe("the Meta Pixel", () => {
+  it("hears about page views, picks and signups, by name only", () => {
+    analytics.trackPixelPageView()
+    analytics.track("picks_started", {
+      show_id: "s1",
+      guest: true,
+      editing: false,
+    })
+    analytics.track("picks_saved", { show_id: "s1", guest: true })
+    analytics.track("signed_up", { with_picks: true })
+    analytics.track("logged_in")
+    expect(sendToPixel.mock.calls).toEqual([
+      ["PageView"],
+      ["PicksStarted"],
+      ["PicksSaved"],
+      ["CompleteRegistration"],
+    ])
+  })
+
+  it("hears nothing while impersonating", () => {
+    analytics.startAnalytics({ userId: "target", impersonating: true })
+    analytics.trackPixelPageView()
+    analytics.track("picks_saved", { show_id: "s1", guest: false })
+    expect(sendToPixel).not.toHaveBeenCalled()
   })
 })
 
