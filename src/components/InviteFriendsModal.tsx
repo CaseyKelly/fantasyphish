@@ -9,6 +9,8 @@ import { track } from "@/lib/analytics"
 
 interface InviteFriendsModalProps {
   onClose: () => void
+  /** Where it was opened from, for analytics */
+  source?: "menu" | "picks_saved"
 }
 
 function getInviteUrl(): string {
@@ -21,7 +23,10 @@ function getInviteUrl(): string {
 const INVITE_MESSAGE =
   "Join me on FantasyPhish! Pick 13 songs before each Phish show and compete for the win:"
 
-export function InviteFriendsModal({ onClose }: InviteFriendsModalProps) {
+export function InviteFriendsModal({
+  onClose,
+  source = "menu",
+}: InviteFriendsModalProps) {
   const modalRef = useRef<HTMLDivElement>(null)
   const copiedTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [copied, setCopied] = useState(false)
@@ -41,20 +46,20 @@ export function InviteFriendsModal({ onClose }: InviteFriendsModalProps) {
     typeof navigator !== "undefined" && typeof navigator.share === "function"
 
   const handleTextInvite = () => {
-    track("invite_shared", { method: "text" })
+    track("invite_shared", { method: "text", source })
     window.location.href = `sms:?body=${encodeURIComponent(fullMessage)}`
   }
 
   const handleEmailInvite = () => {
     const subject = "Join me on FantasyPhish!"
-    track("invite_shared", { method: "email" })
+    track("invite_shared", { method: "email", source })
     window.location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(fullMessage)}`
   }
 
   const handleCopyLink = async () => {
     try {
       await navigator.clipboard.writeText(fullMessage)
-      track("invite_shared", { method: "copy" })
+      track("invite_shared", { method: "copy", source })
       setCopied(true)
       toast.success("Invite link copied!")
       if (copiedTimeoutRef.current) clearTimeout(copiedTimeoutRef.current)
@@ -71,7 +76,7 @@ export function InviteFriendsModal({ onClose }: InviteFriendsModalProps) {
         text: INVITE_MESSAGE,
         url: inviteUrl,
       })
-      track("invite_shared", { method: "share_sheet" })
+      track("invite_shared", { method: "share_sheet", source })
     } catch {
       // User cancelled the share sheet or it failed silently - no action needed
     }

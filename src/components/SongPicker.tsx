@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useMemo, useEffect, useRef } from "react"
+import { createPortal } from "react-dom"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { toast } from "sonner"
@@ -22,6 +23,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
+import { InviteFriendsModal } from "@/components/InviteFriendsModal"
 import { ShowStatusHeading } from "@/components/ShowStatusHeading"
 import { useShowStatus } from "@/hooks/useShowStatus"
 import type { ClientShow } from "@/lib/client-show"
@@ -37,6 +39,12 @@ import { PickOutcomeMark } from "@/components/PickOutcomeMark"
 import type { PickOutcome, PickRow, PickView } from "@/lib/pick-view"
 import type { ShowResults } from "@/lib/show-results"
 import { track } from "@/lib/analytics"
+import {
+  carryInvitePrompt,
+  claimInvitePrompt,
+  dropCarriedInvitePrompt,
+  isInvitePromptCarried,
+} from "@/lib/invitePrompt"
 import {
   GUEST_DRAFT_ID,
   clearAllGuestDrafts,
@@ -147,6 +155,14 @@ export function SongPicker({
   const [isMobile, setIsMobile] = useState(false)
   const [mobileModalOpen, setMobileModalOpen] = useState<Slot | null>(null)
   const [justSaved, setJustSaved] = useState(false)
+  // The save bar's invite line, after a player's first save on a tour. That
+  // save may have been on /pick/[showId], which then redirected here.
+  const tourId = show.tour?.id
+  const [showInvitePrompt, setShowInvitePrompt] = useState(() =>
+    isInvitePromptCarried(tourId)
+  )
+  useEffect(() => dropCarriedInvitePrompt(), [])
+  const [isInviteOpen, setIsInviteOpen] = useState(false)
   const mobileModalRef = useRef<HTMLDivElement>(null)
   const trackedStartRef = useRef(false)
   const mostPickedRef = useRef(0)
@@ -482,6 +498,12 @@ export function SongPicker({
     }
   }
 
+  const dismissInvitePrompt = () => {
+    setShowInvitePrompt(false)
+    // Dismissed before the redirect to /picks finished
+    dropCarriedInvitePrompt()
+  }
+
   const handleSubmit = async () => {
     const chosenOpeners = openerPicks.filter((p): p is Pick => p !== null)
     if (
@@ -528,6 +550,11 @@ export function SongPicker({
         // Set justSaved state to show success feedback
         setJustSaved(true)
         if (userId) clearPickDraft(userId, show.id)
+        const promptInvite =
+          !!userId &&
+          !!tourId &&
+          claimInvitePrompt(userId, tourId, !!existingPicks)
+        setShowInvitePrompt(promptInvite)
         track("picks_saved", {
           show_id: show.id,
           guest: false,
@@ -540,6 +567,9 @@ export function SongPicker({
         if (onSubmitSuccess) {
           onSubmitSuccess()
         } else {
+          if (promptInvite && window.location.pathname !== "/picks") {
+            carryInvitePrompt(tourId)
+          }
           router.push("/picks")
           router.refresh()
         }
@@ -1265,8 +1295,40 @@ export function SongPicker({
               </span>
             </Button>
           </div>
+          {showInvitePrompt && (
+            <div className="mt-3 flex items-center justify-between gap-3 border-t border-[#4a6b7d]/60 pt-2 text-xs sm:text-sm text-gray-300">
+              <p>
+                Know someone who&apos;d call it better?{" "}
+                <button
+                  type="button"
+                  onClick={() => setIsInviteOpen(true)}
+                  className="py-1 font-medium text-white underline underline-offset-2 transition-colors hover:text-gray-300"
+                >
+                  Invite them
+                </button>
+              </p>
+              <button
+                type="button"
+                onClick={dismissInvitePrompt}
+                aria-label="Dismiss invite suggestion"
+                className="-mr-1 flex-shrink-0 rounded-lg p-2 text-gray-400 transition-colors hover:text-white"
+              >
+                <X aria-hidden="true" className="h-4 w-4" />
+              </button>
+            </div>
+          )}
         </div>
       )}
+
+      {/* Outside the save bar, whose backdrop blur would trap a fixed modal */}
+      {isInviteOpen &&
+        createPortal(
+          <InviteFriendsModal
+            source="picks_saved"
+            onClose={() => setIsInviteOpen(false)}
+          />,
+          document.body
+        )}
     </div>
   )
 }

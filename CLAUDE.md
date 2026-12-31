@@ -240,6 +240,13 @@ Which show and which tour the app is about right now (terms are defined in `CONT
 - Both pick pages load the picker through `loadPicker()` (`src/app/(main)/pick/picker-data.ts`): `/pick/[showId]` for a given show, `/picks` for the current show
 - `getPickerSongs()` (`src/lib/picker-songs.ts`) - The picker's songs, most played in recent years first (`Song.recentTimesPlayed`), then by name. Both pick pages and `/api/songs` (the home page's guest picker) use it, so never query the picker's songs anywhere else
 
+### Invite Line (`src/lib/invitePrompt.ts`)
+
+After a signed-in player's first save on a tour, the picker's save bar gains one quiet line ("Know someone who'd call it better?") that opens `InviteFriendsModal`. It stays until they dismiss it, save again, leave the page or the show locks, and doesn't come back on that tour:
+
+- `claimInvitePrompt()` - Whether a save shows it. Remembered per player and tour in this browser's localStorage, so another browser can show it once more. Any save uses the tour up, including an update to picks saved before (which never shows it), and it stays hidden when localStorage is unavailable
+- `carryInvitePrompt()` / `isInvitePromptCarried()` / `dropCarriedInvitePrompt()` - Saving on `/pick/[showId]` redirects to `/picks`, which mounts a new picker; this hands the line over in memory
+
 ### Achievements (`src/lib/achievement-awards.ts`)
 
 An achievement is earned once and kept for good (terms are defined in `CONTEXT.md`): nothing takes one away, not even resetting the show it came from. Definitions live in `src/lib/achievements.ts`.
@@ -314,7 +321,7 @@ Product analytics go to PostHog. Page views, clicks and session recordings are a
 - Off unless `NEXT_PUBLIC_POSTHOG_KEY` is set. Set it only for Vercel's Production environment, so local, preview and CI traffic stays out of the data
 - `track()` - The only way to send an event. Add new ones to `AnalyticsEvents` with their properties. Never throws or blocks, and posthog-js loads in its own chunk after the page, so never import it anywhere else
 - `picks_progressed` - Sent each time a picker holds more songs than before in that visit, so unique people by `picked` shows where they give up. Saved picks and swaps don't count, and a restored draft counts on from what it held (without another `picks_started`)
-- `invite_shared` - Sent when a player shares an invite, by `method`. For `copy` and `share_sheet` it means the share went through; for `text` and `email` only that the app was opened with the invite
+- `invite_shared` - Sent when a player shares an invite, by `method`. For `copy` and `share_sheet` it means the share went through; for `text` and `email` only that the app was opened with the invite. `source` is where the invite was opened from: `menu`, or `picks_saved` for the picker's invite line
 - Links in reminders carry `utm_source=reminder` with `utm_medium=email` or `push`, so visits they bring can be told apart. The service worker ignores the query string when it looks for a page that's already open
 - `<Analytics />` (`src/components/Analytics.tsx`) - Starts analytics once the session is known and ties events to the player's id. `identifyPlayer()` does the same at signup and email verification, before there is a session, because a verify link often opens in another browser. `resetAnalytics()` runs on sign out
 - Nothing is sent while an admin impersonates a player, or when the browser sends Do Not Track
