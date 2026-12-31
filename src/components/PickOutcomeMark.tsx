@@ -46,9 +46,11 @@ export function PickOutcomeMark({
   } = isPlayedElsewhere(outcome, hasSlot) ? PLAYED_ELSEWHERE : MARK[outcome]
   const label = outcome === "pending" ? name : `${name}, ${pointsText(points)}`
 
+  // relative keeps the sr-only label (position: absolute) from escaping the
+  // leaderboard's collapsed rows and making the page taller
   return (
     <span
-      className={`inline-flex items-center gap-1 font-semibold shrink-0 ${color}`}
+      className={`relative inline-flex items-center gap-1 font-semibold shrink-0 ${color}`}
     >
       <Icon aria-hidden="true" className="h-3 w-3" />
       {outcome !== "pending" && (
