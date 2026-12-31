@@ -8,7 +8,7 @@ FantasyPhish uses five Vercel cron jobs to automate scoring, tour synchronizatio
 
 1. **Scoring Cron** - Runs every 10 minutes to score shows progressively
 2. **Tour Sync Cron** - Runs daily at 6 AM UTC to sync tour and show data
-3. **Song Stats Sync Cron** - Runs daily at 7 AM UTC (midnight MT) to sync song gap data
+3. **Song Stats Sync Cron** - Runs daily at 7 AM UTC (midnight MT) to sync song gap data and recent play counts
 4. **Award Achievements Cron** - Runs daily at 8 AM UTC to award rule-based achievements earned but not yet given, including new ones
 5. **Send Reminders Cron** - Runs at noon Mountain to send show-day pick reminders
 
@@ -283,7 +283,11 @@ npx tsx scripts/sync-tours.ts 2024
    - Updates `lastPlayed` (date of last performance)
    - Skips a song that fails to save. The run fails if none saved or the database can't be reached
 
-3. Enables "played X shows ago" display in song picker
+3. Recounts `recentTimesPlayed`, the shows each song was played at in the last 5 calendar years:
+   - Fetches each year's setlists from `/v5/setlists/showyear/{year}`
+   - Saves every count in one transaction. If any year can't be fetched the run fails and the old counts stay
+
+4. Enables the "played X shows ago" display and the most-played-first order in the song picker
 
 ### Response Example
 
@@ -293,6 +297,7 @@ npx tsx scripts/sync-tours.ts 2024
   "updated": 857,
   "errors": 0,
   "total": 857,
+  "recentlyPlayed": 402,
   "duration": "3245ms"
 }
 ```
@@ -304,6 +309,7 @@ npx tsx scripts/sync-tours.ts 2024
 [Sync Song Stats] Fetching songs from phish.net API...
 [Sync Song Stats] Fetched 857 songs from phish.net
 [Sync Song Stats] ✓ Sync complete: 857 updated, 0 errors
+[Sync Song Stats] ✓ Recent plays counted for 402 songs
 [Sync Song Stats] ✓ Complete in 3245ms
 ```
 
@@ -314,7 +320,7 @@ npx tsx scripts/sync-tours.ts 2024
 curl -X POST http://localhost:3000/api/sync-song-stats \
   -H "Authorization: Bearer YOUR_CRON_SECRET"
 
-# Test standalone script
+# Test standalone script (doesn't recount recentTimesPlayed)
 npx tsx scripts/sync-song-stats.ts
 ```
 

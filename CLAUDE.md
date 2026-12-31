@@ -48,7 +48,6 @@ Unit tests mock Prisma with `createPrismaMock()` from `src/test-utils/prisma-moc
 - `npm run db:push` - Sync Prisma schema to database without a migration file (quick local prototyping only; never use for changes headed to main)
 - `npm run db:seed` - Seed songs from phish.net API
 - `npm run db:sync-tours [year]` - Sync tour/show data for specific year
-- `npm run db:sync-recent-songs` - Update song gap/lastPlayed stats
 - `npm run db:branch` - Neon branching commands (create, reset, list)
 - `npm run db:restore-from-prod` - Restore local DB from production
 
@@ -154,6 +153,7 @@ All external setlist/show data comes from phish.net v5 API:
 - `getSetlist(showDate, { noCache: true })` - Fetch setlist (use noCache during scoring). phish.net returns every act that played that date (side projects, guest appearances) and has no artist filter for it, so `getSetlist()` keeps only Phish's rows (`PHISH_ARTIST_ID`)
 - `normalizeSongName()` - Normalize for comparison (lowercase, trim, no punctuation)
 - `getShowsByYear(year)` - Fetch all shows for tour sync (`/shows/showyear`, never cached). Unlike the other helpers it throws on failure instead of returning empty, so a phish.net outage fails the sync rather than looking like a year with no shows
+- `getSetlistSongsByYear(year)` - Every song Phish played in a year, in one request. Throws on failure like `getShowsByYear()`
 - `getAllSongs()` - Fetch all songs for seeding/stats
 
 ### Setlist Matching (`src/lib/setlist-matching.ts`)
@@ -354,8 +354,9 @@ When you add or reschedule a cron in `vercel.json`, update `CRON_JOBS` to match.
 3. **Song Stats Sync** (`/api/sync-song-stats`) - Daily at 7 AM UTC
    - Only runs while a tour is active
    - Updates `timesPlayed`, `gap`, `lastPlayed` for all songs (`syncSongStats()`, `src/lib/song-stats.ts`)
+   - Then recounts `recentTimesPlayed`: the shows each song was played at in the last 5 calendar years, from phish.net's setlists. All or nothing, so a failed fetch fails the run and leaves the old counts
    - A song that fails to save is skipped, but the run fails if none saved or the database can't be reached
-   - Powers "played X shows ago" UI feature
+   - Powers "played X shows ago" UI feature and the picker's song order (`getPickerSongs()`)
 
 4. **Award Achievements** (`/api/award-achievements`) - Daily at 8 AM UTC
    - Awards every rule-based achievement a player has earned but doesn't have yet (`awardRuleAchievements()`, see Achievements)

@@ -127,7 +127,7 @@ model Song {
   slug               String    @unique // For matching with phish.net
   artist             String    @default("Phish") // Some covers have different artists
   timesPlayed        Int       @default(0)
-  recentTimesPlayed  Int       @default(0) // Times played in last 5 years
+  recentTimesPlayed  Int       @default(0) // Shows played at in the last 5 calendar years; orders the picker
   gap                Int?      // Shows since last played
   lastPlayed         DateTime? // Date last played
   picks              Pick[]
