@@ -30,7 +30,8 @@ function songs(
 ) {
   fetchMock.mockImplementation(async (url: string) => {
     const year = /\/setlists\/showyear\/(\d+)/.exec(url)?.[1]
-    return ok(year ? (setlists[year] ?? []) : data)
+    if (!year) return ok(data)
+    return ok(year in setlists ? setlists[year] : [])
   })
 }
 
