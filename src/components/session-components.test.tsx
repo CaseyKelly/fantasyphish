@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 import { render, screen, waitFor, act, fireEvent } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import { renderToString } from "react-dom/server"
 
 vi.mock("next-auth/react", () => ({
   useSession: vi.fn(),
@@ -31,6 +32,7 @@ vi.mock("@/lib/push-client", () => ({
   unsubscribeFromPush: vi.fn(),
 }))
 
+import type { Session } from "next-auth"
 import { useSession, signOut } from "next-auth/react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
@@ -106,7 +108,7 @@ afterEach(() => {
 describe("Navbar", () => {
   it("shows login/signup when signed out", () => {
     sessionMock.mockReturnValue({ data: null } as never)
-    render(<Navbar />)
+    render(<Navbar initialSession={null} />)
     expect(screen.getByText("Log In")).toHaveAttribute("href", "/login")
     expect(screen.getByText("FantasyPhish").closest("a")).toHaveAttribute(
       "href",
@@ -117,7 +119,7 @@ describe("Navbar", () => {
 
   it("shows nav items, highlights the active page, and hides Admin for regular users", () => {
     sessionMock.mockReturnValue(session())
-    render(<Navbar />)
+    render(<Navbar initialSession={null} />)
     const active = screen.getAllByText("My Picks")[0].closest("a")!
     expect(active.className).toContain("text-[#d64545]")
     expect(screen.queryByText("Admin")).not.toBeInTheDocument()
@@ -133,13 +135,13 @@ describe("Navbar", () => {
     ],
   ])("shows Admin for %s", (_label, s) => {
     sessionMock.mockReturnValue(s)
-    render(<Navbar />)
+    render(<Navbar initialSession={null} />)
     expect(screen.getAllByText("Admin").length).toBeGreaterThan(0)
   })
 
   it("toggles the mobile menu and opens the invite modal from it", async () => {
     sessionMock.mockReturnValue(session())
-    render(<Navbar />)
+    render(<Navbar initialSession={null} />)
     const toggle = screen.getByRole("button", { name: "Open menu" })
     await userEvent.click(toggle)
     expect(toggle).toHaveAttribute("aria-expanded", "true")
@@ -155,7 +157,7 @@ describe("Navbar", () => {
 
   it("closes the mobile menu on navigation and signs out", async () => {
     sessionMock.mockReturnValue(session())
-    render(<Navbar />)
+    render(<Navbar initialSession={null} />)
     await userEvent.click(screen.getByRole("button", { name: "Open menu" }))
     await userEvent.click(screen.getAllByText("Results")[1])
     const toggle = screen.getByRole("button", { name: "Open menu" })
@@ -169,6 +171,54 @@ describe("Navbar", () => {
     expect(signOut).toHaveBeenCalledWith({ callbackUrl: "/" })
     await userEvent.click(screen.getAllByText("Invite Friends")[0])
     expect(screen.getByRole("dialog")).toBeInTheDocument()
+  })
+})
+
+describe("Navbar before the browser has loaded its session", () => {
+  const signedIn = (session() as { data: Session }).data
+  const admin = (session({ isAdmin: true }) as { data: Session }).data
+
+  beforeEach(() => {
+    sessionMock.mockReturnValue({ data: undefined, status: "loading" } as never)
+  })
+
+  it("has the signed-in menu in the first HTML of a signed-in player", () => {
+    const html = renderToString(<Navbar initialSession={signedIn} />)
+    expect(html).toContain("My Picks")
+    expect(html).toContain("alice")
+    expect(html).toContain("Sign Out")
+    expect(html).not.toContain("Log In")
+    expect(html).not.toContain("Sign Up")
+    expect(html).not.toContain("Admin")
+  })
+
+  it("has the admin link in an admin's first HTML", () => {
+    expect(renderToString(<Navbar initialSession={admin} />)).toContain("Admin")
+  })
+
+  it("has Log In and Sign Up in the first HTML of a signed-out visitor", () => {
+    const html = renderToString(<Navbar initialSession={null} />)
+    expect(html).toContain("Log In")
+    expect(html).toContain("Sign Up")
+    expect(html).not.toContain("My Picks")
+  })
+
+  it("follows the browser's session once it has loaded", () => {
+    const { rerender } = render(<Navbar initialSession={signedIn} />)
+    expect(screen.getAllByText("alice")).toHaveLength(2)
+
+    sessionMock.mockReturnValue(session({ username: "bob" }))
+    rerender(<Navbar initialSession={signedIn} />)
+    expect(screen.getAllByText("bob")).toHaveLength(2)
+
+    // Signed out in another tab, while the server's session is still around
+    sessionMock.mockReturnValue({
+      data: null,
+      status: "unauthenticated",
+    } as never)
+    rerender(<Navbar initialSession={signedIn} />)
+    expect(screen.getByText("Log In")).toBeInTheDocument()
+    expect(screen.queryByText("My Picks")).not.toBeInTheDocument()
   })
 })
 

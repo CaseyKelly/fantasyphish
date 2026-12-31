@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { format } from "date-fns"
+import { formatInTimeZone } from "date-fns-tz"
 import * as Sentry from "@sentry/nextjs"
 import { Target, ArrowRight, Trophy } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -72,19 +73,26 @@ export function HomeClient({ show }: { show: ClientShow | null }) {
     if (timezone) {
       // Show venue time (7 PM MT)
       const venueTimeStr = formatTimeOfDay(lockDate, timezone)
-      const venueAbbr = getTimezoneAbbr(timezone)
+      const venueTime = `${venueTimeStr} ${getTimezoneAbbr(timezone)}`
 
       // Get user's timezone. Some browsers/WebViews resolve this to a
       // bogus value (e.g. "Etc/Unknown") that date-fns-tz can't format,
       // so fall back to venue-only time if it can't be used.
       try {
         const userTz = Intl.DateTimeFormat().resolvedOptions().timeZone
-        const userAbbr = getTimezoneAbbr(userTz)
 
-        // Only show local time if it's usable and different from venue time
-        if (isValidTimeZone(userTz) && userTz !== timezone) {
+        if (isValidTimeZone(userTz)) {
           const userTimeStr = formatTimeOfDay(lockDate, userTz)
-          return `${venueTimeStr} ${venueAbbr} (${userTimeStr} ${userAbbr}) on ${formattedDate}`
+          const userTime = `${userTimeStr} ${getTimezoneAbbr(userTz)}`
+          const userDate = formatInTimeZone(lockDate, userTz, "MMM d")
+
+          if (userDate !== formattedDate) {
+            return `${venueTime} on ${formattedDate} (${userTime} on ${userDate})`
+          }
+          // Only show local time if it's different from venue time
+          if (userTimeStr !== venueTimeStr) {
+            return `${venueTime} (${userTime}) on ${formattedDate}`
+          }
         }
       } catch (err) {
         // Fall through to venue-only time below, but still report unexpected
@@ -93,7 +101,7 @@ export function HomeClient({ show }: { show: ClientShow | null }) {
         Sentry.captureException(err)
       }
 
-      return `${venueTimeStr} ${venueAbbr} on ${formattedDate}`
+      return `${venueTime} on ${formattedDate}`
     }
 
     return format(lockDate, "h:mm a 'on' MMM d, yyyy")
