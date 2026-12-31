@@ -7,7 +7,7 @@ vi.mock("@/lib/prisma", async () => {
 
 import { prisma } from "@/lib/prisma"
 import { resetPrismaMock, type PrismaMock } from "@/test-utils/prisma-mock"
-import { syncSongStats } from "./song-stats"
+import { syncSongStats, syncStatsAfterShow } from "./song-stats"
 
 const db = prisma as unknown as PrismaMock
 const fetchMock = vi.fn()
@@ -290,5 +290,81 @@ describe("syncSongStats", () => {
       )
       expect(db.song.updateMany).not.toHaveBeenCalled()
     })
+  })
+})
+
+describe("syncStatsAfterShow", () => {
+  const phishNetSong = (slug: string, last_played: string) => ({
+    song: slug,
+    slug,
+    artist: "Phish",
+    last_played,
+    times_played: 1,
+    gap: 0,
+  })
+  const run = () => syncStatsAfterShow({ logPrefix: "[Test]" })
+
+  /** The latest final show, and which of its songs we have counted already. */
+  function finalShow(slugs: string[], counted: string[] = []) {
+    db.show.findFirst.mockResolvedValue({
+      showDate: new Date("2026-12-30"),
+      lastSongAt: new Date("2026-12-31T04:50:00Z"),
+      setlistJson: { songs: slugs.map((slug) => ({ slug })) },
+    })
+    db.song.findMany.mockResolvedValue(counted.map((slug) => ({ slug })))
+  }
+
+  it("does nothing when no show became final in the last day", async () => {
+    db.show.findFirst.mockResolvedValue(null)
+    expect(await run()).toBe("up_to_date")
+    expect(db.show.findFirst.mock.calls[0][0].where).toEqual({
+      isComplete: true,
+      lastSongAt: { gte: new Date("2026-12-30T07:00:00Z") },
+    })
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it("never calls phish.net once every song from the show is counted", async () => {
+    finalShow(["stash", "tube", "stash"], ["stash", "tube"])
+    expect(await run()).toBe("up_to_date")
+    expect(db.song.findMany.mock.calls[0][0].where).toEqual({
+      slug: { in: ["stash", "tube"] },
+      lastPlayed: { gte: new Date("2026-12-30") },
+    })
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it("saves nothing while phish.net hasn't counted the show", async () => {
+    finalShow(["stash", "tube"])
+    songs([
+      phishNetSong("stash", "2026-10-03"),
+      phishNetSong("tube", ""),
+      // Not in the show, so it says nothing about it
+      phishNetSong("sand", "2026-12-30"),
+    ])
+    expect(await run()).toBe("waiting")
+    expect(db.song.upsert).not.toHaveBeenCalled()
+    expect(console.log).toHaveBeenCalledWith(
+      "[Test] Song stats for 2026-12-30: phish.net has 0 of the 2 song(s) still behind, 130m after the last song"
+    )
+  })
+
+  it("syncs every song once phish.net has counted the show, debuts included", async () => {
+    finalShow(["stash", "letting-go"], ["stash"])
+    songs([
+      phishNetSong("stash", "2026-12-30"),
+      phishNetSong("letting-go", "2026-12-30"),
+      phishNetSong("sand", "2026-10-03"),
+    ])
+    expect(await run()).toBe("synced")
+    expect(db.song.upsert).toHaveBeenCalledTimes(3)
+    expect(db.song.updateMany).toHaveBeenCalled()
+  })
+
+  it("doesn't sync again for a song phish.net never counts", async () => {
+    finalShow(["stash", "jam"], ["stash"])
+    songs([phishNetSong("stash", "2026-12-30")])
+    expect(await run()).toBe("waiting")
+    expect(db.song.upsert).not.toHaveBeenCalled()
   })
 })

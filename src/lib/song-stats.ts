@@ -1,11 +1,18 @@
 import { prisma } from "@/lib/prisma"
 import { isConnectionError, withRetry } from "@/lib/db-retry"
 import { getSetlistSongsByYear } from "@/lib/phishnet"
+import { songsIn } from "@/lib/show-state"
 
 const PHISHNET_API_BASE = "https://api.phish.net/v5"
 
 /** How many calendar years `recentTimesPlayed` covers, this year included. */
 const RECENT_YEARS = 5
+
+/**
+ * How long after a show's last song `syncStatsAfterShow()` keeps trying. The
+ * daily sync has run by then.
+ */
+const CATCH_UP_WINDOW_MS = 24 * 60 * 60 * 1000
 
 interface PhishNetSong {
   songid: number
@@ -129,7 +136,77 @@ async function syncRecentPlays(now: Date): Promise<number> {
 export async function syncSongStats(): Promise<SongStatsSyncSummary> {
   const songs = await fetchSongs()
   console.log(`[Sync Song Stats] Fetched ${songs.length} songs from phish.net`)
+  return saveSongStats(songs)
+}
 
+/**
+ * Sync song stats soon after a show becomes final, rather than waiting for the
+ * daily sync. phish.net can take a while to count a show in its song stats, so
+ * the scoring cron calls this on every run:
+ *
+ * - `up_to_date`: no show became final lately, or every song in its setlist
+ *   already has its date (or later) as `lastPlayed`. Never calls phish.net.
+ * - `waiting`: phish.net has nothing new for the songs still behind. Saves
+ *   nothing; the next run tries again.
+ * - `synced`: phish.net has counted the show for at least one of them, so
+ *   every song was synced. Any still behind are tried again on the next run.
+ *
+ * Gives up `CATCH_UP_WINDOW_MS` after the show's last song, so a song
+ * phish.net never counts isn't retried forever.
+ */
+export async function syncStatsAfterShow({
+  logPrefix,
+}: {
+  logPrefix: string
+}): Promise<"up_to_date" | "waiting" | "synced"> {
+  const show = await withRetry(
+    () =>
+      prisma.show.findFirst({
+        where: {
+          isComplete: true,
+          lastSongAt: { gte: new Date(Date.now() - CATCH_UP_WINDOW_MS) },
+        },
+        orderBy: { showDate: "desc" },
+        select: { showDate: true, lastSongAt: true, setlistJson: true },
+      }),
+    { operationName: "find latest final show" }
+  )
+  if (!show) return "up_to_date"
+
+  const slugs = [...new Set(songsIn(show.setlistJson).map((s) => s.slug))]
+  const counted = await withRetry(
+    () =>
+      prisma.song.findMany({
+        where: { slug: { in: slugs }, lastPlayed: { gte: show.showDate } },
+        select: { slug: true },
+      }),
+    { operationName: "find songs counted for the show" }
+  )
+  const countedSlugs = new Set(counted.map((s) => s.slug))
+  // A song that debuted at the show isn't in the database yet, so it's behind
+  const behind = new Set(slugs.filter((slug) => !countedSlugs.has(slug)))
+  if (behind.size === 0) return "up_to_date"
+
+  const showDate = show.showDate.toISOString().split("T")[0]
+  const songs = await fetchSongs()
+  // Both dates are YYYY-MM-DD, so they compare as text
+  const ready = songs.filter(
+    (s) => behind.has(s.slug) && s.last_played >= showDate
+  ).length
+  const minutes = Math.round((Date.now() - show.lastSongAt!.getTime()) / 60000)
+  console.log(
+    `${logPrefix} Song stats for ${showDate}: phish.net has ${ready} of the ${behind.size} song(s) still behind, ${minutes}m after the last song`
+  )
+  if (ready === 0) return "waiting"
+
+  await saveSongStats(songs)
+  return "synced"
+}
+
+/** Saves what `fetchSongs()` returned, then recounts recent plays. */
+async function saveSongStats(
+  songs: PhishNetSong[]
+): Promise<SongStatsSyncSummary> {
   let updated = 0
   let errors = 0
   const sampleUpdates: string[] = []

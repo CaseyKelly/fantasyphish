@@ -7,6 +7,7 @@ vi.mock("@/lib/prisma", async () => {
 vi.mock("@/lib/achievement-awards", () => ({
   awardShowPickAchievements: vi.fn(),
 }))
+vi.mock("@/lib/song-stats", () => ({ syncStatsAfterShow: vi.fn() }))
 vi.mock("@/lib/phishnet", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/phishnet")>()),
   getSetlist: vi.fn(),
@@ -15,6 +16,7 @@ vi.mock("@/lib/phishnet", async (importOriginal) => ({
 import { prisma } from "@/lib/prisma"
 import { awardShowPickAchievements } from "@/lib/achievement-awards"
 import { getSetlist } from "@/lib/phishnet"
+import { syncStatsAfterShow } from "@/lib/song-stats"
 import { resetPrismaMock, type PrismaMock } from "@/test-utils/prisma-mock"
 import {
   resetShow,
@@ -407,6 +409,27 @@ describe("scoreLockedShows", () => {
       results: [],
     })
     expect(getSetlistMock).not.toHaveBeenCalled()
+  })
+
+  it("syncs song stats after scoring, even with no show left to score", async () => {
+    db.show.findMany.mockResolvedValue([])
+    await scoreLockedShows({ logPrefix: "[Test]" })
+    expect(syncStatsAfterShow).toHaveBeenCalledWith({ logPrefix: "[Test]" })
+  })
+
+  it("still reports its scores when the song stats sync fails", async () => {
+    db.show.findMany.mockResolvedValue([makeShow()])
+    getSetlistMock.mockResolvedValue(set1Only)
+    const error = new Error("API error: 500 Err")
+    vi.mocked(syncStatsAfterShow).mockRejectedValueOnce(error)
+
+    const { results } = await scoreLockedShows({ logPrefix: "[Test]" })
+
+    expect(results).toMatchObject([{ showId: "show-1", status: "live" }])
+    expect(console.error).toHaveBeenCalledWith(
+      "[Test] Song stats sync failed:",
+      error
+    )
   })
 })
 
