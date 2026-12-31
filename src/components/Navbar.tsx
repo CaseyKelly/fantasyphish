@@ -2,6 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
+import type { Session } from "next-auth"
 import { signOut, useSession } from "next-auth/react"
 import { useState } from "react"
 import {
@@ -20,9 +21,15 @@ import { InviteFriendsModal } from "./InviteFriendsModal"
 import { isAdmin } from "@/lib/admin"
 import { resetAnalytics } from "@/lib/analytics"
 
-export function Navbar() {
+interface NavbarProps {
+  /** The session the server rendered with, shown until the browser loads its own */
+  initialSession: Session | null
+}
+
+export function Navbar({ initialSession }: NavbarProps) {
   const pathname = usePathname()
-  const { data: session } = useSession()
+  const { data, status } = useSession()
+  const session = data ?? (status === "loading" ? initialSession : null)
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [isInviteOpen, setIsInviteOpen] = useState(false)
 

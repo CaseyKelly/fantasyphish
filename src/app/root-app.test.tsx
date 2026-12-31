@@ -177,6 +177,31 @@ describe("HomeClient", () => {
     expect(screen.getByText("picker status=open")).toBeInTheDocument()
   })
 
+  it.each([
+    [
+      "the local date when it isn't the show's",
+      "Asia/Calcutta",
+      "Picks lock at 7 PM ET on Dec 31 (5:30 AM India Time on Jan 1)",
+    ],
+    [
+      "one time when the viewer's clock matches the venue's",
+      "America/Toronto",
+      "Picks lock at 7 PM ET on Dec 31",
+    ],
+  ])("gives %s", async (_label, timeZone, text) => {
+    vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({
+      timeZone,
+    } as Intl.ResolvedDateTimeFormatOptions)
+    respond(
+      show({
+        showDate: "2026-12-31T00:00:00.000Z",
+        lockTime: "2027-01-01T00:00:00.000Z",
+      })
+    )
+    await renderHome()
+    expect(screen.getByText(text)).toBeInTheDocument()
+  })
+
   it("shows only venue time when the viewer is in the venue timezone", async () => {
     vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({
       timeZone: "America/New_York",

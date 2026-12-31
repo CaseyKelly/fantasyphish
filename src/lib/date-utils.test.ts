@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest"
+import { describe, it, expect, vi, afterEach } from "vitest"
 import {
   parseUTCDate,
   formatTimeOfDay,
@@ -95,13 +95,30 @@ describe("getHourInTimezone", () => {
 })
 
 describe("getTimezoneAbbr", () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
   it("returns the abbreviation for a known timezone", () => {
     expect(getTimezoneAbbr("America/New_York")).toBe("ET")
     expect(getTimezoneAbbr("America/Los_Angeles")).toBe("PT")
   })
 
-  it("falls back to the input string for an unknown timezone", () => {
-    expect(getTimezoneAbbr("Europe/Paris")).toBe("Europe/Paris")
+  it("uses Intl's name for any other timezone", () => {
+    expect(getTimezoneAbbr("Asia/Calcutta")).toBe("India Time")
+    expect(getTimezoneAbbr("America/Toronto")).toBe("ET")
+  })
+
+  it("never shows a raw IANA name or a country in brackets", () => {
+    for (const timezone of Intl.supportedValuesOf("timeZone")) {
+      expect(getTimezoneAbbr(timezone)).not.toMatch(/[/_]|\)$/)
+    }
+  })
+
+  it("says local time when Intl can't name the timezone", () => {
+    expect(getTimezoneAbbr("Etc/Unknown")).toBe("local time")
+    vi.spyOn(Intl.DateTimeFormat.prototype, "formatToParts").mockReturnValue([])
+    expect(getTimezoneAbbr("Asia/Calcutta")).toBe("local time")
   })
 })
 

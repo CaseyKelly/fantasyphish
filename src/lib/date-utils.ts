@@ -13,11 +13,25 @@ const TIMEZONE_ABBR: Record<string, string> = {
 }
 
 /**
- * Get timezone abbreviation for a given IANA timezone identifier
- * Falls back to the full timezone string if no abbreviation is found
+ * Get a short, readable name for an IANA timezone: "ET", or what `Intl` calls
+ * it ("India Time"). "local time" when `Intl` can't name it, as in browsers
+ * from before `shortGeneric`. Never the raw identifier.
  */
 export function getTimezoneAbbr(timezone: string): string {
-  return TIMEZONE_ABBR[timezone] || timezone
+  if (TIMEZONE_ABBR[timezone]) return TIMEZONE_ABBR[timezone]
+  try {
+    const name = new Intl.DateTimeFormat("en-US", {
+      timeZone: timezone,
+      timeZoneName: "shortGeneric",
+    })
+      .formatToParts()
+      .find((part) => part.type === "timeZoneName")
+    // Some have a country, "PT (Canada)", which is one bracket too many next to
+    // a time that's already in brackets
+    return name?.value.replace(/ \(.+\)$/, "") ?? "local time"
+  } catch {
+    return "local time"
+  }
 }
 
 /**

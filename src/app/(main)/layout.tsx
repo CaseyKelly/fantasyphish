@@ -22,7 +22,7 @@ export default async function MainLayout({
         Skip to main content
       </a>
       {session && <ImpersonationBanner />}
-      <Navbar />
+      <Navbar initialSession={session} />
       <main
         id="main-content"
         className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1"

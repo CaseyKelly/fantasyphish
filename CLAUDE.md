@@ -294,6 +294,7 @@ Important fields:
 
 - Credentials provider with bcrypt password hashing
 - JWT strategy with session callbacks
+- The `(main)` layout passes its session to `Navbar`, which uses it until the browser has loaded its own, so the first HTML has the right menu. `SessionProvider` gets no initial session: it's in the root layout, and calling `auth()` there would make static pages dynamic
 - Supports user impersonation for admins (stored in token; see Admin)
 - Email verification required before login
 - Username + email stored in session

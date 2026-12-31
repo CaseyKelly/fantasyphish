@@ -24,7 +24,7 @@ vi.mock("next/link", () => ({
   ),
 }))
 vi.mock("next-auth/react", () => ({
-  useSession: vi.fn(() => ({ data: null })),
+  useSession: vi.fn(() => ({ data: null, status: "loading" })),
   signOut: vi.fn(),
 }))
 vi.mock("@/lib/auth", () => ({ auth: vi.fn() }))
@@ -109,11 +109,14 @@ describe("layouts", () => {
       "#main-content"
     )
     expect(screen.getByText("Email Chalupa")).toBeInTheDocument()
+    // The menu goes by the server's session until the browser has its own
+    expect(screen.queryByText("Log In")).toBeNull()
     unmount()
 
     authMock.mockResolvedValueOnce(null as never)
     render(await MainLayout({ children: <p>page</p> }))
     expect(screen.queryByText("Email Chalupa")).toBeNull()
+    expect(screen.getByText("Log In")).toBeInTheDocument()
   })
 
   it("picks layout passes children through", () => {
