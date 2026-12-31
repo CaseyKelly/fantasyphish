@@ -8,6 +8,7 @@ import {
   matchPick,
   parseSetlist,
   setlistView,
+  songMatcher,
   songsInPlayOrder,
   type SetlistSongRef,
 } from "./setlist-matching"
@@ -149,6 +150,16 @@ describe("isSameSong", () => {
   it("ignores case, punctuation and spacing", () => {
     expect(isSameSong("Mike's Song", "mikes  song")).toBe(true)
     expect(isSameSong("Tweezer", "Tweezer Reprise")).toBe(false)
+  })
+})
+
+describe("songMatcher", () => {
+  it("matches any of the names by the same rule as isSameSong", () => {
+    const isPlayed = songMatcher(["Mike's Song", "Tweezer"])
+    expect(isPlayed("mikes  song")).toBe(true)
+    expect(isPlayed("TWEEZER")).toBe(true)
+    expect(isPlayed("Tweezer Reprise")).toBe(false)
+    expect(songMatcher([])("Tweezer")).toBe(false)
   })
 })
 

@@ -166,6 +166,7 @@ All external setlist/show data comes from phish.net v5 API:
 Which setlist song each pick matches (terms are defined in `CONTEXT.md`). Scoring and the results page both go through here, so a pick's points and where the page shows it always agree:
 
 - `isSameSong()` - Two names are the same song apart from case, punctuation and spacing (`normalizeSongName()`); picks never match on slug or phish.net id
+- `songMatcher(names)` - Returns a function that says whether a song is one of these, by the same rule. For checking many songs at once
 - `songsInPlayOrder()` - A setlist's songs by set (the numbered sets, then each encore in turn), then position
 - `hasEncore()` - Whether a setlist has an encore song yet, which decides how long a show waits to become final (see Show State). An encore is phish.net's set `e` or a later one (`e2`, `e3`), and a song in any of them is in an encore pick's slot. Never work out what a set label means anywhere else
 - `matchPick()` - Where a pick was played: its slot when it landed there (the first song of the picked set, or any encore), else its first play, else null
@@ -250,7 +251,7 @@ Which show and which tour the app is about right now (terms are defined in `CONT
 Which songs were played earlier in a show's run (terms are defined in `CONTEXT.md`). Phish almost never repeats a song within a run, so the picker dims these and says "played this run" in place of "played X shows ago". Players can still pick them, and nothing that saves picks checks this.
 
 - `earlierInRun(showId, shows)` - Pure: the shows before this one in its run. Pass every show, not just the tour's, because phish.net files one-off shows from different years under one "Not Part of a Tour" tour, and only the shows between them set those runs apart
-- `loadPlayedThisRun(showId)` - Loads the run's saved setlists and returns a function that says whether a song was in one, by name (`normalizeSongName()`). If that fails it marks nothing, so a hint can't break the picker
+- `loadPlayedThisRun(showId)` - Loads the run's saved setlists and returns a function that says whether a song was in one, by name (`songMatcher()`). If that fails it marks nothing, so a hint can't break the picker
 - `getPickerSongs(showId)` puts the answer on each song as `playedThisRun`, for all three pickers. The guest picker passes its show as `/api/songs?showId=`
 
 ### Invite Line (`src/lib/invitePrompt.ts`)

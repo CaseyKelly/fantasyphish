@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma"
 import { withRetry } from "@/lib/db-retry"
-import { normalizeSongName } from "@/lib/phishnet"
+import { songMatcher } from "@/lib/setlist-matching"
 import { songsIn } from "@/lib/show-state"
 
 // Which songs were played earlier in a show's run (terms are defined in
@@ -33,7 +33,7 @@ export function earlierInRun(showId: string, shows: RunShow[]): RunShow[] {
 }
 
 /** The names in the saved setlists of the shows before this one in its run. */
-async function namesPlayedThisRun(showId: string): Promise<Set<string>> {
+async function namesPlayedThisRun(showId: string): Promise<string[]> {
   const shows = await withRetry(
     () =>
       prisma.show.findMany({
@@ -42,7 +42,7 @@ async function namesPlayedThisRun(showId: string): Promise<Set<string>> {
     { operationName: "find shows for the run" }
   )
   const earlier = earlierInRun(showId, shows)
-  if (earlier.length === 0) return new Set()
+  if (earlier.length === 0) return []
 
   const played = await withRetry(
     () =>
@@ -52,11 +52,7 @@ async function namesPlayedThisRun(showId: string): Promise<Set<string>> {
       }),
     { operationName: "find setlists for the run" }
   )
-  return new Set(
-    played
-      .flatMap((s) => songsIn(s.setlistJson))
-      .map((s) => normalizeSongName(s.song))
-  )
+  return played.flatMap((s) => songsIn(s.setlistJson)).map((s) => s.song)
 }
 
 /**
@@ -70,8 +66,7 @@ export async function loadPlayedThisRun(
   if (!showId) return () => false
 
   try {
-    const names = await namesPlayedThisRun(showId)
-    return (songName) => names.has(normalizeSongName(songName))
+    return songMatcher(await namesPlayedThisRun(showId))
   } catch (error) {
     console.error("Error finding songs played this run:", error)
     return () => false

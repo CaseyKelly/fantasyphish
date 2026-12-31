@@ -66,6 +66,15 @@ export function isSameSong(a: string, b: string): boolean {
 }
 
 /**
+ * Returns whether a song is one of these, by the same rule as `isSameSong()`.
+ * For checking a lot of songs at once.
+ */
+export function songMatcher(names: string[]): (songName: string) => boolean {
+  const normalized = new Set(names.map(normalizeSongName))
+  return (songName) => normalized.has(normalizeSongName(songName))
+}
+
+/**
  * A setlist's songs in the order they were played: by set, encores after the
  * numbered sets, then position.
  */
