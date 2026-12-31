@@ -5,9 +5,9 @@ import { PickOutcomeMark } from "./PickOutcomeMark"
 import type { PickOutcome } from "@/lib/pick-view"
 
 /** What a screen reader hears, and what a sighted player reads. */
-function mark(outcome: PickOutcome, points: number) {
+function mark(outcome: PickOutcome, points: number, hasSlot = false) {
   const { container } = render(
-    <PickOutcomeMark outcome={outcome} points={points} />
+    <PickOutcomeMark outcome={outcome} points={points} hasSlot={hasSlot} />
   )
   const spoken = container.querySelector(".sr-only")?.textContent
   const shown = [...container.querySelectorAll('[aria-hidden="true"]')]
@@ -39,6 +39,14 @@ describe("PickOutcomeMark", () => {
     expect(mark("slotHit", 3)).toEqual({
       spoken: "Slot hit, 3 points",
       shown: "+3",
+    })
+    expect(mark("slotHit", 3, true).spoken).toBe("Slot hit, 3 points")
+  })
+
+  it("sets an opener or encore pick played outside its slot apart", () => {
+    expect(mark("played", 1, true)).toEqual({
+      spoken: "Played elsewhere, 1 point",
+      shown: "+1",
     })
   })
 })

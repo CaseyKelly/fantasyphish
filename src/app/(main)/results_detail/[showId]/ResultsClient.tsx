@@ -23,6 +23,9 @@ const SONG_CLASS: Record<PickOutcome, string> = {
   slotHit: "text-green-400 font-semibold",
 }
 
+// An opener or encore pick's song name when it was played outside its slot
+const PLAYED_ELSEWHERE_SONG_CLASS = "text-yellow-400 font-semibold"
+
 const LINK_CLASS = "font-medium text-[#d64545] hover:underline"
 
 interface ResultsClientProps {
@@ -124,13 +127,25 @@ export default function ResultsClient({
     }
   }
 
-  const renderPickRow = (row: PickRow) => (
+  const renderPickRow = (row: PickRow, hasSlot: boolean) => (
     <div
       key={row.id}
       className="flex items-center justify-between gap-3 py-2 border-b-2 border-[#4a6b7d]/40"
     >
-      <span className={SONG_CLASS[row.outcome]}>{row.songName}</span>
-      <PickOutcomeMark outcome={row.outcome} points={row.points} />
+      <span
+        className={
+          hasSlot && row.outcome === "played"
+            ? PLAYED_ELSEWHERE_SONG_CLASS
+            : SONG_CLASS[row.outcome]
+        }
+      >
+        {row.songName}
+      </span>
+      <PickOutcomeMark
+        outcome={row.outcome}
+        points={row.points}
+        hasSlot={hasSlot}
+      />
     </div>
   )
 
@@ -300,7 +315,9 @@ export default function ResultsClient({
                                 {pickInfo.pickType}
                               </span>
                               {pickInfo.points > 0 && (
-                                <span className="ml-auto text-green-400 font-semibold text-sm">
+                                <span
+                                  className={`ml-auto font-semibold text-sm ${pickInfo.isCorrectPosition ? "text-green-400" : "text-yellow-400"}`}
+                                >
                                   +{pickInfo.points}
                                 </span>
                               )}
@@ -352,7 +369,7 @@ export default function ResultsClient({
                   <h3 className="text-sm font-semibold text-slate-400 uppercase mb-2">
                     {row.label} ({POINTS.OPENER} pts)
                   </h3>
-                  {renderPickRow(row)}
+                  {renderPickRow(row, true)}
                 </div>
               ))}
 
@@ -361,7 +378,7 @@ export default function ResultsClient({
                 <h3 className="text-sm font-semibold text-slate-400 uppercase mb-2">
                   Encore ({POINTS.ENCORE} pts)
                 </h3>
-                {pickView.encore && renderPickRow(pickView.encore)}
+                {pickView.encore && renderPickRow(pickView.encore, true)}
               </div>
 
               {/* Regular Picks */}
@@ -370,7 +387,7 @@ export default function ResultsClient({
                   Regular Picks (1 pt each)
                 </h3>
                 <div className="space-y-2">
-                  {pickView.regulars.map(renderPickRow)}
+                  {pickView.regulars.map((row) => renderPickRow(row, false))}
                 </div>
               </div>
             </>

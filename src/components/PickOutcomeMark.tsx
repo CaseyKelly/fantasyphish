@@ -16,6 +16,14 @@ const MARK: Record<
   slotHit: { ...PLAYED, name: "Slot hit" },
 }
 
+// An opener or encore pick played outside its slot: yellow, so it doesn't
+// read as the slot hit it missed out on
+const PLAYED_ELSEWHERE = {
+  icon: Check,
+  color: "text-yellow-400",
+  name: "Played elsewhere",
+}
+
 function pointsText(points: number): string {
   return `${points} ${points === 1 ? "point" : "points"}`
 }
@@ -24,11 +32,18 @@ function pointsText(points: number): string {
 export function PickOutcomeMark({
   outcome,
   points,
+  hasSlot = false,
 }: {
   outcome: PickOutcome
   points: number
+  /** Whether it's an opener or encore pick */
+  hasSlot?: boolean
 }) {
-  const { icon: Icon, color, name } = MARK[outcome]
+  const {
+    icon: Icon,
+    color,
+    name,
+  } = hasSlot && outcome === "played" ? PLAYED_ELSEWHERE : MARK[outcome]
   const label = outcome === "pending" ? name : `${name}, ${pointsText(points)}`
 
   return (
