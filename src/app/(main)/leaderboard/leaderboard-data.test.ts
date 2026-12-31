@@ -58,6 +58,7 @@ describe("loadLeaderboard", () => {
         status: "ACTIVE",
         podiumAwarded: false,
         isNyeRun: false,
+        hotDogPodium: true,
         nextShow: null,
       },
       tourStandings: [entry("tour")],
@@ -130,6 +131,23 @@ describe("loadLeaderboard", () => {
       db.tour.findUnique.mockResolvedValue(tour(status))
       const data = await loadLeaderboard("t1", NOW)
       expect(data?.tour.podiumAwarded).toBe(false)
+    }
+  )
+
+  it.each([
+    ["COMPLETED", "2025-07-01", true],
+    ["CLOSED", "2025-07-01", false],
+    // The New Year's run
+    ["CLOSED", "2026-12-30", true],
+  ])(
+    "decides whether a %s tour from %s gets the hot dog podium: %s",
+    async (status, startDate, hotDogPodium) => {
+      db.tour.findUnique.mockResolvedValue({
+        ...tour(status),
+        startDate: new Date(`${startDate}T00:00:00Z`),
+      })
+      const data = await loadLeaderboard("t1", NOW)
+      expect(data?.tour.hotDogPodium).toBe(hotDogPodium)
     }
   )
 

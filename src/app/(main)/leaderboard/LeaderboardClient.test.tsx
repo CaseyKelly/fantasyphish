@@ -91,6 +91,7 @@ const tour = (
   status,
   podiumAwarded: status === "COMPLETED" || status === "CLOSED",
   isNyeRun: false,
+  hotDogPodium: status !== "CLOSED",
   nextShow:
     status === "ACTIVE"
       ? {
@@ -131,6 +132,13 @@ function renderClient(
     />
   )
 }
+
+// First place rides up front, so the hot dog's names run 3-2-1
+const HOT_DOG_ORDER = ["3rd", "2nd", "1st"]
+const podiumOrder = () =>
+  within(screen.getByRole("region", { name: "Leaderboard podium" }))
+    .getAllByRole("link")
+    .map((link) => link.getAttribute("aria-label")?.slice(0, 3))
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -200,7 +208,7 @@ describe("LeaderboardClient — tour view", () => {
     ]
     renderClient(
       leaderboard({
-        tour: tour("COMPLETED", { endDate: null }),
+        tour: tour("CLOSED", { endDate: null }),
         tourStandings: standings,
         tourPodium: standings.slice(0, 3),
       })
@@ -229,7 +237,7 @@ describe("LeaderboardClient — tour view", () => {
     expect(places).toEqual(["1st", "2nd"])
   })
 
-  it("uses the 2-1-3 arrangement when all three spots are filled", () => {
+  it("uses the 2-1-3 arrangement for a past tour with all three spots filled", () => {
     const standings = [
       entry("alice", 1, 20),
       entry("bob", 2, 15),
@@ -424,9 +432,7 @@ describe("LeaderboardClient — this show view", () => {
       { currentUserId: "alice" }
     )
     expect(screen.getByText("Final Results")).toBeInTheDocument()
-    expect(
-      screen.getByRole("region", { name: "Leaderboard podium" })
-    ).toBeInTheDocument()
+    expect(podiumOrder()).toEqual(HOT_DOG_ORDER)
     expect(screen.getByText("3 of 13 picks correct")).toBeInTheDocument()
     // In "Your Rank" and in the collapsed per-show detail
     expect(screen.getAllByText("7 pts").length).toBeGreaterThan(0)
@@ -471,12 +477,6 @@ describe("LeaderboardClient — New Year's run", () => {
     entry("bob", 2, 15),
     entry("carol", 3, 10),
   ]
-  // First place rides up front, so the hot dog's names run 3-2-1
-  const HOT_DOG_ORDER = ["3rd", "2nd", "1st"]
-  const podiumOrder = () =>
-    within(screen.getByRole("region", { name: "Leaderboard podium" }))
-      .getAllByRole("link")
-      .map((link) => link.getAttribute("aria-label")?.slice(0, 3))
 
   it("hangs the 100 shows banner and seats the show's podium on the hot dog", () => {
     renderClient(
@@ -499,10 +499,10 @@ describe("LeaderboardClient — New Year's run", () => {
     expect(screen.getByText("New Year's Eve")).toBeInTheDocument()
   })
 
-  it("seats the run's final podium on the hot dog too", () => {
+  it("keeps the run's podium on the hot dog once it's a past tour", () => {
     renderClient(
       leaderboard({
-        tour: tour("COMPLETED", { isNyeRun: true }),
+        tour: tour("CLOSED", { isNyeRun: true, hotDogPodium: true }),
         tourStandings: standings,
         tourPodium: standings,
       })
@@ -511,7 +511,7 @@ describe("LeaderboardClient — New Year's run", () => {
     expect(screen.queryByText("New Year's Eve")).toBeNull()
   })
 
-  it("leaves other tours as they were", () => {
+  it("seats another tour's final podium on the hot dog, without the banner", () => {
     renderClient(
       leaderboard({
         tour: tour("COMPLETED"),
@@ -520,6 +520,6 @@ describe("LeaderboardClient — New Year's run", () => {
       })
     )
     expect(banner()).toBeNull()
-    expect(podiumOrder()).toEqual(["2nd", "1st", "3rd"])
+    expect(podiumOrder()).toEqual(HOT_DOG_ORDER)
   })
 })

@@ -154,7 +154,10 @@ const PODIUM_SPOT_STYLES = {
   },
 } as const
 
-/** Draws a podium the server worked out (everyone ranked 1 to 3). */
+/**
+ * A past tour's podium: draws the one the server worked out (everyone ranked
+ * 1 to 3).
+ */
 function Podium({ podium }: { podium: LeaderboardEntry[] }) {
   const groups = podiumGroups(podium)
 
@@ -873,15 +876,12 @@ export default function LeaderboardClient({
           )}
 
           {hasShowScores
-            ? showLeaderboard.length >= 3 &&
-              (isNyeRun ? (
+            ? showLeaderboard.length >= 3 && (
                 <HotDogPodium
                   podium={showPodium}
                   newYear={currentShow.newYear}
                 />
-              ) : (
-                <Podium podium={showPodium} />
-              ))
+              )
             : currentShow.status !== "final" && <WaitingForScores />}
 
           {currentUserShowEntry && (
@@ -981,7 +981,7 @@ export default function LeaderboardClient({
           {/* Podium Display for Completed Tours */}
           {podiumAwarded &&
             tourLeaderboard.length >= 3 &&
-            (isNyeRun ? (
+            (tour?.hotDogPodium ? (
               <HotDogPodium podium={tourPodium} />
             ) : (
               <Podium podium={tourPodium} />
