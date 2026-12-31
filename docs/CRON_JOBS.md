@@ -320,7 +320,7 @@ npx tsx scripts/sync-tours.ts 2024
 curl -X POST http://localhost:3000/api/sync-song-stats \
   -H "Authorization: Bearer YOUR_CRON_SECRET"
 
-# Test standalone script (doesn't recount recentTimesPlayed)
+# Run the same job from a script
 npx tsx scripts/sync-song-stats.ts
 ```
 

@@ -63,15 +63,15 @@ async function fetchSongs(): Promise<PhishNetSong[]> {
 async function countRecentPlays(now: Date): Promise<Map<string, number>> {
   const counts = new Map<string, number>()
   const thisYear = now.getUTCFullYear()
+  const years = Array.from({ length: RECENT_YEARS }, (_, i) => thisYear - i)
+  const songs = (await Promise.all(years.map(getSetlistSongsByYear))).flat()
 
-  for (let year = thisYear - RECENT_YEARS + 1; year <= thisYear; year++) {
-    const plays = new Set<string>()
-    for (const { showid, slug } of await getSetlistSongsByYear(year)) {
-      const play = `${showid}:${slug}`
-      if (plays.has(play)) continue
-      plays.add(play)
-      counts.set(slug, (counts.get(slug) ?? 0) + 1)
-    }
+  const plays = new Set<string>()
+  for (const { showid, slug } of songs) {
+    const play = `${showid}:${slug}`
+    if (plays.has(play)) continue
+    plays.add(play)
+    counts.set(slug, (counts.get(slug) ?? 0) + 1)
   }
 
   return counts
