@@ -330,7 +330,7 @@ Product analytics go to PostHog. Page views, clicks and session recordings are a
 - Off unless `NEXT_PUBLIC_META_PIXEL_ID` is set. Set it only for Vercel's Production environment
 - Only `analytics.ts` calls it. `track()` passes on the events in `PIXEL_EVENTS` by name, without their properties: `picks_started` (`PicksStarted`), `picks_saved` (`PicksSaved`) and `signed_up` (`CompleteRegistration`). `<Analytics />` sends a page view per page
 - Never send it an email, name or player id, and keep `autoConfig` and `disablePushState` as they are, or it sends clicks, page details and page views by itself. Automatic advanced matching, which reads emails from forms, has to stay off in Meta's Events Manager
-- Sends nothing while impersonating, with Do Not Track or Global Privacy Control on, or while the page's address or referrer holds a `token`, since it sends both unredacted
+- Sends nothing while impersonating, with Do Not Track or Global Privacy Control on, before the session is known, or while the page's address or referrer holds a `token` or a player's name (`/user/[username]`), since it sends both unredacted. A new page with a name in its address needs the same
 
 ### Inbound Email (`src/lib/inbound-email.ts`)
 

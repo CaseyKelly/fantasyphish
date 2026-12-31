@@ -9,9 +9,13 @@
 const SCRIPT_URL = "https://connect.facebook.net/en_US/fbevents.js"
 
 /** The names Meta knows these by. CompleteRegistration is one of its own */
-const STANDARD_EVENTS = ["PageView", "CompleteRegistration"] as const
-type StandardEvent = (typeof STANDARD_EVENTS)[number]
-export type PixelEvent = StandardEvent | "PicksStarted" | "PicksSaved"
+const STANDARD_EVENTS = new Set<PixelEvent>([
+  "PageView",
+  "CompleteRegistration",
+])
+
+export type PixelEvent =
+  "PageView" | "CompleteRegistration" | "PicksStarted" | "PicksSaved"
 
 interface Fbq {
   (...args: unknown[]): void
@@ -40,12 +44,20 @@ function optedOut(): boolean {
 
 /**
  * The pixel sends the page's address and the one before it, and has no way to
- * redact them, so it stays quiet while either holds a one-time token.
+ * redact them, so it stays quiet while either holds a one-time token or a
+ * player's name, as profile pages do.
  */
-function addressHasToken(): boolean {
-  return [window.location.href, document.referrer].some((url) =>
-    /[?&]token=/.test(url)
-  )
+function addressIsPrivate(): boolean {
+  return [window.location.href, document.referrer].some((address) => {
+    if (!address) return false
+    const { pathname, searchParams } = new URL(address)
+    return (
+      searchParams.has("token") ||
+      [pathname, ...searchParams.values()].some((part) =>
+        part.includes("/user/")
+      )
+    )
+  })
 }
 
 /** Meta's own loader: calls queue up until the script arrives */
@@ -78,7 +90,10 @@ function load(pixelId: string): Fbq {
 export function sendToPixel(event: PixelEvent): void {
   const pixelId = process.env.NEXT_PUBLIC_META_PIXEL_ID
   if (!pixelId || typeof window === "undefined") return
-  if (optedOut() || addressHasToken()) return
-  const standard = (STANDARD_EVENTS as readonly string[]).includes(event)
-  load(pixelId)(standard ? "trackSingle" : "trackSingleCustom", pixelId, event)
+  if (optedOut() || addressIsPrivate()) return
+  load(pixelId)(
+    STANDARD_EVENTS.has(event) ? "trackSingle" : "trackSingleCustom",
+    pixelId,
+    event
+  )
 }

@@ -127,6 +127,7 @@ describe("events", () => {
 
 describe("the Meta Pixel", () => {
   it("hears about page views, picks and signups, by name only", () => {
+    analytics.startAnalytics(SIGNED_OUT)
     analytics.trackPixelPageView()
     analytics.track("picks_started", {
       show_id: "s1",
@@ -142,6 +143,12 @@ describe("the Meta Pixel", () => {
       ["PicksSaved"],
       ["CompleteRegistration"],
     ])
+  })
+
+  it("hears nothing until the session is known", () => {
+    analytics.trackPixelPageView()
+    analytics.track("signed_up", { with_picks: true })
+    expect(sendToPixel).not.toHaveBeenCalled()
   })
 
   it("hears nothing while impersonating", () => {

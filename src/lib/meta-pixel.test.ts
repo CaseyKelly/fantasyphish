@@ -64,6 +64,27 @@ describe("sendToPixel", () => {
       "a token in the referrer",
       () => setReferrer("https://fp.test/reset-password?a=1&token=secret"),
     ],
+    [
+      "a token whose name is encoded",
+      () => window.history.replaceState(null, "", "/verify?%74oken=secret"),
+    ],
+    [
+      "a player's profile in the address",
+      () => window.history.replaceState(null, "", "/user/someone"),
+    ],
+    [
+      "a player's profile in the referrer",
+      () => setReferrer("https://fp.test/user/someone"),
+    ],
+    [
+      "a profile to come back to after signing in",
+      () =>
+        window.history.replaceState(
+          null,
+          "",
+          "/login?callbackUrl=%2Fuser%2Fsomeone"
+        ),
+    ],
     ["no window", () => vi.stubGlobal("window", undefined)],
   ])("sends nothing with %s", (_, arrange) => {
     arrange()
