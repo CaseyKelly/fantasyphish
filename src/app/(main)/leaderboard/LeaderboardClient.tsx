@@ -22,6 +22,7 @@ import { parseUTCDate } from "@/lib/date-utils"
 import { useRefetchOnReturn } from "@/hooks/useRefetchOnReturn"
 import { TOTAL_PICKS } from "@/lib/pick-rules"
 import {
+  isPlayedElsewhere,
   pickRows,
   type PickOutcome,
   type PickRow,
@@ -250,7 +251,7 @@ function formatPoints(points: number): string {
   return `${points} ${points === 1 ? "pt" : "pts"}`
 }
 
-// A pick's chip: green once it has earned points
+// A pick's chip: green once it has earned its full points
 const PICK_CHIP_CLASS: Record<PickOutcome, string> = {
   pending: "bg-[#4a6b7d]/30 text-slate-400 border-2 border-[#4a6b7d]/40",
   missed: "bg-[#4a6b7d]/30 text-slate-400 border-2 border-[#4a6b7d]/40",
@@ -258,13 +259,32 @@ const PICK_CHIP_CLASS: Record<PickOutcome, string> = {
   slotHit: "bg-green-500/20 text-green-400 border-2 border-green-500/30",
 }
 
-function PickChip({ row }: { row: PickRow }) {
+// An opener or encore pick's chip when it was played outside its slot
+const PLAYED_ELSEWHERE_CHIP_CLASS =
+  "bg-yellow-500/20 text-yellow-400 border-2 border-yellow-500/30"
+
+function PickChip({
+  row,
+  hasSlot = false,
+}: {
+  row: PickRow
+  /** Whether it's an opener or encore pick */
+  hasSlot?: boolean
+}) {
+  const chipClass = isPlayedElsewhere(row.outcome, hasSlot)
+    ? PLAYED_ELSEWHERE_CHIP_CLASS
+    : PICK_CHIP_CLASS[row.outcome]
+
   return (
     <div
-      className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-xs ${PICK_CHIP_CLASS[row.outcome]}`}
+      className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-xs ${chipClass}`}
     >
       <span>{row.songName}</span>
-      <PickOutcomeMark outcome={row.outcome} points={row.points} />
+      <PickOutcomeMark
+        outcome={row.outcome}
+        points={row.points}
+        hasSlot={hasSlot}
+      />
     </div>
   )
 }
@@ -322,7 +342,7 @@ function ShowPickDetail({
               <div className="text-xs font-medium text-slate-500 mb-1">
                 {row.label}
               </div>
-              <PickChip row={row} />
+              <PickChip row={row} hasSlot />
             </div>
           ))}
 
@@ -344,7 +364,7 @@ function ShowPickDetail({
               <div className="text-xs font-medium text-slate-500 mb-1">
                 {pickView.encore.label}
               </div>
-              <PickChip row={pickView.encore} />
+              <PickChip row={pickView.encore} hasSlot />
             </div>
           )}
         </div>

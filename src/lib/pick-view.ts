@@ -98,6 +98,17 @@ function pickOutcome(pick: ViewablePick): PickOutcome {
   return isSlotHit(pick) ? "slotHit" : "played"
 }
 
+/**
+ * Whether an opener or encore pick (`hasSlot`) was played outside its slot,
+ * for the regular point. A regular pick has no slot to miss.
+ */
+export function isPlayedElsewhere(
+  outcome: PickOutcome,
+  hasSlot: boolean
+): boolean {
+  return hasSlot && outcome === "played"
+}
+
 /** Every pick in a view: openers, then the encore, then regular picks. */
 export function pickRows(view: PickView): PickRow[] {
   return [

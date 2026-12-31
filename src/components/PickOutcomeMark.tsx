@@ -1,5 +1,5 @@
 import { Check, Circle, X } from "lucide-react"
-import type { PickOutcome } from "@/lib/pick-view"
+import { isPlayedElsewhere, type PickOutcome } from "@/lib/pick-view"
 
 // How a pick's outcome looks on every page that draws picks (terms are
 // defined in CONTEXT.md). Pages lay out the pick; this is the mark after it.
@@ -16,6 +16,14 @@ const MARK: Record<
   slotHit: { ...PLAYED, name: "Slot hit" },
 }
 
+// An opener or encore pick played outside its slot: yellow, so it doesn't
+// read as the slot hit it missed out on
+const PLAYED_ELSEWHERE = {
+  icon: Check,
+  color: "text-yellow-400",
+  name: "Played elsewhere",
+}
+
 function pointsText(points: number): string {
   return `${points} ${points === 1 ? "point" : "points"}`
 }
@@ -24,11 +32,18 @@ function pointsText(points: number): string {
 export function PickOutcomeMark({
   outcome,
   points,
+  hasSlot = false,
 }: {
   outcome: PickOutcome
   points: number
+  /** Whether it's an opener or encore pick */
+  hasSlot?: boolean
 }) {
-  const { icon: Icon, color, name } = MARK[outcome]
+  const {
+    icon: Icon,
+    color,
+    name,
+  } = isPlayedElsewhere(outcome, hasSlot) ? PLAYED_ELSEWHERE : MARK[outcome]
   const label = outcome === "pending" ? name : `${name}, ${pointsText(points)}`
 
   return (
