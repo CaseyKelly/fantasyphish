@@ -37,6 +37,7 @@ function songs(
 
 beforeEach(() => {
   resetPrismaMock(db)
+  db.song.updateMany.mockResolvedValue({ count: 0 })
   vi.useFakeTimers({ toFake: ["Date"] })
   vi.setSystemTime(new Date("2026-12-31T07:00:00Z"))
   fetchMock.mockReset()
@@ -236,6 +237,42 @@ describe("syncSongStats", () => {
       errors: 0,
       total: 0,
       recentlyPlayed: 1,
+    })
+  })
+
+  describe("songs phish.net no longer lists", () => {
+    const listed = {
+      song: "Dancing in Midair",
+      slug: "dancing-in-midair",
+      artist: "Phish",
+      last_played: "2026-01-29",
+      times_played: 1,
+      gap: 41,
+    }
+    const gapUpdates = () =>
+      db.song.updateMany.mock.calls
+        .map(([args]) => args)
+        .filter(({ data }) => "gap" in data)
+
+    it("clears their gap, which would never be updated again", async () => {
+      db.song.updateMany.mockResolvedValue({ count: 1 })
+      songs([listed])
+      await syncSongStats()
+      expect(gapUpdates()).toEqual([
+        {
+          where: { slug: { notIn: ["dancing-in-midair"] }, gap: { not: null } },
+          data: { gap: null },
+        },
+      ])
+      expect(console.log).toHaveBeenCalledWith(
+        "[Sync Song Stats] Cleared the gap of 1 song(s) phish.net no longer lists"
+      )
+    })
+
+    it("keeps every gap when phish.net returns no songs at all", async () => {
+      songs([])
+      await syncSongStats()
+      expect(gapUpdates()).toEqual([])
     })
   })
 

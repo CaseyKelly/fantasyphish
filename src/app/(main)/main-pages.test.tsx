@@ -89,6 +89,8 @@ function pickerProps() {
 beforeEach(() => {
   vi.clearAllMocks()
   resetPrismaMock(db)
+  db.show.findMany.mockResolvedValue([])
+  db.song.findMany.mockResolvedValue([])
   vi.stubGlobal("fetch", fetchMock)
   fetchMock.mockReturnValue(new Promise(() => {}))
   vi.spyOn(console, "error").mockImplementation(() => {})
@@ -172,7 +174,9 @@ describe("/picks", () => {
 
     const props = pickerProps()
     expect(props.show).toMatchObject({ id: "s1", setCount: 3 })
-    expect(props.songs).toEqual([{ id: "song-1", name: "Tweezer" }])
+    expect(props.songs).toEqual([
+      { id: "song-1", name: "Tweezer", playedThisRun: false },
+    ])
     expect(props.show.status).toBe("open")
     expect(props.show.tour.name).toBe("NYE Run")
     expect(screen.getByText("your profile")).toHaveAttribute(

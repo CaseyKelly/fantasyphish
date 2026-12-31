@@ -1,9 +1,12 @@
-import { NextResponse } from "next/server"
+import { NextRequest, NextResponse } from "next/server"
 import { getPickerSongs } from "@/lib/picker-songs"
 
-export async function GET() {
+/** The guest picker's songs, for the show in `?showId=`. */
+export async function GET(request: NextRequest) {
   try {
-    const songs = await getPickerSongs()
+    const songs = await getPickerSongs(
+      request.nextUrl.searchParams.get("showId")
+    )
     return NextResponse.json({ songs })
   } catch (error) {
     console.error("Error fetching songs:", error)

@@ -27,6 +27,7 @@ import { InviteFriendsModal } from "@/components/InviteFriendsModal"
 import { ShowStatusHeading } from "@/components/ShowStatusHeading"
 import { useShowStatus } from "@/hooks/useShowStatus"
 import type { ClientShow } from "@/lib/client-show"
+import type { PickerSong } from "@/lib/picker-songs"
 import { laterStatus, type ShowStatus } from "@/lib/show-state"
 import {
   getTimezoneAbbr,
@@ -65,14 +66,12 @@ import {
   TOTAL_PICKS,
 } from "@/lib/pick-rules"
 
-interface Song {
-  id: string
-  name: string
-  slug: string
-  artist: string
-  timesPlayed: number
-  gap: number | null
-  lastPlayed: Date | null
+/** When a song was last played, for its row; null when we don't know. */
+function lastPlayedLabel(song: PickerSong): string | null {
+  if (song.playedThisRun) return "played this run"
+  if (song.gap === null) return null
+  const showsAgo = song.gap + 1
+  return `played ${showsAgo} ${showsAgo === 1 ? "show" : "shows"} ago`
 }
 
 // A pick being made or edited. How a saved pick is doing is the pick view
@@ -125,7 +124,7 @@ function buildOpenerPicks(
 
 interface SongPickerProps {
   show: ClientShow
-  songs: Song[]
+  songs: PickerSong[]
   existingPicks?: Pick[]
   /** How the saved picks are doing, for the locked panel */
   pickView?: PickView
@@ -420,7 +419,7 @@ export function SongPicker({
     })
   }, [pickedCount, show.id, guestMode, setCount, regularCount])
 
-  const handleSelectSong = (song: Song, slot: Slot) => {
+  const handleSelectSong = (song: PickerSong, slot: Slot) => {
     if (isLocked) return
 
     if (!trackedStartRef.current) {
@@ -625,6 +624,7 @@ export function SongPicker({
         filteredSongs.map((song) => {
           const isSelected = selectedSongIds.has(song.id)
           const isDisabled = isSelected || isLocked
+          const label = lastPlayedLabel(song)
 
           return (
             <button
@@ -635,7 +635,9 @@ export function SongPicker({
               className={`w-full text-left px-3 py-2 rounded-lg transition-all ${
                 isSelected
                   ? "bg-[#1e3340]/60 text-gray-500 cursor-not-allowed"
-                  : "hover:bg-[#4a6b7d]/50 focus:bg-[#4a6b7d]/50 focus:outline-none focus:ring-2 focus:ring-[#c23a3a]/50 text-white"
+                  : `hover:bg-[#4a6b7d]/50 focus:bg-[#4a6b7d]/50 focus:outline-none focus:ring-2 focus:ring-[#c23a3a]/50 ${
+                      song.playedThisRun ? "text-white/70" : "text-white"
+                    }`
               }`}
             >
               <div className="flex items-center justify-between gap-2">
@@ -643,17 +645,15 @@ export function SongPicker({
                   {song.name}
                 </p>
                 <div className="flex items-center gap-2 flex-shrink-0">
-                  {song.gap !== null &&
-                    song.gap !== undefined &&
-                    (() => {
-                      const showsAgo = song.gap + 1
-                      return (
-                        <span className="text-xs text-gray-400 whitespace-nowrap">
-                          played {showsAgo} {showsAgo === 1 ? "show" : "shows"}{" "}
-                          ago
-                        </span>
-                      )
-                    })()}
+                  {label && (
+                    <span
+                      className={`text-xs whitespace-nowrap ${
+                        song.playedThisRun && !isSelected ? "" : "text-gray-400"
+                      }`}
+                    >
+                      {label}
+                    </span>
+                  )}
                   {isSelected && (
                     <Check
                       aria-hidden="true"

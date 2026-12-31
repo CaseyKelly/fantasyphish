@@ -84,11 +84,19 @@ _Avoid_: Active tour (that's a status)
 A closed tour with at least one counted submission. The history page lists these.
 _Avoid_: Old tour, archived tour
 
+**Run**:
+Shows in a row at one venue on one tour. Days off don't end a run; a show at another venue does.
+_Avoid_: Stand, residency
+
 ### Picks
 
 **Submission**:
 One player's picks for one show. A player has at most one per show, and saving again before the show locks replaces the whole thing.
 _Avoid_: Entry, lineup
+
+**Played this run**:
+A song in the saved setlist of an earlier show in the same run. Phish almost never repeats one, so the picker dims it, but it can still be picked.
+_Avoid_: Repeat, used, unavailable
 
 ### Scoring
 

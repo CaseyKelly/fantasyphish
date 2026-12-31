@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma"
 import { withRetry } from "@/lib/db-retry"
 import { toClientShow, type ClientShow } from "@/lib/client-show"
-import { getPickerSongs } from "@/lib/picker-songs"
+import { getPickerSongs, type PickerSong } from "@/lib/picker-songs"
 import { pickView, type PickView } from "@/lib/pick-view"
 
 /**
@@ -20,7 +20,7 @@ export interface PickerData {
   }>
   /** How those picks are doing, for the locked panel */
   pickView?: PickView
-  songs: Awaited<ReturnType<typeof getPickerSongs>>
+  songs: PickerSong[]
   notificationsEnabled: boolean
 }
 
@@ -68,7 +68,7 @@ export async function loadPicker(
 ): Promise<PickerData | null> {
   const [show, songs, notificationsEnabled] = await Promise.all([
     getShow(showId, userId),
-    getPickerSongs(),
+    getPickerSongs(showId),
     hasNotificationsEnabled(userId),
   ])
   if (!show) return null

@@ -61,6 +61,7 @@ const songs = Array.from({ length: 15 }, (_, i) => ({
   timesPlayed: 10,
   gap: i === 0 ? 0 : i === 1 ? null : i,
   lastPlayed: null,
+  playedThisRun: false,
 }))
 const name = (i: number) => songs[i].name
 
@@ -185,6 +186,26 @@ describe("SongPicker (desktop)", () => {
     ).toBeInTheDocument()
     expect(within(songButton(name(1))).queryByText(/played/)).toBeNull()
     expect(screen.getByText("Complete your picks")).toBeInTheDocument()
+  })
+
+  it("dims a song played this run and says so, but still lets you pick it", () => {
+    const marked = songs.map((s, i) => ({ ...s, playedThisRun: i < 2 }))
+    render(<SongPicker show={show} songs={marked} />)
+
+    // Whether or not it has a gap
+    for (const i of [0, 1]) {
+      const row = songButton(name(i))
+      expect(within(row).getByText("played this run")).toBeInTheDocument()
+      expect(within(row).queryByText(/ago/)).toBeNull()
+      expect(row).toHaveClass("text-white/70")
+      expect(row).toBeEnabled()
+    }
+    expect(songButton(name(2))).not.toHaveClass("text-white/70")
+
+    fireEvent.click(songButton(name(0)))
+    const picked = songButton(name(0))
+    expect(picked).toHaveAttribute("aria-pressed", "true")
+    expect(picked).not.toHaveClass("text-white/70")
   })
 
   it("walks through opener, encore, and regular picks, then submits", async () => {

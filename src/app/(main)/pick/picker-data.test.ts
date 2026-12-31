@@ -19,17 +19,29 @@ beforeEach(() => {
 })
 
 describe("loadPicker", () => {
-  it("lists the most played songs of recent years first", async () => {
+  it("lists the most played songs of recent years first, marking this run's", async () => {
     const songs = [
       { id: "1", name: "Tweezer" },
       { id: "2", name: "AC/DC Bag" },
     ]
     db.show.findUnique.mockResolvedValue({ id: "show-1", submissions: [] })
     db.song.findMany.mockResolvedValue(songs)
+    const night = { venue: "MSG", tourId: "nye" }
+    db.show.findMany
+      .mockResolvedValueOnce([
+        { ...night, id: "show-0", showDate: new Date("2026-12-30") },
+        { ...night, id: "show-1", showDate: new Date("2026-12-31") },
+      ])
+      .mockResolvedValueOnce([
+        { setlistJson: { songs: [{ song: "AC/DC Bag" }] } },
+      ])
 
     const picker = await loadPicker("show-1", "user-1")
 
-    expect(picker?.songs).toEqual(songs)
+    expect(picker?.songs).toEqual([
+      { ...songs[0], playedThisRun: false },
+      { ...songs[1], playedThisRun: true },
+    ])
     expect(db.song.findMany.mock.calls[0][0].orderBy).toEqual([
       { recentTimesPlayed: "desc" },
       { name: "asc" },

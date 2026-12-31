@@ -14,6 +14,7 @@ import { GuestRegistrationModal } from "@/components/GuestRegistrationModal"
 import { ShowStatusHeading } from "@/components/ShowStatusHeading"
 import { useShowStatus } from "@/hooks/useShowStatus"
 import type { ClientShow } from "@/lib/client-show"
+import type { PickerSong } from "@/lib/picker-songs"
 import {
   getTimezoneAbbr,
   parseUTCDate,
@@ -21,19 +22,9 @@ import {
   isValidTimeZone,
 } from "@/lib/date-utils"
 
-interface Song {
-  id: string
-  name: string
-  slug: string
-  artist: string
-  timesPlayed: number
-  gap: number | null
-  lastPlayed: Date | null
-}
-
 /** The landing page, with a guest picker for the current show. */
 export function HomeClient({ show }: { show: ClientShow | null }) {
-  const [songs, setSongs] = useState<Song[]>([])
+  const [songs, setSongs] = useState<PickerSong[]>([])
   const [loading, setLoading] = useState(true)
   const status = useShowStatus(show)
   const [guestPicks, setGuestPicks] = useState<Array<{
@@ -43,10 +34,13 @@ export function HomeClient({ show }: { show: ClientShow | null }) {
     openerSet?: number | null
   }> | null>(null)
 
+  const showId = show?.id
   useEffect(() => {
     async function fetchData() {
       try {
-        const songsRes = await fetch("/api/songs")
+        const songsRes = await fetch(
+          showId ? `/api/songs?showId=${showId}` : "/api/songs"
+        )
         const songsData = await songsRes.json()
         setSongs(songsData.songs || [])
       } catch (error) {
@@ -57,7 +51,7 @@ export function HomeClient({ show }: { show: ClientShow | null }) {
     }
 
     fetchData()
-  }, [])
+  }, [showId])
 
   // Helper to format lock time with both venue and user local times
   const formatLockTime = (
