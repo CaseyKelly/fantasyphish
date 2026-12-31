@@ -32,7 +32,7 @@ export interface LeaderboardTour {
   status: TourStatus
   /** Completed or closed: the card shows final results, not a next show */
   podiumAwarded: boolean
-  /** The New Year's run, which gets the hot dog podium and the 100 banner */
+  /** The New Year's run, which gets the 100 shows banner */
   isNyeRun: boolean
   /** The tour's next open show, or null when it has none left */
   nextShow: LeaderboardShowPlace | null

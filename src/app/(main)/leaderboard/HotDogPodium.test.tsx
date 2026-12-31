@@ -86,6 +86,24 @@ describe("HotDogPodium", () => {
     expect(screen.getByText("+2 more")).toBeInTheDocument()
   })
 
+  it("gives a whole spot to each rank held, down to a single one", () => {
+    const { rerender } = render(
+      <HotDogPodium podium={[entry("alice", 1, 7), entry("bob", 2, 5)]} />
+    )
+    expect(names()).toEqual(["2nd place: bob", "1st place: alice"])
+    expect(riders()).toEqual(["2", "1"])
+
+    rerender(<HotDogPodium podium={[entry("alice", 1, 7)]} />)
+    expect(names()).toEqual(["1st place: alice"])
+    expect(riders()).toEqual(["1"])
+  })
+
+  it("flies empty with nobody on the podium", () => {
+    render(<HotDogPodium podium={[]} />)
+    expect(within(podium()).queryAllByRole("link")).toEqual([])
+    expect(riders()).toEqual([])
+  })
+
   it("has no countdown except on New Year's Eve", () => {
     render(<HotDogPodium podium={TOP_THREE} />)
     expect(screen.queryByText("New Year's Eve")).toBeNull()

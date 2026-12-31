@@ -4,7 +4,7 @@ import type { LeaderboardEntry } from "@/lib/leaderboard"
 import { NewYearCountdown } from "./NewYearCountdown"
 import { podiumGroups, type PodiumGroup } from "./podium-groups"
 
-// The New Year's run podium: the top three ride Phish's flying hot dog, first
+// The leaderboard's podium: its players ride Phish's flying hot dog, first
 // place up front. Everything is drawn in one coordinate space, WIDTH across;
 // the names above are HTML laid out in the same proportions.
 
@@ -224,7 +224,7 @@ function Arena() {
       >
         <defs>
           <pattern
-            id="nye-crowd"
+            id="podium-crowd"
             width="118"
             height="42"
             patternUnits="userSpaceOnUse"
@@ -247,7 +247,7 @@ function Arena() {
             </g>
           </pattern>
         </defs>
-        <rect width="100%" height="42" fill="url(#nye-crowd)" />
+        <rect width="100%" height="42" fill="url(#podium-crowd)" />
       </svg>
     </>
   )
@@ -297,9 +297,8 @@ function SeatLabel({ seat, seats }: { seat: Seat; seats: Seat[] }) {
 }
 
 /**
- * Draws a podium the server worked out (everyone ranked 1 to 3) for the New
- * Year's run. `newYear` is set only for the New Year's Eve show, which counts
- * down to it.
+ * Draws a podium the server worked out (everyone ranked 1 to 3). `newYear` is
+ * set only for the New Year's Eve show, which counts down to it.
  */
 export function HotDogPodium({
   podium,

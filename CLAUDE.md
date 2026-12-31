@@ -131,16 +131,17 @@ The live leaderboard, tour history (`/leaderboard/history`) and completing a tou
 - `tourLeaderboard(tourId)` / `showLeaderboard(showId)` - The leaderboard's two views, each player with their picks and streak
 - `getTourStandings()` - A tour's standings without picks; history recomputes these on every request (nothing is stored when a tour closes)
 - Both leaderboard pages load through `loadLeaderboard(tourId)` (`src/app/(main)/leaderboard/leaderboard-data.ts`), null for an unknown tour: the tour card (the tour with its next open show, and `podiumAwarded` once it's completed or closed), the tour's standings and podium (`isOnPodium()`), and its last locked show (`lastLockedShow()`, see Schedule) with that show's standings, podium and setlist. The same tour gets the same card on both pages, and `LeaderboardClient` only draws what the loader decided (it imports the loader's types, never a rule)
+- `HotDogPodium` (`src/app/(main)/leaderboard/HotDogPodium.tsx`) - How every tour's podium is drawn, for a show and for a completed or closed tour: the players ride Phish's flying hot dog, first place up front. `LeaderboardClient` shows it once three players are in the standings and, for a show, someone has scored. It draws and names at most three players per rank, then "+N more"; the table lists everyone
+- `podiumGroups()` (`src/app/(main)/leaderboard/podium-groups.ts`) - Groups a podium by rank for the hot dog, ties together
 - An active tour opens on the Show view ("This Show"), with a toggle to its standings. Before its first show locks there is no Show view, so the page is just the tour with no toggle
 - `/leaderboard` shows `currentTour()` only, and nothing when there is none. `/leaderboard/[tourId]` serves only a tour whose podium is awarded and 404s for any other
 
 ### New Year's Run (`src/lib/nye-run.ts`)
 
-The leaderboard dresses up for the 2026 New Year's run at Madison Square Garden (Dec 30 to Jan 2, the last night being Phish's 100th show there). Every other tour looks as usual, and another year's run means changing the dates in this module:
+The leaderboard's extras for the 2026 New Year's run at Madison Square Garden (Dec 30 to Jan 2, the last night being Phish's 100th show there). No other tour gets them, and another year's run means changing the dates in this module. The hot dog podium isn't one of them; every tour has it (see Standings):
 
-- `isNyeRun()` - Goes by the tour's start date, not its name. `loadLeaderboard()` puts it on the tour card, and `LeaderboardClient` then draws `HotDogPodium` in place of `Podium` (the show's and the completed tour's) and hangs `HundredShowsBanner` beside the title
+- `isNyeRun()` - Goes by the tour's start date, not its name. `loadLeaderboard()` puts it on the tour card, and `LeaderboardClient` then hangs `HundredShowsBanner` beside the title
 - `newYearDuring()` - Midnight in New York for the Dec 31 show, null for any other. The hot dog podium counts down to it
-- `podiumGroups()` (`src/app/(main)/leaderboard/podium-groups.ts`) - Groups a podium by rank for both podiums, ties together. The hot dog draws and names at most three players per rank, then "+N more"; the table lists everyone
 
 ### Player Stats (`src/lib/player-stats.ts`)
 

@@ -7,7 +7,6 @@ import {
   Trophy,
   Medal,
   User,
-  Users,
   TrendingUp,
   Calendar,
   MapPin,
@@ -34,7 +33,6 @@ import type { SetlistView } from "@/lib/setlist-matching"
 import type { LeaderboardData } from "./leaderboard-data"
 import { HotDogPodium } from "./HotDogPodium"
 import { HundredShowsBanner } from "./HundredShowsBanner"
-import { podiumGroups } from "./podium-groups"
 
 interface LeaderboardClientProps {
   /** The tour's leaderboard, or null when there is no tour to show */
@@ -83,160 +81,6 @@ function locationLabel(place: {
   return `${place.venue}${place.city ? `, ${place.city}` : ""}${
     place.state ? `, ${place.state}` : ""
   }`
-}
-
-const PODIUM_SPOT_STYLES = {
-  2: {
-    place: "2nd",
-    rankLabel: "Silver",
-    rankNum: 2,
-    wrapClass: "flex-col items-center flex-1",
-    avatarClass:
-      "w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-br from-gray-300 to-gray-500 flex items-center justify-center shadow-lg",
-    badgeClass:
-      "absolute -top-1 -right-1 w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-slate-700 border-2 border-gray-400 flex items-center justify-center",
-    badgeTextClass: "text-xs sm:text-sm font-bold text-gray-300",
-    nameClass:
-      "font-semibold text-sm sm:text-base text-white hover:text-gray-300 transition-colors text-center mb-1 line-clamp-1 max-w-full",
-    chipClass:
-      "px-2.5 py-1 rounded-full bg-gray-300/10 border border-gray-400/40 text-white font-semibold text-xs sm:text-sm hover:bg-gray-300/20 hover:text-gray-300 transition-colors line-clamp-1 max-w-[9rem]",
-    pointsClass: "text-xl sm:text-2xl font-bold text-gray-300 mb-2",
-    podiumBarClass:
-      "w-full bg-gradient-to-t from-gray-400/30 to-gray-300/30 rounded-t-lg border-2 border-gray-400/50 px-3 py-3 sm:py-4 flex flex-col items-center",
-    rankLabelClass: "text-xs text-gray-300 font-medium",
-    rankNumClass:
-      "text-2xl sm:text-3xl font-bold font-display text-gray-200 mt-1",
-    icon: <Medal className="h-8 w-8 sm:h-10 sm:w-10 text-white" />,
-  },
-  1: {
-    place: "1st",
-    rankLabel: "Gold",
-    rankNum: 1,
-    wrapClass: "flex-col items-center flex-1",
-    avatarClass:
-      "w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-gradient-to-br from-yellow-300 via-yellow-400 to-yellow-600 flex items-center justify-center shadow-2xl shadow-yellow-500/50 animate-pulse",
-    badgeClass:
-      "absolute -top-1 -right-1 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-slate-700 border-2 border-yellow-400 flex items-center justify-center",
-    badgeTextClass: "text-sm sm:text-base font-bold text-yellow-400",
-    nameClass:
-      "font-bold text-base sm:text-lg text-yellow-400 hover:text-yellow-300 transition-colors text-center mb-1 line-clamp-1 max-w-full",
-    chipClass:
-      "px-2.5 py-1 rounded-full bg-yellow-400/10 border border-yellow-400/40 text-yellow-400 font-bold text-sm sm:text-base hover:bg-yellow-400/20 hover:text-yellow-300 transition-colors line-clamp-1 max-w-[9rem]",
-    pointsClass: "text-2xl sm:text-3xl font-bold text-yellow-400 mb-2",
-    podiumBarClass:
-      "w-full bg-gradient-to-t from-yellow-600/30 to-yellow-400/30 rounded-t-lg border-2 border-yellow-400/50 px-3 py-5 sm:py-6 flex flex-col items-center",
-    rankLabelClass: "text-xs text-yellow-300 font-medium",
-    rankNumClass:
-      "text-3xl sm:text-4xl font-bold font-display text-yellow-400 mt-1",
-    icon: <Trophy className="h-10 w-10 sm:h-12 sm:w-12 text-yellow-900" />,
-  },
-  3: {
-    place: "3rd",
-    rankLabel: "Bronze",
-    rankNum: 3,
-    wrapClass: "flex-col items-center flex-1",
-    avatarClass:
-      "w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-br from-amber-600 to-amber-800 flex items-center justify-center shadow-lg",
-    badgeClass:
-      "absolute -top-1 -right-1 w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-slate-700 border-2 border-amber-600 flex items-center justify-center",
-    badgeTextClass: "text-xs sm:text-sm font-bold text-amber-400",
-    nameClass:
-      "font-semibold text-sm sm:text-base text-white hover:text-amber-300 transition-colors text-center mb-1 line-clamp-1 max-w-full",
-    chipClass:
-      "px-2.5 py-1 rounded-full bg-amber-600/10 border border-amber-600/40 text-white font-semibold text-xs sm:text-sm hover:bg-amber-600/20 hover:text-amber-300 transition-colors line-clamp-1 max-w-[9rem]",
-    pointsClass: "text-xl sm:text-2xl font-bold text-amber-500 mb-2",
-    podiumBarClass:
-      "w-full bg-gradient-to-t from-amber-700/30 to-amber-600/30 rounded-t-lg border-2 border-amber-600/50 px-3 py-2 sm:py-3 flex flex-col items-center",
-    rankLabelClass: "text-xs text-amber-400 font-medium",
-    rankNumClass:
-      "text-2xl sm:text-3xl font-bold font-display text-amber-500 mt-1",
-    icon: <Medal className="h-8 w-8 sm:h-10 sm:w-10 text-amber-200" />,
-  },
-} as const
-
-/** Draws a podium the server worked out (everyone ranked 1 to 3). */
-function Podium({ podium }: { podium: LeaderboardEntry[] }) {
-  const groups = podiumGroups(podium)
-
-  // With all three spots filled, use the classic 2-1-3 podium arrangement.
-  // Otherwise (e.g. only 1st and 2nd), fall back to rank order so 1st place
-  // is always on the left.
-  const spotOrder = groups.some((group) => group.rank === 3)
-    ? ([2, 1, 3] as const)
-    : ([1, 2, 3] as const)
-
-  const podiumSpots = spotOrder
-    .map((rankNum) => {
-      const group = groups.find((group) => group.rank === rankNum)?.entries
-      if (!group) return null
-      return { ...PODIUM_SPOT_STYLES[rankNum], tiedEntries: group }
-    })
-    .filter((spot): spot is NonNullable<typeof spot> => spot !== null)
-
-  return (
-    <Card className="bg-gradient-to-b from-[#233d4d]/80 to-[#1e3340]/80 border-2 border-[#4a6b7d]/60">
-      <CardContent className="py-8 px-4">
-        <div
-          className="flex items-end justify-center gap-4 sm:gap-8 max-w-3xl mx-auto"
-          role="region"
-          aria-label="Leaderboard podium"
-        >
-          {podiumSpots.map((spot) => {
-            const isTie = spot.tiedEntries.length > 1
-            return (
-              <div key={spot.place} className={`flex ${spot.wrapClass}`}>
-                <div className="mb-3 relative">
-                  <div className={spot.avatarClass}>{spot.icon}</div>
-                  <div className={spot.badgeClass}>
-                    <span className={spot.badgeTextClass}>{spot.rankNum}</span>
-                  </div>
-                </div>
-                {isTie ? (
-                  <div className="flex flex-wrap justify-center gap-1.5 mb-1 max-w-[10rem] sm:max-w-[13rem]">
-                    {spot.tiedEntries.map((entry) => (
-                      <Link
-                        key={entry.userId}
-                        href={`/user/${entry.username}`}
-                        className={spot.chipClass}
-                        aria-label={`Tied for ${spot.place} place: ${entry.username}`}
-                      >
-                        {entry.username}
-                      </Link>
-                    ))}
-                  </div>
-                ) : (
-                  <Link
-                    href={`/user/${spot.tiedEntries[0].username}`}
-                    className={spot.nameClass}
-                    aria-label={`${spot.place} place: ${spot.tiedEntries[0].username}`}
-                  >
-                    {spot.tiedEntries[0].username}
-                  </Link>
-                )}
-                <div className={spot.pointsClass}>
-                  {spot.tiedEntries[0].totalPoints}
-                </div>
-                <div className={spot.podiumBarClass}>
-                  <div className="flex items-center gap-1.5">
-                    <span className={spot.rankLabelClass}>
-                      {spot.rankLabel}
-                    </span>
-                    {isTie && (
-                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-orange-500/15 border border-orange-400/40 text-orange-300 text-[10px] font-semibold uppercase tracking-wide">
-                        <Users className="h-2.5 w-2.5" />
-                        Tie
-                      </span>
-                    )}
-                  </div>
-                  <div className={spot.rankNumClass}>{spot.place}</div>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      </CardContent>
-    </Card>
-  )
 }
 
 /** How many of a player's picks for a show have been played. */
@@ -873,15 +717,12 @@ export default function LeaderboardClient({
           )}
 
           {hasShowScores
-            ? showLeaderboard.length >= 3 &&
-              (isNyeRun ? (
+            ? showLeaderboard.length >= 3 && (
                 <HotDogPodium
                   podium={showPodium}
                   newYear={currentShow.newYear}
                 />
-              ) : (
-                <Podium podium={showPodium} />
-              ))
+              )
             : currentShow.status !== "final" && <WaitingForScores />}
 
           {currentUserShowEntry && (
@@ -979,13 +820,9 @@ export default function LeaderboardClient({
           )}
 
           {/* Podium Display for Completed Tours */}
-          {podiumAwarded &&
-            tourLeaderboard.length >= 3 &&
-            (isNyeRun ? (
-              <HotDogPodium podium={tourPodium} />
-            ) : (
-              <Podium podium={tourPodium} />
-            ))}
+          {podiumAwarded && tourLeaderboard.length >= 3 && (
+            <HotDogPodium podium={tourPodium} />
+          )}
 
           {/* Current User Rank */}
           {currentUserTourEntry && (
