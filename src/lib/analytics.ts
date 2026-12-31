@@ -39,7 +39,11 @@ interface AnalyticsEvents {
    * An invite handed over to be sent. For text and email that means the app
    * opened with the invite in it, not that it was sent.
    */
-  invite_shared: { method: "text" | "email" | "copy" | "share_sheet" }
+  invite_shared: {
+    method: "text" | "email" | "copy" | "share_sheet"
+    /** Opened from the menu, or the picker's line after a first save */
+    source: "menu" | "picks_saved"
+  }
 }
 
 /** The events Meta hears about too, by name only (see `meta-pixel.ts`) */

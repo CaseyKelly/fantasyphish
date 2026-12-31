@@ -902,3 +902,191 @@ describe("SongPicker drafts", () => {
     )
   })
 })
+
+describe("SongPicker invite line", () => {
+  const tour = (id: string) => ({
+    id,
+    name: `Tour ${id}`,
+    startDate: "2025-07-01T00:00:00.000Z",
+    endDate: null,
+  })
+  const tourShow = { ...show, tour: tour("t1") }
+  const line = () => screen.queryByText(/Know someone who'd call it better\?/)
+
+  async function save() {
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole("button", { name: /(Submit|Update) Picks/ })
+      )
+    })
+  }
+
+  /** A player opens a picker, chooses all 13 songs and saves */
+  async function pickAndSave(props: Record<string, unknown> = {}) {
+    const view = render(
+      <SongPicker show={tourShow} songs={songs} userId="u1" {...props} />
+    )
+    selectAllDesktop()
+    await save()
+    return view
+  }
+
+  beforeEach(() => {
+    window.localStorage.clear()
+    window.history.replaceState(null, "", "/picks")
+    fetchMock.mockResolvedValue(json({}))
+  })
+
+  afterEach(() => {
+    window.history.replaceState(null, "", "/")
+  })
+
+  it("shows after the first save and outlasts the saved state", async () => {
+    vi.useFakeTimers()
+    render(<SongPicker show={tourShow} songs={songs} userId="u1" />)
+    selectAllDesktop()
+    expect(line()).toBeNull()
+    await save()
+    expect(line()).toBeInTheDocument()
+    act(() => {
+      vi.advanceTimersByTime(60_000)
+    })
+    expect(screen.queryByText("Picks saved!")).toBeNull()
+    expect(line()).toBeInTheDocument()
+  })
+
+  it("is gone after a second save on the same tour", async () => {
+    await pickAndSave()
+    await save()
+    expect(line()).toBeNull()
+  })
+
+  it("stays away for another show on the tour, and returns on the next tour", async () => {
+    const first = await pickAndSave()
+    expect(line()).toBeInTheDocument()
+    first.unmount()
+
+    const second = await pickAndSave({ show: { ...tourShow, id: "show-2" } })
+    expect(line()).toBeNull()
+    second.unmount()
+
+    await pickAndSave({ show: { ...show, id: "show-3", tour: tour("t2") } })
+    expect(line()).toBeInTheDocument()
+  })
+
+  it("can be dismissed", async () => {
+    await pickAndSave()
+    fireEvent.click(
+      screen.getByRole("button", { name: "Dismiss invite suggestion" })
+    )
+    expect(line()).toBeNull()
+  })
+
+  it("opens the invite dialog, and says where the invite came from", async () => {
+    await pickAndSave()
+    const invite = screen.getByRole("button", { name: "Invite them" })
+    invite.focus()
+    fireEvent.click(invite)
+    const dialog = screen.getByRole("dialog", { name: "Invite Friends" })
+    fireEvent.click(within(dialog).getByText("Text a Friend"))
+    expect(track).toHaveBeenCalledWith("invite_shared", {
+      method: "text",
+      source: "picks_saved",
+    })
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }))
+    expect(screen.queryByRole("dialog")).toBeNull()
+    expect(invite).toHaveFocus()
+  })
+
+  it("disappears when the show locks", async () => {
+    const { rerender } = await pickAndSave()
+    rerender(
+      <SongPicker
+        show={{ ...tourShow, status: "locked" }}
+        songs={songs}
+        userId="u1"
+      />
+    )
+    expect(line()).toBeNull()
+  })
+
+  it("follows the redirect from a show's own page to /picks, once", async () => {
+    window.history.replaceState(null, "", "/pick/show-1")
+    const own = await pickAndSave()
+    expect(push).toHaveBeenCalledWith("/picks")
+    own.unmount()
+
+    const props = { show: tourShow, songs, userId: "u1" }
+    const landed = render(<SongPicker {...props} existingPicks={fullPicks()} />)
+    expect(line()).toBeInTheDocument()
+    landed.unmount()
+
+    // Leaving and coming back
+    render(<SongPicker {...props} existingPicks={fullPicks()} />)
+    expect(line()).toBeNull()
+  })
+
+  it("waits for the next new show when the redirect lands on a locked one", async () => {
+    window.history.replaceState(null, "", "/pick/show-2")
+    const tomorrow = { ...tourShow, id: "show-2" }
+    const own = await pickAndSave({ show: tomorrow })
+    own.unmount()
+    const props = { songs, userId: "u1" }
+    const landed = render(
+      <SongPicker {...props} show={{ ...tourShow, status: "live" }} />
+    )
+    expect(line()).toBeNull()
+    landed.unmount()
+
+    // An update doesn't use it up
+    const update = render(
+      <SongPicker {...props} show={tomorrow} existingPicks={fullPicks()} />
+    )
+    await save()
+    expect(line()).toBeNull()
+    update.unmount()
+
+    const next = await pickAndSave({ show: { ...tourShow, id: "show-3" } })
+    expect(line()).toBeInTheDocument()
+    next.unmount()
+    window.history.replaceState(null, "", "/picks")
+    await pickAndSave({ show: { ...tourShow, id: "show-4" } })
+    expect(line()).toBeNull()
+  })
+
+  it("stays dismissed when the redirect to /picks lands afterwards", async () => {
+    window.history.replaceState(null, "", "/pick/show-1")
+    const own = await pickAndSave()
+    fireEvent.click(
+      screen.getByRole("button", { name: "Dismiss invite suggestion" })
+    )
+    own.unmount()
+    render(<SongPicker show={tourShow} songs={songs} userId="u1" />)
+    expect(line()).toBeNull()
+  })
+
+  it("doesn't come back on a later visit after a save on /picks", async () => {
+    const { unmount } = await pickAndSave()
+    unmount()
+    render(<SongPicker show={tourShow} songs={songs} userId="u1" />)
+    expect(line()).toBeNull()
+  })
+
+  it.each([
+    ["an update to saved picks", { existingPicks: fullPicks() }],
+    ["a show without a tour", { show }],
+  ])("doesn't show for %s", async (_, props) => {
+    render(<SongPicker show={tourShow} songs={songs} userId="u1" {...props} />)
+    if (!("existingPicks" in props)) selectAllDesktop()
+    await save()
+    expect(line()).toBeNull()
+  })
+
+  it("doesn't show when the save fails, and waits for one that works", async () => {
+    fetchMock.mockResolvedValueOnce(json({ error: "Nope" }, false))
+    await pickAndSave()
+    expect(line()).toBeNull()
+    await save()
+    expect(line()).toBeInTheDocument()
+  })
+})

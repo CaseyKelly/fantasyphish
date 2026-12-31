@@ -223,8 +223,8 @@ describe("InviteFriendsModal", () => {
     expect(window.location.href).toMatch(/^mailto:\?subject=Join/)
     expect(screen.queryByText("More Sharing Options")).not.toBeInTheDocument()
     expect(vi.mocked(track).mock.calls).toEqual([
-      ["invite_shared", { method: "text" }],
-      ["invite_shared", { method: "email" }],
+      ["invite_shared", { method: "text", source: "menu" }],
+      ["invite_shared", { method: "email", source: "menu" }],
     ])
   })
 
@@ -244,7 +244,10 @@ describe("InviteFriendsModal", () => {
       expect.stringContaining("http://app.test/register")
     )
     expect(screen.getByText("Copied!")).toBeInTheDocument()
-    expect(track).toHaveBeenCalledWith("invite_shared", { method: "copy" })
+    expect(track).toHaveBeenCalledWith("invite_shared", {
+      method: "copy",
+      source: "menu",
+    })
     // Copying again restarts the reset timer
     await act(async () => {
       fireEvent.click(screen.getByText("Copied!"))
@@ -285,7 +288,7 @@ describe("InviteFriendsModal", () => {
     expect(share).toHaveBeenCalledTimes(2)
     // Only the one that went through, not the cancelled one
     expect(vi.mocked(track).mock.calls).toEqual([
-      ["invite_shared", { method: "share_sheet" }],
+      ["invite_shared", { method: "share_sheet", source: "menu" }],
     ])
     delete (navigator as unknown as Record<string, unknown>).share
   })
