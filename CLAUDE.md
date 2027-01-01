@@ -256,6 +256,14 @@ Which songs were played earlier in a show's run (terms are defined in `CONTEXT.m
 - `loadPlayedThisRun(showId)` - Loads the run's saved setlists and returns a function that says whether a song was in one, by name (`songMatcher()`). If that fails it marks nothing, so a hint can't break the picker
 - `getPickerSongs(showId)` puts the answer on each song as `playedThisRun`, for all three pickers. The guest picker passes its show as `/api/songs?showId=`
 
+### Song Rotation (`src/lib/song-rotation.ts`)
+
+The picker's filter above the song list: All, Rare or Bust-outs (terms are defined in `CONTEXT.md`). There's none for songs in rotation on purpose: the list starts with them, so it would look the same as All. Every slot starts on All, a search ignores the filter, and it isn't shown when no song is rare or a bust-out.
+
+- `rotationOf()` - Whether a song is rare or a bust-out, from the "X shows ago" number its row shows. Null for neither, for a song played this run (its `gap` can be a day behind) and when we don't know when it was last played
+- `songsByRotation()` - The rare songs or the bust-outs, in the picker's order, except bust-outs: those go by how recently they were played
+- `showsAgo()` - The number itself (`gap` + 1). No server imports, so the picker uses it
+
 ### Invite Line (`src/lib/invitePrompt.ts`)
 
 After a signed-in player's first save on a tour, the picker's save bar gains one quiet line ("Know someone who'd call it better?") that opens `InviteFriendsModal`. It stays until they dismiss it, save again, leave the page or the show locks, and doesn't come back on that tour:

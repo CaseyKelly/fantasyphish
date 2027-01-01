@@ -244,6 +244,73 @@ describe("SongPicker (desktop)", () => {
     expect(screen.getByText("1 song played this run")).toBeInTheDocument()
   })
 
+  describe("rotation filter", () => {
+    // Song A played this run, B unknown, C in rotation, D rare, E and F bust-outs
+    const gaps = [0, null, 4, 60, 300, 150]
+    const mixed = songs.slice(0, gaps.length).map((s, i) => ({
+      ...s,
+      gap: gaps[i],
+      playedThisRun: i === 0,
+    }))
+    const filter = (label: string) =>
+      screen.getByRole("button", { name: label })
+    const listed = () =>
+      screen
+        .getAllByRole("button")
+        .filter((b) => b.hasAttribute("aria-pressed") && b.querySelector("p"))
+        .map((b) => b.querySelector("p")?.textContent)
+
+    it("lists rare songs or bust-outs, and a search looks past it", () => {
+      render(<SongPicker show={show} songs={mixed} />)
+      expect(filter("All")).toHaveAttribute("aria-pressed", "true")
+      expect(listed()).toHaveLength(6)
+
+      fireEvent.click(filter("Rare"))
+      expect(filter("Rare")).toHaveAttribute("aria-pressed", "true")
+      expect(filter("All")).toHaveAttribute("aria-pressed", "false")
+      expect(listed()).toEqual([name(3)])
+      expect(screen.queryByText(/this run/)).toBeNull()
+
+      // The most recently played first
+      fireEvent.click(filter("Bust-outs"))
+      expect(listed()).toEqual([name(5), name(4)])
+
+      fireEvent.change(screen.getByLabelText("Search songs"), {
+        target: { value: name(2) },
+      })
+      expect(listed()).toEqual([name(2)])
+      expect(screen.queryByRole("group", { name: "Filter songs" })).toBeNull()
+    })
+
+    it("starts the next slot from every song", () => {
+      render(<SongPicker show={show} songs={mixed} />)
+      fireEvent.click(filter("Rare"))
+      fireEvent.click(songButton(name(3)))
+      expect(filter("All")).toHaveAttribute("aria-pressed", "true")
+      expect(listed()).toHaveLength(6)
+    })
+
+    it("stays on between regular picks on a phone, until the list closes", async () => {
+      setWidth(500)
+      render(<SongPicker show={show} songs={mixed} />)
+      const open = () =>
+        fireEvent.click(screen.getByText("Regular Picks").closest("button")!)
+      open()
+      fireEvent.click(filter("Bust-outs"))
+      fireEvent.click(songButton(name(5)))
+      expect(listed()).toEqual([name(5), name(4)])
+
+      fireEvent.click(screen.getByRole("button", { name: "Close" }))
+      open()
+      expect(listed()).toHaveLength(6)
+    })
+
+    it("isn't offered when no song is rare or a bust-out", () => {
+      render(<SongPicker show={show} songs={songs} />)
+      expect(screen.queryByRole("group", { name: "Filter songs" })).toBeNull()
+    })
+  })
+
   it("offers no hiding when nothing was played this run", () => {
     render(<SongPicker show={show} songs={songs} />)
     expect(
@@ -323,6 +390,20 @@ describe("SongPicker (desktop)", () => {
     fireEvent.click(screen.getByText(/Regular Picks/))
     fireEvent.click(screen.getByRole("button", { name: `Remove ${name(2)}` }))
     expect(screen.queryByText("Picks saved!")).not.toBeInTheDocument()
+  })
+
+  it("moves from one set's opener to the next, then the encore", () => {
+    render(<SongPicker show={{ ...show, setCount: 2 }} songs={songs} />)
+    const open = () =>
+      screen
+        .getAllByRole("button", { expanded: true })
+        .map((b) => b.getAttribute("aria-controls"))
+
+    expect(open()).toEqual(["picker-panel-opener-1"])
+    fireEvent.click(songButton(name(0)))
+    expect(open()).toEqual(["picker-panel-opener-2"])
+    fireEvent.click(songButton(name(1)))
+    expect(open()).toEqual(["picker-panel-encore"])
   })
 
   it("shows server and network errors", async () => {
