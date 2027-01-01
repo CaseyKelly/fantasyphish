@@ -402,6 +402,20 @@ describe("SongPicker (desktop)", () => {
     expect(screen.queryByText("Picks saved!")).not.toBeInTheDocument()
   })
 
+  it("moves from one set's opener to the next, then the encore", () => {
+    render(<SongPicker show={{ ...show, setCount: 2 }} songs={songs} />)
+    const open = () =>
+      screen
+        .getAllByRole("button", { expanded: true })
+        .map((b) => b.getAttribute("aria-controls"))
+
+    expect(open()).toEqual(["picker-panel-opener-1"])
+    fireEvent.click(songButton(name(0)))
+    expect(open()).toEqual(["picker-panel-opener-2"])
+    fireEvent.click(songButton(name(1)))
+    expect(open()).toEqual(["picker-panel-encore"])
+  })
+
   it("shows server and network errors", async () => {
     fetchMock
       .mockResolvedValueOnce(json({ error: "Show locked" }, false))

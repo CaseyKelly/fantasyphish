@@ -41,6 +41,7 @@ export function songsInRotation<T extends RotationSong>(
 ): T[] {
   const matching = songs.filter((song) => rotationOf(song) === rotation)
   return rotation === "bustOut"
-    ? matching.sort((a, b) => (a.gap ?? 0) - (b.gap ?? 0))
+    ? // Never null: only a known gap makes a song a bust-out
+      matching.sort((a, b) => Number(a.gap) - Number(b.gap))
     : matching
 }
