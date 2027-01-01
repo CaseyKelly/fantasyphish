@@ -77,24 +77,46 @@ export async function POST(request: NextRequest) {
       { operationName: "find existing jam score" }
     )
 
+    const userId = session.user.id
     const isNewBest = !existing || score > existing.score
-    if (existing && !isNewBest && longestJam <= existing.longestJam) {
+    const isLongerJam = !existing || longestJam > existing.longestJam
+    if (existing && !isNewBest && !isLongerJam) {
       return NextResponse.json({ score: existing.score, isNewBest: false })
     }
 
-    const best = {
-      score: Math.max(score, existing?.score ?? 0),
-      longestJam: Math.max(longestJam, existing?.longestJam ?? 0),
+    // Each best is raised by its own conditional update, so a submission that
+    // read an older row can never lower what another one just saved
+    if (!existing) {
+      await withRetry(
+        () =>
+          prisma.jamScore.upsert({
+            where: { userId },
+            create: { userId, score, longestJam },
+            update: {},
+          }),
+        { operationName: "create jam score" }
+      )
     }
-    await withRetry(
-      () =>
-        prisma.jamScore.upsert({
-          where: { userId: session.user.id },
-          create: { userId: session.user.id, ...best },
-          update: best,
-        }),
-      { operationName: "upsert jam score" }
-    )
+    if (isNewBest) {
+      await withRetry(
+        () =>
+          prisma.jamScore.updateMany({
+            where: { userId, score: { lt: score } },
+            data: { score },
+          }),
+        { operationName: "raise best jam set" }
+      )
+    }
+    if (isLongerJam) {
+      await withRetry(
+        () =>
+          prisma.jamScore.updateMany({
+            where: { userId, longestJam: { lt: longestJam } },
+            data: { longestJam },
+          }),
+        { operationName: "raise longest jam" }
+      )
+    }
 
     let achievementAwarded = false
     if (longestJam >= TYPE_II_JAM_SECONDS) {
@@ -104,7 +126,7 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json({
-      score: best.score,
+      score: Math.max(score, existing?.score ?? 0),
       isNewBest,
       achievementAwarded,
     })

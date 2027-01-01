@@ -168,6 +168,7 @@ describe("POST /api/easter-egg/score", () => {
       await (await submit({ score: 900, longestJam: 400 })).json()
     ).toEqual({ score: 900, isNewBest: false })
     expect(db.jamScore.upsert).not.toHaveBeenCalled()
+    expect(db.jamScore.updateMany).not.toHaveBeenCalled()
   })
 
   it("saves a first set without the achievement below 20 minutes", async () => {
@@ -178,8 +179,19 @@ describe("POST /api/easter-egg/score", () => {
     expect(db.jamScore.upsert).toHaveBeenCalledWith({
       where: { userId: "user-1" },
       create: { userId: "user-1", score: 1500, longestJam: 1199 },
-      update: { score: 1500, longestJam: 1199 },
+      update: {},
     })
+    // If another first save won the race, each best is still only raised
+    expect(db.jamScore.updateMany.mock.calls.map(([args]) => args)).toEqual([
+      {
+        where: { userId: "user-1", score: { lt: 1500 } },
+        data: { score: 1500 },
+      },
+      {
+        where: { userId: "user-1", longestJam: { lt: 1199 } },
+        data: { longestJam: 1199 },
+      },
+    ])
     expect(awardMock).not.toHaveBeenCalled()
   })
 
@@ -191,10 +203,15 @@ describe("POST /api/easter-egg/score", () => {
       isNewBest: false,
       achievementAwarded: true,
     })
-    expect(db.jamScore.upsert.mock.calls[0][0].update).toEqual({
-      score: 4000,
-      longestJam: 1250,
-    })
+    // Only the longest jam is written, and only if it's still longer, so a
+    // better set saved in the meantime is never overwritten
+    expect(db.jamScore.upsert).not.toHaveBeenCalled()
+    expect(db.jamScore.updateMany.mock.calls.map(([args]) => args)).toEqual([
+      {
+        where: { userId: "user-1", longestJam: { lt: 1250 } },
+        data: { longestJam: 1250 },
+      },
+    ])
     expect(awardMock).toHaveBeenCalledWith("user-1", "TYPE_II", {
       longestJam: 1250,
     })
@@ -204,10 +221,12 @@ describe("POST /api/easter-egg/score", () => {
     db.jamScore.findUnique.mockResolvedValue({ score: 1000, longestJam: 900 })
     const json = await (await submit({ score: 2000, longestJam: 500 })).json()
     expect(json.isNewBest).toBe(true)
-    expect(db.jamScore.upsert.mock.calls[0][0].update).toEqual({
-      score: 2000,
-      longestJam: 900,
-    })
+    expect(db.jamScore.updateMany.mock.calls.map(([args]) => args)).toEqual([
+      {
+        where: { userId: "user-1", score: { lt: 2000 } },
+        data: { score: 2000 },
+      },
+    ])
   })
 
   it("returns 500 on errors", async () => {
