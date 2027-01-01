@@ -746,6 +746,14 @@ describe("SongPicker (mobile)", () => {
       target: { value: "song" },
     })
     expect(list.scrollTop).toBe(0)
+
+    // Picking from a search closes the list and clears the search with it
+    fireEvent.click(songButton(name(0)))
+    expect(screen.queryByRole("dialog")).toBeNull()
+    fireEvent.click(screen.getByText("Encore Pick").closest("button")!)
+    expect(screen.getByRole("textbox", { name: "Search songs" })).toHaveValue(
+      ""
+    )
   })
 
   it("scrolls the line of regular picks to the newest one", () => {
