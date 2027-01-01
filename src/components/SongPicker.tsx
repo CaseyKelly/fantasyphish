@@ -71,7 +71,7 @@ function lastPlayedLabel(song: PickerSong): string | null {
   if (song.playedThisRun) return "played this run"
   if (song.gap === null) return null
   const showsAgo = song.gap + 1
-  return `played ${showsAgo} ${showsAgo === 1 ? "show" : "shows"} ago`
+  return `${showsAgo} ${showsAgo === 1 ? "show" : "shows"} ago`
 }
 
 // A pick being made or edited. How a saved pick is doing is the pick view
@@ -148,6 +148,7 @@ export function SongPicker({
   const setCount = show.setCount
   const regularCount = getRegularPickCount(setCount)
   const [searchQuery, setSearchQuery] = useState("")
+  const [hidePlayedThisRun, setHidePlayedThisRun] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [expandedSection, setExpandedSection] = useState<Slot | null>(
     openerSlot(1)
@@ -383,16 +384,26 @@ export function SongPicker({
 
   useFocusTrap(mobileModalRef, activeModalSlot !== null, closeMobileModal)
 
-  // Filter songs based on search
+  const playedThisRunCount = useMemo(
+    () => songs.filter((song) => song.playedThisRun).length,
+    [songs]
+  )
+
+  // A search looks through every song, hidden ones too, so no song ever seems
+  // to be missing
   const filteredSongs = useMemo(() => {
-    if (!searchQuery) return songs
+    if (!searchQuery) {
+      return hidePlayedThisRun
+        ? songs.filter((song) => !song.playedThisRun)
+        : songs
+    }
     const query = searchQuery.toLowerCase()
     return songs.filter(
       (song) =>
         song.name.toLowerCase().includes(query) ||
         song.artist.toLowerCase().includes(query)
     )
-  }, [songs, searchQuery])
+  }, [songs, searchQuery, hidePlayedThisRun])
 
   // Get all selected song IDs
   const selectedSongIds = useMemo(() => {
@@ -617,56 +628,80 @@ export function SongPicker({
   const getOpenerTitle = (set: number) => getOpenerLabel(set, setCount)
 
   const renderSongList = (slot: Slot) => (
-    <div className="max-h-64 overflow-y-auto space-y-1 p-1">
-      {filteredSongs.length === 0 ? (
-        <p className="text-center text-gray-400 py-4">No songs found</p>
-      ) : (
-        filteredSongs.map((song) => {
-          const isSelected = selectedSongIds.has(song.id)
-          const isDisabled = isSelected || isLocked
-          const label = lastPlayedLabel(song)
-
-          return (
-            <button
-              key={song.id}
-              onClick={() => !isDisabled && handleSelectSong(song, slot)}
-              disabled={isDisabled}
-              aria-pressed={isSelected}
-              className={`w-full text-left px-3 py-2 rounded-lg transition-all ${
-                isSelected
-                  ? "bg-[#1e3340]/60 text-gray-500 cursor-not-allowed"
-                  : `hover:bg-[#4a6b7d]/50 focus:bg-[#4a6b7d]/50 focus:outline-none focus:ring-2 focus:ring-[#c23a3a]/50 ${
-                      song.playedThisRun ? "text-white/70" : "text-white"
-                    }`
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <p className="font-medium flex-1 min-w-0 truncate">
-                  {song.name}
-                </p>
-                <div className="flex items-center gap-2 flex-shrink-0">
-                  {label && (
-                    <span
-                      className={`text-xs whitespace-nowrap ${
-                        song.playedThisRun && !isSelected ? "" : "text-gray-400"
-                      }`}
-                    >
-                      {label}
-                    </span>
-                  )}
-                  {isSelected && (
-                    <Check
-                      aria-hidden="true"
-                      className="h-4 w-4 text-green-500"
-                    />
-                  )}
-                </div>
-              </div>
-            </button>
-          )
-        })
+    <>
+      {playedThisRunCount > 0 && !searchQuery && (
+        <div className="mb-1 flex items-center justify-between gap-2 pl-4 pr-1 text-sm text-gray-300">
+          <span>
+            {playedThisRunCount} {playedThisRunCount === 1 ? "song" : "songs"}{" "}
+            {hidePlayedThisRun ? "from this run hidden" : "played this run"}
+          </span>
+          <button
+            type="button"
+            onClick={() => setHidePlayedThisRun(!hidePlayedThisRun)}
+            aria-label={`${hidePlayedThisRun ? "Show" : "Hide"} songs played this run`}
+            className="rounded-lg px-3 py-2.5 font-medium text-white underline underline-offset-2 transition-colors hover:text-gray-300"
+          >
+            {hidePlayedThisRun ? "Show" : "Hide"}
+          </button>
+        </div>
       )}
-    </div>
+      <div className="max-h-64 overflow-y-auto space-y-1 p-1">
+        {filteredSongs.length === 0 ? (
+          <p className="text-center text-gray-400 py-4">No songs found</p>
+        ) : (
+          filteredSongs.map((song) => {
+            const isSelected = selectedSongIds.has(song.id)
+            const isDisabled = isSelected || isLocked
+            const label = lastPlayedLabel(song)
+
+            return (
+              <button
+                key={song.id}
+                onClick={() => !isDisabled && handleSelectSong(song, slot)}
+                disabled={isDisabled}
+                aria-pressed={isSelected}
+                className={`w-full text-left px-3 py-2 rounded-lg transition-all ${
+                  isSelected
+                    ? "bg-[#1e3340]/60 text-gray-500 cursor-not-allowed"
+                    : `hover:bg-[#4a6b7d]/50 focus:bg-[#4a6b7d]/50 focus:outline-none focus:ring-2 focus:ring-[#c23a3a]/50 ${
+                        song.playedThisRun
+                          ? "text-white/55 hover:text-white focus:text-white"
+                          : "text-white"
+                      }`
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-medium flex-1 min-w-0 truncate">
+                    {song.name}
+                  </p>
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    {label && (
+                      <span
+                        className={`text-xs whitespace-nowrap ${
+                          isSelected
+                            ? "text-gray-400"
+                            : song.playedThisRun
+                              ? ""
+                              : "text-gray-300"
+                        }`}
+                      >
+                        {label}
+                      </span>
+                    )}
+                    {isSelected && (
+                      <Check
+                        aria-hidden="true"
+                        className="h-4 w-4 text-green-500"
+                      />
+                    )}
+                  </div>
+                </div>
+              </button>
+            )
+          })
+        )}
+      </div>
+    </>
   )
 
   const renderMobileModal = () => {
