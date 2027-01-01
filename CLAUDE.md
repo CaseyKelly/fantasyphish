@@ -250,7 +250,7 @@ Which show and which tour the app is about right now (terms are defined in `CONT
 
 ### Played This Run (`src/lib/played-this-run.ts`)
 
-Which songs were played earlier in a show's run (terms are defined in `CONTEXT.md`). Phish almost never repeats a song within a run, so the picker dims these and says "played this run" in place of "played X shows ago". Players can still pick them, and nothing that saves picks checks this.
+Which songs were played earlier in a show's run (terms are defined in `CONTEXT.md`). Phish almost never repeats a song within a run, so the picker dims these and says "played this run" in place of "played X shows ago". Players can still pick them, and nothing that saves picks checks this. Above the list, "Hide" takes them out for the rest of the visit; a search always looks through every song, hidden ones too.
 
 - `earlierInRun(showId, shows)` - Pure: the shows before this one in its run. Pass every show, not just the tour's, because phish.net files one-off shows from different years under one "Not Part of a Tour" tour, and only the shows between them set those runs apart
 - `loadPlayedThisRun(showId)` - Loads the run's saved setlists and returns a function that says whether a song was in one, by name (`songMatcher()`). If that fails it marks nothing, so a hint can't break the picker

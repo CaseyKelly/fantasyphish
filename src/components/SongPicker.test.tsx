@@ -197,15 +197,52 @@ describe("SongPicker (desktop)", () => {
       const row = songButton(name(i))
       expect(within(row).getByText("played this run")).toBeInTheDocument()
       expect(within(row).queryByText(/ago/)).toBeNull()
-      expect(row).toHaveClass("text-white/70")
+      expect(row).toHaveClass("text-white/55")
       expect(row).toBeEnabled()
     }
-    expect(songButton(name(2))).not.toHaveClass("text-white/70")
+    expect(songButton(name(2))).not.toHaveClass("text-white/55")
 
     fireEvent.click(songButton(name(0)))
     const picked = songButton(name(0))
     expect(picked).toHaveAttribute("aria-pressed", "true")
-    expect(picked).not.toHaveClass("text-white/70")
+    expect(picked).not.toHaveClass("text-white/55")
+  })
+
+  it("hides songs played this run, but a search still finds them", () => {
+    const marked = songs.map((s, i) => ({ ...s, playedThisRun: i < 2 }))
+    render(<SongPicker show={show} songs={marked} />)
+    const row = (i: number) =>
+      screen.queryByRole("button", { name: new RegExp(`^${name(i)}`) })
+
+    expect(screen.getByText("2 played this run")).toBeInTheDocument()
+    fireEvent.click(
+      screen.getByRole("button", { name: "Hide songs played this run" })
+    )
+    expect(screen.getByText("2 played this run hidden")).toBeInTheDocument()
+    expect(row(0)).toBeNull()
+    expect(row(1)).toBeNull()
+
+    const search = screen.getByLabelText("Search songs")
+    fireEvent.change(search, { target: { value: name(0) } })
+    expect(row(0)).toBeEnabled()
+    expect(screen.queryByText(/played this run hidden/)).toBeNull()
+    fireEvent.change(search, { target: { value: "" } })
+
+    // Still hidden for the next pick
+    fireEvent.click(songButton(name(2)))
+    expect(row(0)).toBeNull()
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Show songs played this run" })
+    )
+    expect(row(0)).toBeInTheDocument()
+  })
+
+  it("offers no hiding when nothing was played this run", () => {
+    render(<SongPicker show={show} songs={songs} />)
+    expect(
+      screen.queryByRole("button", { name: /songs played this run/ })
+    ).toBeNull()
   })
 
   it("walks through opener, encore, and regular picks, then submits", async () => {
