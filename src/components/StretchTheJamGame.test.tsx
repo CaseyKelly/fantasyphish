@@ -143,7 +143,7 @@ describe("StretchTheJamGame", () => {
     expect(rafCallback).toBeNull()
   })
 
-  it("plays a set: landed jams, a trainwreck, then the recap and score", async () => {
+  it("plays a full set: five landed jams, then the recap and score", async () => {
     const vibrate = vi.fn()
     Object.defineProperty(navigator, "vibrate", {
       configurable: true,
@@ -193,17 +193,14 @@ describe("StretchTheJamGame", () => {
       screen.getByText("Press and hold to start Ghost")
     ).toBeInTheDocument()
 
-    wreckAJam()
-    expect(screen.getByText("Trainwreck! Ghost fell apart")).toBeInTheDocument()
-    expect(vibrate).toHaveBeenLastCalledWith(120)
-
+    landAJam()
     landAJam()
     landAJam()
     expect(screen.getByText(/Song 5 of 5/)).toBeInTheDocument()
     landAJam()
 
     expect(screen.getByText("Set break!")).toBeInTheDocument()
-    expect(screen.getByText("Trainwreck")).toBeInTheDocument()
+    expect(screen.queryByText("Trainwreck")).toBeNull()
     const { score, longestJam } = JSON.parse(posts()[0][1].body)
     expect(score).toBeGreaterThan(0)
     expect(longestJam).toBeGreaterThan(0)
@@ -266,16 +263,40 @@ describe("StretchTheJamGame", () => {
     expect(screen.getByText(/^Landed Ghost at/)).toBeInTheDocument()
   })
 
-  it("doesn't submit an all-trainwreck set or a signed-out one", () => {
+  it("ends the set on a trainwreck and keeps what was landed", async () => {
+    const vibrate = vi.fn()
+    Object.defineProperty(navigator, "vibrate", {
+      configurable: true,
+      value: vibrate,
+    })
+    render(<StretchTheJamGame />)
+    fireEvent.click(screen.getByRole("button", { name: "Start" }))
+    landAJam()
+    wreckAJam()
+
+    expect(vibrate).toHaveBeenLastCalledWith(120)
+    expect(screen.getByText("Trainwreck! Ghost fell apart")).toBeInTheDocument()
+    expect(screen.getByText("Trainwreck")).toBeInTheDocument()
+    expect(screen.queryByText("Set break!")).toBeNull()
+    // Only the landed jam counts, and the other three songs are never played
+    const { score, longestJam } = JSON.parse(posts()[0][1].body)
+    expect(score).toBeGreaterThan(0)
+    expect(longestJam).toBe(score)
+    expect(screen.getByRole("button", { name: "Play Again" })).toBeVisible()
+  })
+
+  it("doesn't submit a set with nothing landed or a signed-out one", () => {
     vi.mocked(useSession).mockReturnValue({
       data: null,
       status: "unauthenticated",
     } as never)
     const { rerender } = render(<StretchTheJamGame />)
     fireEvent.click(screen.getByRole("button", { name: "Start" }))
-    for (let i = 0; i < 5; i++) wreckAJam()
-    expect(screen.getByText("Set break!")).toBeInTheDocument()
-    expect(screen.getAllByText("Trainwreck")).toHaveLength(5)
+    wreckAJam()
+    expect(
+      screen.getByText("Trainwreck! Tweezer fell apart")
+    ).toBeInTheDocument()
+    expect(screen.getAllByText("Trainwreck")).toHaveLength(1)
     expect(posts()).toHaveLength(0)
     expect(window.localStorage.getItem("fantasyphish_jam_best")).toBeNull()
 

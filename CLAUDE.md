@@ -287,7 +287,7 @@ The daily cron (`/api/award-achievements`) runs `awardRuleAchievements()` whethe
 
 ### Hidden Game (`src/lib/jam-game.ts`)
 
-Stretch the Jam opens from the Konami code or five quick taps on the dot in the bottom right corner (`EasterEgg`). Nothing links to it. A set is five songs: hold to lift the marker, let go to drop it, and time spent in the groove adds to the jam clock. Landing a jam banks its time; staying out of the groove too long is a trainwreck and banks nothing.
+Stretch the Jam opens from the Konami code or five quick taps on the dot in the bottom right corner (`EasterEgg`). Nothing links to it. A set is up to five songs: hold to lift the marker, let go to drop it, and time spent in the groove adds to the jam clock. Landing a jam banks its time and moves on to the next song; staying out of the groove too long is a trainwreck, which banks nothing for that jam and ends the set with what was already landed.
 
 - `jam-game.ts` holds every rule and number (physics, the groove's shape, how fast the clock runs) and has no DOM or server imports. `StretchTheJamGame` only draws it and reads input, so tune the game in the module, where `jam-game.test.ts` checks that every groove can be played to a 20-minute jam
 - Scores are jam seconds, shown as track times (`formatJamTime()`). `JamScore` keeps each player's best set and longest single jam; `/api/easter-egg/score` saves them and awards Type II

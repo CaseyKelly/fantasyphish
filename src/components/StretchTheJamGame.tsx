@@ -162,7 +162,7 @@ export function StretchTheJamGame() {
     }
   }
 
-  /** End the current jam, landed or wrecked, and move the set on. */
+  /** End the current jam. A landed one moves the set on; a trainwreck ends it. */
   const endSong = () => {
     const song = songRef.current
     const finished = [
@@ -177,7 +177,7 @@ export function StretchTheJamGame() {
     setResults(finished)
     buzz(song.wrecked ? 120 : 20)
 
-    if (finished.length >= SONGS_PER_SET) {
+    if (song.wrecked || finished.length >= SONGS_PER_SET) {
       finishSet(finished)
     } else {
       cueSong()
@@ -436,14 +436,8 @@ export function StretchTheJamGame() {
         {phase === "ready" && (
           <div className="pointer-events-none absolute inset-x-0 bottom-6 flex flex-col items-center gap-1 px-6 text-center">
             {lastResult && (
-              <p
-                className={`text-sm font-semibold ${
-                  lastResult.wrecked ? "text-[#ff8a8a]" : "text-[#f4c542]"
-                }`}
-              >
-                {lastResult.wrecked
-                  ? `Trainwreck! ${lastResult.name} fell apart`
-                  : `Landed ${lastResult.name} at ${formatJamTime(lastResult.seconds)}`}
+              <p className="text-sm font-semibold text-[#f4c542]">
+                Landed {lastResult.name} at {formatJamTime(lastResult.seconds)}
               </p>
             )}
             <p className="rounded-full bg-[#1e3340]/90 px-3 py-1 text-sm text-white">
@@ -456,7 +450,13 @@ export function StretchTheJamGame() {
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 overflow-y-auto bg-[#1e3340] px-5 py-4 text-center">
             {phase === "gameover" ? (
               <>
-                <p className="text-lg font-bold text-white">Set break!</p>
+                {lastResult.wrecked ? (
+                  <p className="text-lg font-bold text-[#ff8a8a]">
+                    Trainwreck! {lastResult.name} fell apart
+                  </p>
+                ) : (
+                  <p className="text-lg font-bold text-white">Set break!</p>
+                )}
                 <ol className="w-full max-w-[250px] space-y-0.5 text-left text-sm">
                   {results.map((song, i) => (
                     <li
@@ -496,11 +496,11 @@ export function StretchTheJamGame() {
                 <p className="text-lg font-bold text-white">Stretch the Jam</p>
                 <p className="max-w-[260px] text-sm text-gray-300">
                   Hold to rise, let go to fall. Stay in the groove and the jam
-                  gets longer. Land it to keep the time, or push on and risk a
-                  trainwreck.
+                  gets longer. Land it to keep the time and play the next song.
+                  A trainwreck ends your set with what you&apos;ve landed.
                 </p>
                 <p className="text-xs text-gray-400">
-                  Five songs. Longest set wins.
+                  Up to five songs. Longest set wins.
                 </p>
               </>
             )}

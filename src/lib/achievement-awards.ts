@@ -116,7 +116,7 @@ export const PLAYER_RULES: Record<PlayerAchievement, Prisma.UserWhereInput> = {
   },
   // Voted in any site poll
   SAMPLE_IN_A_JAR: { pollVotes: { some: {} } },
-  // Landed one jam of 20 minutes or more in Stretch the Jam
+  // Landed one jam of TYPE_II_JAM_SECONDS or more in Stretch the Jam
   TYPE_II: {
     jamScore: { longestJam: { gte: TYPE_II_JAM_SECONDS } },
   },

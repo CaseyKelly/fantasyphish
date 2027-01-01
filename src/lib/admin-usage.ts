@@ -127,7 +127,9 @@ export async function getUserEngagementRows(): Promise<UserEngagementRow[]> {
   const lastSubmissionMap = new Map(
     lastSubmissions.map((s) => [s.userId, s._max.createdAt])
   )
-  const jamScoreMap = new Map(jamScores.map((d) => [d.userId, d.score]))
+  const jamScoreMap = new Map(
+    jamScores.map((jamScore) => [jamScore.userId, jamScore.score])
+  )
 
   return users.map((user) => ({
     id: user.id,

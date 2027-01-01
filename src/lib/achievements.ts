@@ -1,4 +1,5 @@
 import { AchievementCategory } from "@prisma/client"
+import { TYPE_II_JAM_SECONDS } from "@/lib/jam-game"
 
 export interface AchievementDefinition {
   slug: string
@@ -53,7 +54,7 @@ export const ACHIEVEMENT_DEFINITIONS = {
   TYPE_II: {
     slug: "type-ii",
     name: "Type II",
-    description: "Landed a 20-minute jam in Stretch the Jam",
+    description: `Landed a ${TYPE_II_JAM_SECONDS / 60}-minute jam in Stretch the Jam`,
     icon: "🌀",
     category: "SPECIAL" as AchievementCategory,
   },
