@@ -215,7 +215,9 @@ export function HomeClient({ show }: { show: ClientShow | null }) {
       <section className="py-6 relative z-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           {/* Solid background container */}
-          <div className="surface backdrop-blur-xl rounded-3xl p-4 sm:p-8 relative">
+          {/* No backdrop blur here: it would trap the picker's fixed mobile
+              modal inside this panel */}
+          <div className="surface rounded-3xl p-4 sm:p-8 relative">
             {loading ? (
               // Loading Skeleton
               <>
