@@ -274,7 +274,7 @@ export default function ToursClient({
                 >
                   {tour.name}
                 </Link>
-                <span className="text-slate-500">
+                <span className="text-slate-400">
                   {formatDate(tour.startDate)}
                 </span>
               </li>

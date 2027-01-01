@@ -476,7 +476,7 @@ export function DonutCatchGame() {
                 }`}
               >
                 <span>
-                  <span className="text-gray-500 mr-2">{i + 1}.</span>
+                  <span className="text-slate-400 mr-2">{i + 1}.</span>
                   {entry.username}
                 </span>
                 <span className="font-semibold">{entry.score}</span>

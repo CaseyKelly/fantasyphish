@@ -22,7 +22,7 @@ import { parseUTCDate } from "@/lib/date-utils"
 // How a pick's song name looks in the picks list
 const SONG_CLASS: Record<PickOutcome, string> = {
   pending: "text-slate-300",
-  missed: "text-slate-500",
+  missed: "text-slate-400",
   played: "text-green-400 font-semibold",
   slotHit: "text-green-400 font-semibold",
 }
@@ -278,7 +278,7 @@ export default function ResultsClient({
                           key={idx}
                           className="flex items-center gap-3 py-1.5 border-b border-white/[0.07]"
                         >
-                          <span className="text-slate-500 w-6 text-right text-sm">
+                          <span className="text-slate-400 w-6 text-right text-sm">
                             {song.position}
                           </span>
                           {pickInfo ? (

@@ -284,7 +284,7 @@ export function HomeClient({ show }: { show: ClientShow | null }) {
                       {parseUTCDate(show.showDate, "MMMM d, yyyy")}
                     </p>
                     {status === "open" && (
-                      <p className="text-sm text-gray-500">
+                      <p className="text-sm text-slate-400">
                         Picks lock at{" "}
                         {formatLockTime(
                           show.lockTime,

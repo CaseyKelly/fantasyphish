@@ -58,7 +58,7 @@ function CollapsibleCard({
         <div>
           <h2 className="text-lg font-semibold text-white">{title}</h2>
           {description && (
-            <p className="text-sm text-gray-500">{description}</p>
+            <p className="text-sm text-slate-400">{description}</p>
           )}
         </div>
         {open ? (

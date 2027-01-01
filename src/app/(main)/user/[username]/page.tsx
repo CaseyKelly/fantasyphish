@@ -185,7 +185,7 @@ function PickTypeRow({
         <div className={`p-2 rounded-lg ${iconClassName}`}>{icon}</div>
         <div>
           <p className="text-sm text-gray-400">
-            {label} <span className="text-xs text-gray-500">({points})</span>
+            {label} <span className="text-xs text-slate-400">({points})</span>
           </p>
           <p className="text-2xl font-bold text-white">{stat.hits}</p>
         </div>
@@ -194,7 +194,7 @@ function PickTypeRow({
         <p className="text-sm text-gray-400">Hit rate</p>
         <p className="text-lg font-semibold text-white">
           {stat.rate}%{" "}
-          <span className="text-xs font-normal text-gray-500">
+          <span className="text-xs font-normal text-slate-400">
             ({stat.hits}/{stat.attempts})
           </span>
         </p>
@@ -218,7 +218,7 @@ function MiniStat({
       <p className="font-semibold text-white truncate" title={String(value)}>
         {value}
       </p>
-      {detail && <p className="text-xs text-gray-500">{detail}</p>}
+      {detail && <p className="text-xs text-slate-400">{detail}</p>}
     </div>
   )
 }
@@ -273,7 +273,7 @@ export default async function UserProfilePage({ params }: UserPageProps) {
                   <p className="font-medium text-white">
                     {profile.bestShow.points} points
                   </p>
-                  <p className="text-xs text-gray-500">
+                  <p className="text-xs text-slate-400">
                     {profile.bestShow.venue} •{" "}
                     {format(new Date(profile.bestShow.date), "MMM d, yyyy")}
                   </p>

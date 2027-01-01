@@ -1232,7 +1232,7 @@ export function SongPicker({
             </span>
           </div>
           {status === "open" && show.timezone && (
-            <p className="text-sm text-gray-500 mt-2">
+            <p className="text-sm text-slate-400 mt-2">
               Picks lock at{" "}
               {formatTimeOfDay(new Date(show.lockTime), show.timezone)}{" "}
               {getTimezoneAbbr(show.timezone)} on{" "}
@@ -1257,7 +1257,7 @@ export function SongPicker({
               <div className="relative z-10 mb-6">
                 <Search
                   aria-hidden="true"
-                  className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-500"
+                  className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400"
                 />
                 <Input
                   type="text"

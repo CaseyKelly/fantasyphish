@@ -79,9 +79,9 @@ export default async function LeaderboardHistoryPage() {
       {toursWithData.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center">
-            <Trophy className="h-12 w-12 text-slate-500 mx-auto mb-4" />
+            <Trophy className="h-12 w-12 text-slate-400 mx-auto mb-4" />
             <p className="text-slate-400">No past tours yet.</p>
-            <p className="text-sm text-slate-500 mt-2">
+            <p className="text-sm text-slate-400 mt-2">
               Completed tours will appear here.
             </p>
           </CardContent>
@@ -137,7 +137,7 @@ export default async function LeaderboardHistoryPage() {
                       🏆 Podium
                     </p>
                     {tour.podium.length === 0 ? (
-                      <p className="text-sm text-slate-500">No participants</p>
+                      <p className="text-sm text-slate-400">No participants</p>
                     ) : (
                       <div className="space-y-2">
                         {tour.podium.map((standing) => {

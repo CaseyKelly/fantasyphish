@@ -81,12 +81,12 @@ export function ShowSetCountForm({
           max)
         </p>
         {isLocked ? (
-          <p className="text-sm text-gray-500">
+          <p className="text-sm text-slate-400">
             Picks have locked &mdash; the set count can no longer change
           </p>
         ) : (
           hasPicks && (
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-slate-400">
               {plural(submissionCount, "submission")} in &mdash; the set count
               can only go up
             </p>

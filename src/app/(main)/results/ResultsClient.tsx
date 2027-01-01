@@ -57,7 +57,7 @@ const SLOT_PICK_CLASS: Record<PickOutcome, string> = {
 
 const REGULAR_PICK_CLASS: Record<PickOutcome, string> = {
   pending: "bg-slate-700 text-white",
-  missed: "bg-slate-700 text-slate-400",
+  missed: "bg-slate-700 text-slate-300",
   played: "bg-green-500/20 text-green-400",
   slotHit: "bg-green-500/20 text-green-400",
 }
@@ -222,7 +222,7 @@ export default function ResultsClient({
           <CardContent className="py-12 text-center">
             <Calendar
               aria-hidden="true"
-              className="h-12 w-12 text-slate-500 mx-auto mb-4"
+              className="h-12 w-12 text-slate-400 mx-auto mb-4"
             />
             <p className="text-slate-400">
               You haven&apos;t made any picks yet. Head to the dashboard to get

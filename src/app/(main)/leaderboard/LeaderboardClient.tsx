@@ -339,7 +339,7 @@ function ShowPickDetail({
 
           {pickView.openers.map((row) => (
             <div key={row.id} className="mb-2">
-              <div className="text-xs font-medium text-slate-500 mb-1">
+              <div className="text-xs font-medium text-slate-400 mb-1">
                 {row.label}
               </div>
               <PickChip row={row} hasSlot />
@@ -348,7 +348,7 @@ function ShowPickDetail({
 
           {pickView.regulars.length > 0 && (
             <div className="mb-2">
-              <div className="text-xs font-medium text-slate-500 mb-1">
+              <div className="text-xs font-medium text-slate-400 mb-1">
                 Regular Picks
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -361,7 +361,7 @@ function ShowPickDetail({
 
           {pickView.encore && (
             <div>
-              <div className="text-xs font-medium text-slate-500 mb-1">
+              <div className="text-xs font-medium text-slate-400 mb-1">
                 {pickView.encore.label}
               </div>
               <PickChip row={pickView.encore} hasSlot />
@@ -428,7 +428,7 @@ function SetlistSection({ setlist }: { setlist: SetlistView }) {
                       key={idx}
                       className="flex items-center gap-3 py-1.5 border-b border-white/[0.07]"
                     >
-                      <span className="text-slate-500 w-6 text-right text-sm">
+                      <span className="text-slate-400 w-6 text-right text-sm">
                         {song.position}
                       </span>
                       <span className="text-slate-200">{song.song}</span>
@@ -535,7 +535,7 @@ function LeaderboardTable({
                             </span>
                           )}
                         </Link>
-                        <p className="text-xs text-slate-500 sm:hidden">
+                        <p className="text-xs text-slate-400 sm:hidden">
                           {user.avgPoints} avg
                         </p>
                       </div>
@@ -643,7 +643,7 @@ function EmptyState({ message }: { message: string }) {
   return (
     <Card>
       <CardContent className="py-12 text-center">
-        <Trophy className="h-12 w-12 text-slate-500 mx-auto mb-4" />
+        <Trophy className="h-12 w-12 text-slate-400 mx-auto mb-4" />
         <p className="text-slate-400">{message}</p>
       </CardContent>
     </Card>
@@ -902,7 +902,7 @@ export default function LeaderboardClient({
             />
           )}
 
-          <div className="flex items-center justify-center text-sm text-slate-500">
+          <div className="flex items-center justify-center text-sm text-slate-400">
             <TrendingUp className="h-4 w-4 mr-1" />
             Points shown are for this show only
           </div>
@@ -1014,7 +1014,7 @@ export default function LeaderboardClient({
           )}
 
           {/* Stats Legend and History Link */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-slate-500">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-slate-400">
             <span className="flex items-center">
               <TrendingUp className="h-4 w-4 mr-1" />
               Points are cumulative per tour

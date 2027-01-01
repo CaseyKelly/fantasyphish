@@ -129,7 +129,7 @@ export function FormatPoll({ poll }: FormatPollProps) {
                 </div>
               )
             })}
-            <p className="text-center text-sm text-gray-500 pt-2">
+            <p className="text-center text-sm text-slate-400 pt-2">
               {results.totalVotes} {results.totalVotes === 1 ? "vote" : "votes"}{" "}
               so far. Thanks for weighing in! Check back before the next show to
               make your picks.

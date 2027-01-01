@@ -99,7 +99,7 @@ export default function RegisterClient() {
                   </span>
                   . Click the link to verify your account.
                 </p>
-                <p className="text-sm text-gray-500">
+                <p className="text-sm text-slate-400">
                   Didn&apos;t receive the email? Check your spam folder or{" "}
                   <button
                     onClick={() => setSuccess(false)}
