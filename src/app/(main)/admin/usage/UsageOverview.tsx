@@ -108,7 +108,8 @@ const metricConfig: Record<MetricKey, MetricConfig> = {
         header: "Best Set",
         sortable: true,
         align: "right",
-        render: (row) => formatJamTime(row.jamScore ?? 0),
+        // The filter above leaves only players with a score
+        render: (row) => formatJamTime(Number(row.jamScore)),
       },
     ],
     initialSortKey: "jamScore",

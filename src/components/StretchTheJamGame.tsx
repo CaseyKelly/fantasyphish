@@ -71,10 +71,10 @@ export function StretchTheJamGame() {
   const [results, setResults] = useState<SongResult[]>([])
   const [jamSeconds, setJamSeconds] = useState(0)
   const [multiplier, setMultiplier] = useState(1)
-  const [best, setBest] = useState(() => {
-    if (typeof window === "undefined") return 0
-    return parseInt(window.localStorage.getItem(BEST_SCORE_KEY) || "0", 10) || 0
-  })
+  // The game only mounts once a player opens it, so never on the server
+  const [best, setBest] = useState(
+    () => Number(window.localStorage.getItem(BEST_SCORE_KEY)) || 0
+  )
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([])
   const [justBeatBest, setJustBeatBest] = useState(false)
   const [achievementUnlocked, setAchievementUnlocked] = useState(false)
@@ -327,10 +327,9 @@ export function StretchTheJamGame() {
 
   // Main loop
   useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    const ctx = canvas.getContext("2d")
+    const ctx = canvasRef.current?.getContext("2d")
     if (!ctx) return
+    const canvas = ctx.canvas
 
     const dpr = Math.min(window.devicePixelRatio || 1, 3)
     canvas.width = FIELD_WIDTH * dpr

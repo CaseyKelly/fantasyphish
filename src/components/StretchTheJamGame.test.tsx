@@ -70,7 +70,12 @@ beforeEach(() => {
     return 1
   })
   vi.stubGlobal("cancelAnimationFrame", vi.fn())
-  HTMLCanvasElement.prototype.getContext = vi.fn(() => ctx) as never
+  HTMLCanvasElement.prototype.getContext = vi.fn(function (
+    this: HTMLCanvasElement
+  ) {
+    ctx.canvas = this
+    return ctx
+  }) as never
   random = vi.spyOn(Math, "random").mockReturnValue(0)
   window.localStorage.clear()
   vi.mocked(useSession).mockReturnValue({
@@ -82,6 +87,8 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  // Most tests play in a browser that can't vibrate
+  Reflect.deleteProperty(navigator, "vibrate")
   random.mockRestore()
 })
 
@@ -122,6 +129,12 @@ describe("StretchTheJamGame", () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3))
     expect(screen.getAllByText("Log in to save your set")).toHaveLength(3)
     expect(screen.getAllByText("No sets yet. Be the first!")).toHaveLength(3)
+  })
+
+  it("draws at 1x when the browser reports no pixel ratio", () => {
+    vi.stubGlobal("devicePixelRatio", 0)
+    render(<StretchTheJamGame />)
+    expect(document.querySelector("canvas")!.width).toBe(360)
   })
 
   it("does nothing without a 2D context", () => {
