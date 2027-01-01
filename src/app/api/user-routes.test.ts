@@ -18,7 +18,7 @@ import { earnAchievement } from "@/lib/achievement-awards"
 import { resetPrismaMock, type PrismaMock } from "@/test-utils/prisma-mock"
 import { makeRequest, routeParams, sessionFor } from "@/test-utils/request"
 import { GET as getPoll, POST as votePoll } from "./polls/[slug]/route"
-import { GET as getDonut, POST as postDonut } from "./easter-egg/score/route"
+import { GET as getJam, POST as postJam } from "./easter-egg/score/route"
 import { GET as getPrefs, PATCH as patchPrefs } from "./user/preferences/route"
 import {
   POST as subscribe,
@@ -126,72 +126,93 @@ describe("POST /api/polls/[slug]", () => {
 
 describe("GET /api/easter-egg/score", () => {
   it("returns the leaderboard and the signed-in user's best", async () => {
-    db.easterEggScore.findMany.mockResolvedValue([
-      { score: 30, user: { username: "alice" } },
+    db.jamScore.findMany.mockResolvedValue([
+      { score: 3000, user: { username: "alice" } },
     ])
-    db.easterEggScore.findUnique.mockResolvedValue({ score: 12 })
-    expect(await (await getDonut()).json()).toEqual({
-      leaderboard: [{ username: "alice", score: 30 }],
-      yourBest: 12,
+    db.jamScore.findUnique.mockResolvedValue({ score: 1200 })
+    expect(await (await getJam()).json()).toEqual({
+      leaderboard: [{ username: "alice", score: 3000 }],
+      yourBest: 1200,
     })
   })
 
   it("omits a personal best for anonymous users or first-timers", async () => {
-    db.easterEggScore.findMany.mockResolvedValue([])
+    db.jamScore.findMany.mockResolvedValue([])
     authMock.mockResolvedValueOnce(null as never)
-    expect((await (await getDonut()).json()).yourBest).toBeNull()
-    db.easterEggScore.findUnique.mockResolvedValue(null)
-    expect((await (await getDonut()).json()).yourBest).toBeNull()
-    expect(db.easterEggScore.findUnique).toHaveBeenCalledTimes(1)
+    expect((await (await getJam()).json()).yourBest).toBeNull()
+    db.jamScore.findUnique.mockResolvedValue(null)
+    expect((await (await getJam()).json()).yourBest).toBeNull()
+    expect(db.jamScore.findUnique).toHaveBeenCalledTimes(1)
   })
 
   it("returns 500 on errors", async () => {
-    db.easterEggScore.findMany.mockRejectedValue(new Error("x"))
-    expect((await getDonut()).status).toBe(500)
+    db.jamScore.findMany.mockRejectedValue(new Error("x"))
+    expect((await getJam()).status).toBe(500)
   })
 })
 
 describe("POST /api/easter-egg/score", () => {
   const submit = (body: unknown) =>
-    postDonut(makeRequest("/x", { method: "POST", body }))
+    postJam(makeRequest("/x", { method: "POST", body }))
 
-  it("requires a session and a valid score", async () => {
+  it("requires a session and a valid set", async () => {
     authMock.mockResolvedValueOnce(null as never)
-    expect((await submit({ score: 5 })).status).toBe(401)
-    expect((await submit({ score: -1 })).status).toBe(400)
+    expect((await submit({ score: 500, longestJam: 200 })).status).toBe(401)
+    expect((await submit({ score: -1, longestJam: 0 })).status).toBe(400)
+    expect((await submit({ score: 100, longestJam: 200 })).status).toBe(400)
   })
 
-  it("keeps the existing best when the new score isn't higher", async () => {
-    db.easterEggScore.findUnique.mockResolvedValue({ score: 10 })
-    expect(await (await submit({ score: 10 })).json()).toEqual({
-      score: 10,
-      isNewBest: false,
-    })
-    expect(db.easterEggScore.upsert).not.toHaveBeenCalled()
+  it("keeps the existing bests when neither is beaten", async () => {
+    db.jamScore.findUnique.mockResolvedValue({ score: 900, longestJam: 400 })
+    expect(
+      await (await submit({ score: 900, longestJam: 400 })).json()
+    ).toEqual({ score: 900, isNewBest: false })
+    expect(db.jamScore.upsert).not.toHaveBeenCalled()
   })
 
-  it("saves a new best without the achievement below the threshold", async () => {
-    db.easterEggScore.findUnique.mockResolvedValue({ score: 3 })
-    expect(await (await submit({ score: 5 })).json()).toEqual({
-      score: 5,
-      isNewBest: true,
-      achievementAwarded: false,
+  it("saves a first set without the achievement below 20 minutes", async () => {
+    db.jamScore.findUnique.mockResolvedValue(null)
+    expect(
+      await (await submit({ score: 1500, longestJam: 1199 })).json()
+    ).toEqual({ score: 1500, isNewBest: true, achievementAwarded: false })
+    expect(db.jamScore.upsert).toHaveBeenCalledWith({
+      where: { userId: "user-1" },
+      create: { userId: "user-1", score: 1500, longestJam: 1199 },
+      update: { score: 1500, longestJam: 1199 },
     })
     expect(awardMock).not.toHaveBeenCalled()
   })
 
-  it("awards DONUT_DEVOTEE at 20+", async () => {
-    db.easterEggScore.findUnique.mockResolvedValue(null)
-    const json = await (await submit({ score: 25 })).json()
-    expect(json.achievementAwarded).toBe(true)
-    expect(awardMock).toHaveBeenCalledWith("user-1", "DONUT_DEVOTEE", {
-      score: 25,
+  it("keeps a longer jam from a shorter set, and the better set", async () => {
+    db.jamScore.findUnique.mockResolvedValue({ score: 4000, longestJam: 900 })
+    const json = await (await submit({ score: 1300, longestJam: 1250 })).json()
+    expect(json).toEqual({
+      score: 4000,
+      isNewBest: false,
+      achievementAwarded: true,
+    })
+    expect(db.jamScore.upsert.mock.calls[0][0].update).toEqual({
+      score: 4000,
+      longestJam: 1250,
+    })
+    expect(awardMock).toHaveBeenCalledWith("user-1", "TYPE_II", {
+      longestJam: 1250,
+    })
+  })
+
+  it("keeps the longest jam when only the set is beaten", async () => {
+    db.jamScore.findUnique.mockResolvedValue({ score: 1000, longestJam: 900 })
+    const json = await (await submit({ score: 2000, longestJam: 500 })).json()
+    expect(json.isNewBest).toBe(true)
+    expect(db.jamScore.upsert.mock.calls[0][0].update).toEqual({
+      score: 2000,
+      longestJam: 900,
     })
   })
 
   it("returns 500 on errors", async () => {
-    db.easterEggScore.findUnique.mockRejectedValue(new Error("x"))
-    expect((await submit({ score: 5 })).status).toBe(500)
+    db.jamScore.findUnique.mockRejectedValue(new Error("x"))
+    expect((await submit({ score: 5, longestJam: 5 })).status).toBe(500)
   })
 })
 

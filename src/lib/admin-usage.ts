@@ -9,8 +9,8 @@ export interface UsageOverview {
   emailOptInPct: number
   pushEnabledUsers: number
   pushEnabledPct: number
-  donutPlayers: number
-  donutPlayersPct: number
+  jamPlayers: number
+  jamPlayersPct: number
   totalSubmissions: number
   recentLoginDays: number
   recentLoginUsers: number
@@ -35,7 +35,7 @@ export async function getUsageOverview(): Promise<UsageOverview> {
     verifiedUsers,
     emailOptInUsers,
     pushUserGroups,
-    donutPlayers,
+    jamPlayers,
     totalSubmissions,
     recentLoginUsers,
   ] = await withRetry(
@@ -45,7 +45,7 @@ export async function getUsageOverview(): Promise<UsageOverview> {
         prisma.user.count({ where: { emailVerified: { not: null } } }),
         prisma.user.count({ where: { emailPickReminders: true } }),
         prisma.pushSubscription.groupBy({ by: ["userId"] }),
-        prisma.easterEggScore.count(),
+        prisma.jamScore.count(),
         prisma.submission.count(),
         prisma.user.count({
           where: { lastLoginAt: { gte: recentLoginSince } },
@@ -63,8 +63,8 @@ export async function getUsageOverview(): Promise<UsageOverview> {
     emailOptInPct: pctOf(emailOptInUsers, totalUsers),
     pushEnabledUsers,
     pushEnabledPct: pctOf(pushEnabledUsers, totalUsers),
-    donutPlayers,
-    donutPlayersPct: pctOf(donutPlayers, totalUsers),
+    jamPlayers,
+    jamPlayersPct: pctOf(jamPlayers, totalUsers),
     totalSubmissions,
     recentLoginDays: RECENT_LOGIN_DAYS,
     recentLoginUsers,
@@ -85,12 +85,12 @@ export interface UserEngagementRow {
   pushCount: number
   submissionCount: number
   lastSubmissionDate: string | null
-  donutScore: number | null
+  jamScore: number | null
   achievementCount: number
 }
 
 export async function getUserEngagementRows(): Promise<UserEngagementRow[]> {
-  const [users, lastSubmissions, donutScores] = await withRetry(
+  const [users, lastSubmissions, jamScores] = await withRetry(
     () =>
       Promise.all([
         prisma.user.findMany({
@@ -117,7 +117,7 @@ export async function getUserEngagementRows(): Promise<UserEngagementRow[]> {
           by: ["userId"],
           _max: { createdAt: true },
         }),
-        prisma.easterEggScore.findMany({
+        prisma.jamScore.findMany({
           select: { userId: true, score: true },
         }),
       ]),
@@ -127,7 +127,7 @@ export async function getUserEngagementRows(): Promise<UserEngagementRow[]> {
   const lastSubmissionMap = new Map(
     lastSubmissions.map((s) => [s.userId, s._max.createdAt])
   )
-  const donutScoreMap = new Map(donutScores.map((d) => [d.userId, d.score]))
+  const jamScoreMap = new Map(jamScores.map((d) => [d.userId, d.score]))
 
   return users.map((user) => ({
     id: user.id,
@@ -141,7 +141,7 @@ export async function getUserEngagementRows(): Promise<UserEngagementRow[]> {
     pushCount: user._count.pushSubscriptions,
     submissionCount: user._count.submissions,
     lastSubmissionDate: lastSubmissionMap.get(user.id)?.toISOString() ?? null,
-    donutScore: donutScoreMap.get(user.id) ?? null,
+    jamScore: jamScoreMap.get(user.id) ?? null,
     achievementCount: user._count.achievements,
   }))
 }
@@ -236,17 +236,17 @@ export async function getAchievementDistribution(): Promise<
     .sort((a, b) => a.earnedCount - b.earnedCount)
 }
 
-export interface DonutLeaderboardRow {
+export interface JamLeaderboardRow {
   userId: string
   username: string
   score: number
   achievedAt: string
 }
 
-export async function getDonutLeaderboard(): Promise<DonutLeaderboardRow[]> {
+export async function getJamLeaderboard(): Promise<JamLeaderboardRow[]> {
   const scores = await withRetry(
     () =>
-      prisma.easterEggScore.findMany({
+      prisma.jamScore.findMany({
         orderBy: { score: "desc" },
         take: 25,
         select: {
@@ -256,7 +256,7 @@ export async function getDonutLeaderboard(): Promise<DonutLeaderboardRow[]> {
           user: { select: { username: true } },
         },
       }),
-    { operationName: "get donut leaderboard" }
+    { operationName: "get jam leaderboard" }
   )
 
   return scores.map((s) => ({

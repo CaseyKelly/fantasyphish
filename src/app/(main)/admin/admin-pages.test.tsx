@@ -34,7 +34,7 @@ vi.mock("@/lib/admin-usage", () => ({
   getUserEngagementRows: vi.fn(),
   getShowParticipation: vi.fn(),
   getAchievementDistribution: vi.fn(),
-  getDonutLeaderboard: vi.fn(),
+  getJamLeaderboard: vi.fn(),
   getStreakLeaderboard: vi.fn(),
 }))
 
@@ -672,8 +672,8 @@ describe("usage", () => {
     emailOptInPct: 33,
     pushEnabledUsers: 1,
     pushEnabledPct: 33,
-    donutPlayers: 1,
-    donutPlayersPct: 33,
+    jamPlayers: 1,
+    jamPlayersPct: 33,
     totalSubmissions: 5,
     recentLoginDays: 30,
     recentLoginUsers: 2,
@@ -692,7 +692,7 @@ describe("usage", () => {
     pushCount: 0,
     submissionCount: 1,
     lastSubmissionDate: null,
-    donutScore: null,
+    jamScore: null,
     achievementCount: 0,
     ...overrides,
   })
@@ -705,7 +705,7 @@ describe("usage", () => {
     }),
     userRow("bob", {
       pushCount: 2,
-      donutScore: 30,
+      jamScore: 30,
       lastLoginAt: "2026-11-01T00:00:00.000Z",
     }),
     // Logged in before the window opened, so not a recent login
@@ -723,7 +723,7 @@ describe("usage", () => {
     )
     vi.mocked(usage.getShowParticipation).mockResolvedValue([])
     vi.mocked(usage.getAchievementDistribution).mockResolvedValue([])
-    vi.mocked(usage.getDonutLeaderboard).mockResolvedValue([])
+    vi.mocked(usage.getJamLeaderboard).mockResolvedValue([])
     vi.mocked(usage.getStreakLeaderboard).mockResolvedValue([])
     render(await AdminUsagePage())
     expect(
@@ -737,7 +737,7 @@ describe("usage", () => {
     ["Verified", "Verified Users", 2],
     ["Logged In (30d)", "Recent Logins", 2],
     ["Total Submissions", "Submissions by User", 3],
-    ["Donut Players", "Donut Catch Players", 1],
+    ["Jam Players", "Stretch the Jam Players", 1],
     ["Email Reminders On", "Email Reminders On", 1],
     ["Push Enabled", "Push Notifications On", 1],
   ])("the %s tile opens a filtered user list", (tile, title, count) => {
@@ -817,7 +817,7 @@ describe("usage", () => {
             earnedCount: 1,
           },
         ]}
-        donutRows={[
+        jamRows={[
           {
             userId: "bob",
             username: "bob",
@@ -872,7 +872,7 @@ describe("usage", () => {
         engagementRows={[]}
         showRows={[]}
         achievementRows={[]}
-        donutRows={[]}
+        jamRows={[]}
         streakRows={[]}
       />
     )

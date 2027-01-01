@@ -164,31 +164,6 @@ body::before {
   }
 }
 
-/* Kuroda-style light bars behind the Donut Catch canvas */
-@keyframes fp-kuroda-pulse {
-  0%,
-  100% {
-    opacity: 0.15;
-  }
-  50% {
-    opacity: 0.55;
-  }
-}
-
-.fp-kuroda-bar {
-  animation-name: fp-kuroda-pulse;
-  animation-timing-function: ease-in-out;
-  animation-iteration-count: infinite;
-  mix-blend-mode: screen;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .fp-kuroda-bar {
-    animation: none;
-    opacity: 0.2;
-  }
-}
-
 /* The hot dog podium: it floats over the crowd */
 @keyframes fp-hot-dog-float {
   0%,

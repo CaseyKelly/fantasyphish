@@ -276,14 +276,23 @@ After a signed-in player's first save on a tour, the picker's save bar gains one
 An achievement is earned once and kept for good (terms are defined in `CONTEXT.md`): nothing takes one away, not even resetting the show it came from. Definitions live in `src/lib/achievements.ts`.
 
 - `grantAchievement()` - The only way a player gets an achievement. It refreshes the achievement row from its definition, then inserts with `skipDuplicates`, so it is safe to repeat. Takes one player or many
-- `earnAchievement()` - One player earning one achievement for something they just did (poll vote, notifications, Donut Catch). Never throws; a failure is logged, and the daily cron catches it up for achievements it has a rule for
-- `PLAYER_RULES` - Which players have earned Helping Friendly Book (notifications on), Sample in a Jar (voted in a poll) and Donut Devotee (best Donut Catch score of `DONUT_DEVOTEE_THRESHOLD` or more); used by the daily cron
+- `earnAchievement()` - One player earning one achievement for something they just did (poll vote, notifications, Stretch the Jam). Never throws; a failure is logged, and the daily cron catches it up for achievements it has a rule for
+- `PLAYER_RULES` - Which players have earned Helping Friendly Book (notifications on), Sample in a Jar (voted in a poll) and Type II (a jam of `TYPE_II_JAM_SECONDS` or more landed in Stretch the Jam); used by the daily cron
 - `SHOW_PICK_RULES` - Which picks earn Perfect Opener (opener in its slot), Perfect Closer (encore in its slot) and Jackpot (Harpua, matched by song slug, played anywhere). Both paths below use these rules
 - `awardShowPickAchievements(showId?)` - Awards those from one show's picks (called by `scoreShow()` whenever a submission changes) or from every show (daily cron). The metadata records the first show a player earned it at
 - `awardRuleAchievements()` - Every rule-based achievement: show-pick rules on every show, `PLAYER_RULES`, then streak milestones (from each player's best streak). The daily cron's whole job; a new rule family goes in here, never in the route
 - `tourPlacementAchievement()` - The achievement for a podium rank in a tour, granted by `changeTourStatus()` when an admin completes the tour (see Tour Status)
 
 The daily cron (`/api/award-achievements`) runs `awardRuleAchievements()` whether or not a tour is active, so it backfills new achievements and catches inline awards that failed. Streak milestones are awarded only there. Manual grants (Founding Member, NYE Run, Fee-dback, tour placements) have no rule, so the cron doesn't check them.
+
+### Hidden Game (`src/lib/jam-game.ts`)
+
+Stretch the Jam opens from the Konami code or five quick taps on the dot in the bottom right corner (`EasterEgg`). Nothing links to it. A set is five songs: hold to lift the marker, let go to drop it, and time spent in the groove adds to the jam clock. Landing a jam banks its time; staying out of the groove too long is a trainwreck and banks nothing.
+
+- `jam-game.ts` holds every rule and number (physics, the groove's shape, how fast the clock runs) and has no DOM or server imports. `StretchTheJamGame` only draws it and reads input, so tune the game in the module, where `jam-game.test.ts` checks that every groove can be played to a 20-minute jam
+- Scores are jam seconds, shown as track times (`formatJamTime()`). `JamScore` keeps each player's best set and longest single jam; `/api/easter-egg/score` saves them and awards Type II
+- The browser reports its own score, so the leaderboard can be faked. The route only rejects times no jam could reach (`MAX_JAM_SECONDS`)
+- Donut Devotee came from Donut Catch, the hidden game before this one. Nobody can earn it now and players who did keep it
 
 ### No Test Shows
 

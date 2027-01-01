@@ -338,7 +338,7 @@ npx tsx scripts/sync-song-stats.ts
 A daily safety net: `awardRuleAchievements()` awards every rule-based achievement a player has earned but doesn't have yet. It runs whether or not a tour is active, so it also backfills any newly added one. Manual grants (Founding Member, NYE Run, Fee-dback, tour placements) have no rule, so it doesn't check them. Show-pick achievements are also awarded as each show is scored (see `src/lib/achievement-awards.ts`).
 
 1. **Perfect Opener, Perfect Closer and Jackpot**: `awardShowPickAchievements()` checks every show's picks against `SHOW_PICK_RULES`, the same rules scoring uses. The metadata records the first show the player earned it at (`showDate`, `venue`, `songName`).
-2. **Helping Friendly Book**, **Sample in a Jar** and **Donut Devotee**: `PLAYER_RULES` (notifications turned on; voted in a poll; best Donut Catch score of 20 or more).
+2. **Helping Friendly Book**, **Sample in a Jar** and **Type II**: `PLAYER_RULES` (notifications turned on; voted in a poll; landed a 20-minute jam in Stretch the Jam).
 3. **Streak milestones**: from each player's best streak.
 
 Every award goes through `grantAchievement()`, which skips players who already have the achievement, so the cron is safe to run any number of times.
@@ -357,7 +357,7 @@ Every award goes through `grantAchievement()`, which skips players who already h
 }
 ```
 
-`results` continues with Helping Friendly Book, Sample in a Jar, Donut Devotee and the four streak milestones.
+`results` continues with Helping Friendly Book, Sample in a Jar, Type II and the four streak milestones.
 
 ### Logging
 

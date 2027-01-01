@@ -134,22 +134,22 @@ describe("grantAchievement", () => {
 
 describe("earnAchievement", () => {
   it("reports whether the player earned it just now", async () => {
-    expect(await earnAchievement("u1", "DONUT_DEVOTEE", { score: 25 })).toBe(
+    expect(await earnAchievement("u1", "TYPE_II", { longestJam: 1300 })).toBe(
       true
     )
     expect(db.userAchievement.createMany).toHaveBeenCalledWith({
       data: [
         {
           userId: "u1",
-          achievementId: "id-donut-devotee",
-          metadata: { score: 25 },
+          achievementId: "id-type-ii",
+          metadata: { longestJam: 1300 },
         },
       ],
       skipDuplicates: true,
     })
 
     db.userAchievement.createMany.mockResolvedValue({ count: 0 })
-    expect(await earnAchievement("u1", "DONUT_DEVOTEE")).toBe(false)
+    expect(await earnAchievement("u1", "TYPE_II")).toBe(false)
   })
 
   it("logs a failure instead of throwing", async () => {
@@ -272,7 +272,7 @@ describe("awardRuleAchievements", () => {
       "Jackpot",
       "Helping Friendly Book",
       "Sample in a Jar",
-      "Donut Devotee",
+      "Type II",
       "Couch Tour",
       "Tour Rat",
       "Lot Lifer",
@@ -301,13 +301,13 @@ describe("awardRuleAchievements", () => {
       select: { id: true },
     })
     expect(db.user.findMany).toHaveBeenNthCalledWith(3, {
-      where: { easterEggScore: { score: { gte: 20 } } },
+      where: { jamScore: { longestJam: { gte: 1200 } } },
       select: { id: true },
     })
     expect(results.slice(...PLAYER)).toEqual([
       { achievement: "Helping Friendly Book", awarded: 2, skipped: 0 },
       { achievement: "Sample in a Jar", awarded: 1, skipped: 0 },
-      { achievement: "Donut Devotee", awarded: 0, skipped: 0 },
+      { achievement: "Type II", awarded: 0, skipped: 0 },
     ])
   })
 

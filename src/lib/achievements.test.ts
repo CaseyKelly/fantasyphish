@@ -27,6 +27,7 @@ describe("ACHIEVEMENT_DEFINITIONS", () => {
         "PERFECT_CLOSER",
         "JACKPOT",
         "DONUT_DEVOTEE",
+        "TYPE_II",
         "NYE_RUN_2025_PARTICIPANT",
         "ICCULUS",
         "STREAK_5",

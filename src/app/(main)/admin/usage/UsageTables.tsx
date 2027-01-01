@@ -9,9 +9,10 @@ import {
   UserEngagementRow,
   ShowParticipationRow,
   AchievementDistributionRow,
-  DonutLeaderboardRow,
+  JamLeaderboardRow,
   StreakRow,
 } from "@/lib/admin-usage"
+import { formatJamTime } from "@/lib/jam-game"
 
 function formatDate(iso: string | null): string {
   return iso ? iso.slice(0, 10) : "—"
@@ -120,11 +121,12 @@ const engagementColumns: Column<UserEngagementRow>[] = [
     align: "right",
   },
   {
-    key: "donutScore",
-    header: "Donut Best",
+    key: "jamScore",
+    header: "Jam Best",
     sortable: true,
     align: "right",
-    render: (row) => (row.donutScore === null ? "—" : row.donutScore),
+    render: (row) =>
+      row.jamScore === null ? "—" : formatJamTime(row.jamScore),
   },
   {
     key: "achievementCount",
@@ -194,9 +196,15 @@ const achievementColumns: Column<AchievementDistributionRow>[] = [
   },
 ]
 
-const donutColumns: Column<DonutLeaderboardRow>[] = [
+const jamColumns: Column<JamLeaderboardRow>[] = [
   { key: "username", header: "User", sortable: true },
-  { key: "score", header: "Score", sortable: true, align: "right" },
+  {
+    key: "score",
+    header: "Best Set",
+    sortable: true,
+    align: "right",
+    render: (row) => formatJamTime(row.score),
+  },
   {
     key: "achievedAt",
     header: "Date",
@@ -220,7 +228,7 @@ interface UsageTablesProps {
   engagementRows: UserEngagementRow[]
   showRows: ShowParticipationRow[]
   achievementRows: AchievementDistributionRow[]
-  donutRows: DonutLeaderboardRow[]
+  jamRows: JamLeaderboardRow[]
   streakRows: StreakRow[]
 }
 
@@ -228,7 +236,7 @@ export function UsageTables({
   engagementRows,
   showRows,
   achievementRows,
-  donutRows,
+  jamRows,
   streakRows,
 }: UsageTablesProps) {
   const [engagementQuery, setEngagementQuery] = useState("")
@@ -307,12 +315,12 @@ export function UsageTables({
       </CollapsibleCard>
 
       <CollapsibleCard
-        title="Donut Catch Leaderboard"
-        description="Top 25 personal bests."
+        title="Stretch the Jam Leaderboard"
+        description="Top 25 personal bests, as total jam time for a set."
       >
         <SortableTable
-          columns={donutColumns}
-          rows={donutRows}
+          columns={jamColumns}
+          rows={jamRows}
           rowKey={(row) => row.userId}
           initialSortKey="score"
         />

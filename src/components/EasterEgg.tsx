@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react"
 import { X } from "lucide-react"
-import { DonutCatchGame } from "./DonutCatchGame"
+import { StretchTheJamGame } from "./StretchTheJamGame"
 
 // Desktop: the classic Konami code (needs arrow keys). Mobile: tap the
 // hidden dot in the corner 5 times fast — long-press on a link runs into
@@ -158,7 +158,7 @@ export function EasterEgg() {
 
       {open && (
         <div className="fixed inset-0 bg-black/70 z-[200] flex items-center justify-center p-4">
-          <div className="relative max-h-[90vh]">
+          <div className="relative max-h-[90vh] w-full max-w-[408px]">
             <button
               onClick={() => setOpen(false)}
               className="absolute -top-3 -right-3 z-10 bg-[#c23a3a] hover:bg-[#d64545] text-white rounded-full p-1.5 shadow-lg transition-colors"
@@ -166,8 +166,8 @@ export function EasterEgg() {
             >
               <X className="h-4 w-4" />
             </button>
-            <div className="bg-[#2d4654] rounded-xl shadow-xl p-4 sm:p-6 max-h-[90vh] overflow-y-auto">
-              <DonutCatchGame />
+            <div className="bg-[#2d4654] rounded-xl shadow-xl p-3 sm:p-6 max-h-[90vh] overflow-y-auto flex justify-center">
+              <StretchTheJamGame />
             </div>
           </div>
         </div>

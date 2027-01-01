@@ -3,20 +3,20 @@ import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { withRetry } from "@/lib/db-retry"
 import { earnAchievement } from "@/lib/achievement-awards"
-import { DONUT_DEVOTEE_THRESHOLD } from "@/lib/achievements"
+import { TYPE_II_JAM_SECONDS } from "@/lib/jam-game"
 import { z } from "zod"
 import { submitScoreSchema } from "./schema"
 
 const LEADERBOARD_SIZE = 10
 
-// GET - Top Donut Catch scores, plus the current user's personal best
+// GET - Top Stretch the Jam sets, plus the current user's personal best
 export async function GET() {
   try {
     const session = await auth()
 
     const topScores = await withRetry(
       () =>
-        prisma.easterEggScore.findMany({
+        prisma.jamScore.findMany({
           orderBy: { score: "desc" },
           take: LEADERBOARD_SIZE,
           select: {
@@ -24,18 +24,18 @@ export async function GET() {
             user: { select: { username: true } },
           },
         }),
-      { operationName: "find easter egg leaderboard" }
+      { operationName: "find jam leaderboard" }
     )
 
     let yourBest: number | null = null
     if (session?.user?.id) {
       const mine = await withRetry(
         () =>
-          prisma.easterEggScore.findUnique({
+          prisma.jamScore.findUnique({
             where: { userId: session.user.id },
             select: { score: true },
           }),
-        { operationName: "find your easter egg score" }
+        { operationName: "find your jam score" }
       )
       yourBest = mine?.score ?? null
     }
@@ -48,7 +48,7 @@ export async function GET() {
       yourBest,
     })
   } catch (error) {
-    console.error("Error fetching easter egg leaderboard:", error)
+    console.error("Error fetching jam leaderboard:", error)
     return NextResponse.json(
       { error: "Failed to fetch leaderboard" },
       { status: 500 }
@@ -56,7 +56,8 @@ export async function GET() {
   }
 }
 
-// POST - Submit a Donut Catch score (only kept if it beats your personal best)
+// POST - Submit a finished set. The best set and the longest single jam are
+// each kept only when beaten.
 export async function POST(request: NextRequest) {
   try {
     const session = await auth()
@@ -65,43 +66,50 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json()
-    const { score } = submitScoreSchema.parse(body)
+    const { score, longestJam } = submitScoreSchema.parse(body)
 
     const existing = await withRetry(
       () =>
-        prisma.easterEggScore.findUnique({
+        prisma.jamScore.findUnique({
           where: { userId: session.user.id },
-          select: { score: true },
+          select: { score: true, longestJam: true },
         }),
-      { operationName: "find existing easter egg score" }
+      { operationName: "find existing jam score" }
     )
 
-    if (existing && existing.score >= score) {
+    const isNewBest = !existing || score > existing.score
+    if (existing && !isNewBest && longestJam <= existing.longestJam) {
       return NextResponse.json({ score: existing.score, isNewBest: false })
     }
 
+    const best = {
+      score: Math.max(score, existing?.score ?? 0),
+      longestJam: Math.max(longestJam, existing?.longestJam ?? 0),
+    }
     await withRetry(
       () =>
-        prisma.easterEggScore.upsert({
+        prisma.jamScore.upsert({
           where: { userId: session.user.id },
-          create: { userId: session.user.id, score },
-          update: { score },
+          create: { userId: session.user.id, ...best },
+          update: best,
         }),
-      { operationName: "upsert easter egg score" }
+      { operationName: "upsert jam score" }
     )
 
     let achievementAwarded = false
-    if (score >= DONUT_DEVOTEE_THRESHOLD) {
-      achievementAwarded = await earnAchievement(
-        session.user.id,
-        "DONUT_DEVOTEE",
-        { score }
-      )
+    if (longestJam >= TYPE_II_JAM_SECONDS) {
+      achievementAwarded = await earnAchievement(session.user.id, "TYPE_II", {
+        longestJam,
+      })
     }
 
-    return NextResponse.json({ score, isNewBest: true, achievementAwarded })
+    return NextResponse.json({
+      score: best.score,
+      isNewBest,
+      achievementAwarded,
+    })
   } catch (error) {
-    console.error("Error submitting easter egg score:", error)
+    console.error("Error submitting jam score:", error)
 
     if (error instanceof z.ZodError) {
       return NextResponse.json(

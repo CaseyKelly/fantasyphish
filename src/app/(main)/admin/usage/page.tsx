@@ -11,7 +11,7 @@ import {
   getUserEngagementRows,
   getShowParticipation,
   getAchievementDistribution,
-  getDonutLeaderboard,
+  getJamLeaderboard,
   getStreakLeaderboard,
 } from "@/lib/admin-usage"
 
@@ -38,14 +38,14 @@ export default async function AdminUsagePage() {
     engagementRows,
     showRows,
     achievementRows,
-    donutRows,
+    jamRows,
     streakRows,
   ] = await Promise.all([
     getUsageOverview(),
     getUserEngagementRows(),
     getShowParticipation(),
     getAchievementDistribution(),
-    getDonutLeaderboard(),
+    getJamLeaderboard(),
     getStreakLeaderboard(),
   ])
 
@@ -73,7 +73,7 @@ export default async function AdminUsagePage() {
         engagementRows={engagementRows}
         showRows={showRows}
         achievementRows={achievementRows}
-        donutRows={donutRows}
+        jamRows={jamRows}
         streakRows={streakRows}
       />
     </div>
