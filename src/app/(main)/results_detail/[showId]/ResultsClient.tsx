@@ -22,7 +22,7 @@ import { parseUTCDate } from "@/lib/date-utils"
 // How a pick's song name looks in the picks list
 const SONG_CLASS: Record<PickOutcome, string> = {
   pending: "text-slate-300",
-  missed: "text-slate-500",
+  missed: "text-slate-400",
   played: "text-green-400 font-semibold",
   slotHit: "text-green-400 font-semibold",
 }
@@ -134,7 +134,7 @@ export default function ResultsClient({
   const renderPickRow = (row: PickRow, hasSlot: boolean) => (
     <div
       key={row.id}
-      className="flex items-center justify-between gap-3 py-2 border-b-2 border-[#4a6b7d]/40"
+      className="flex items-center justify-between gap-3 py-2 border-b border-white/[0.07]"
     >
       <span
         className={
@@ -170,7 +170,7 @@ export default function ResultsClient({
       </div>
 
       {/* Status Banner */}
-      <Card className="p-4 border-2 border-[#4a6b7d]/60 border-l-4 border-l-blue-500">
+      <Card className="p-4 border border-white/10 border-l-4 border-l-blue-500">
         <div className="flex items-center justify-between">
           <div>
             {show.status === "final" ? (
@@ -220,7 +220,7 @@ export default function ResultsClient({
 
       {/* Show Notes - collapsible, only when phish.net has notes for this show */}
       {setlist?.setlistNotes && setlist.setlistNotes.length > 0 && (
-        <Card className="border-2 border-[#4a6b7d]/60 border-l-4 border-l-cyan-500">
+        <Card className="border border-white/10 border-l-4 border-l-cyan-500">
           <button
             onClick={() => setShowNotesOpen((open) => !open)}
             aria-expanded={showNotesOpen}
@@ -276,9 +276,9 @@ export default function ResultsClient({
                       return (
                         <div
                           key={idx}
-                          className="flex items-center gap-3 py-1.5 border-b-2 border-[#4a6b7d]/40"
+                          className="flex items-center gap-3 py-1.5 border-b border-white/[0.07]"
                         >
-                          <span className="text-slate-500 w-6 text-right text-sm">
+                          <span className="text-slate-400 w-6 text-right text-sm">
                             {song.position}
                           </span>
                           {pickInfo ? (

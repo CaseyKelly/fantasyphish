@@ -33,7 +33,7 @@ export default async function PicksPage() {
 
         {/* Empty State - No Upcoming Shows */}
         <div className="min-h-[60vh] flex items-center justify-center px-4">
-          <Card className="max-w-2xl w-full bg-gradient-to-br from-[#1e3340] to-[#2d4654] border-[#3d5a6c]/50">
+          <Card className="max-w-2xl w-full bg-gradient-to-br from-[#1e3340] to-[#2d4654] border-white/10">
             <CardContent className="py-16 px-8 text-center">
               {/* Animated Donut Logo */}
               <div className="mb-8 flex justify-center">
@@ -57,7 +57,7 @@ export default async function PicksPage() {
               </p>
 
               {/* Status Box */}
-              <div className="inline-flex items-center space-x-3 px-6 py-4 bg-[#3d5a6c]/30 rounded-xl border border-[#3d5a6c]/50">
+              <div className="inline-flex items-center space-x-3 px-6 py-4 bg-white/[0.05] rounded-xl border border-white/10">
                 <Sparkles className="h-5 w-5 text-[#c23a3a] animate-pulse" />
                 <span className="text-gray-300 font-medium">
                   Picks open before first show

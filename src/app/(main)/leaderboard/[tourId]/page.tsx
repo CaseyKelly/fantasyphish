@@ -66,7 +66,7 @@ export default async function TourLeaderboardPage({
       {/* Back Link */}
       <Link
         href="/leaderboard/history"
-        className="inline-flex items-center gap-2 text-orange-400 hover:text-orange-300"
+        className="inline-flex items-center gap-2 text-amber-400 hover:text-amber-300"
       >
         <ArrowLeft className="h-4 w-4" />
         Back to History

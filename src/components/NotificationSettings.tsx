@@ -99,7 +99,7 @@ export function NotificationSettings({
         {emailVerified ? (
           <label className="flex items-center justify-between gap-4 cursor-pointer">
             <div className="flex items-center space-x-3">
-              <div className="p-2 bg-[#3d5a6c] rounded-lg">
+              <div className="p-2 bg-white/10 border border-white/10 rounded-lg">
                 <Bell className="h-5 w-5 text-white" />
               </div>
               <div>
@@ -115,12 +115,12 @@ export function NotificationSettings({
               checked={emailEnabled}
               disabled={savingEmail}
               onChange={(e) => handleEmailToggle(e.target.checked)}
-              className="h-5 w-5 rounded border-2 border-[#4a6b7d] text-[#c23a3a] focus:ring-[#c23a3a] disabled:opacity-50"
+              className="h-5 w-5 rounded border border-white/15 text-[#c23a3a] focus:ring-[#c23a3a] disabled:opacity-50"
             />
           </label>
         ) : (
           <div className="flex items-center space-x-3">
-            <div className="p-2 bg-[#3d5a6c] rounded-lg">
+            <div className="p-2 bg-white/10 border border-white/10 rounded-lg">
               <Bell className="h-5 w-5 text-white" />
             </div>
             <div>
@@ -132,11 +132,11 @@ export function NotificationSettings({
           </div>
         )}
 
-        <div className="pt-5 border-t border-[#3d5a6c]/50">
+        <div className="pt-5 border-t border-white/10">
           {pushAvailable ? (
             <label className="flex items-center justify-between gap-4 cursor-pointer">
               <div className="flex items-center space-x-3">
-                <div className="p-2 bg-[#3d5a6c] rounded-lg">
+                <div className="p-2 bg-white/10 border border-white/10 rounded-lg">
                   <Smartphone className="h-5 w-5 text-white" />
                 </div>
                 <div>
@@ -152,12 +152,12 @@ export function NotificationSettings({
                 checked={pushEnabled}
                 disabled={savingPush}
                 onChange={(e) => handlePushToggle(e.target.checked)}
-                className="h-5 w-5 rounded border-2 border-[#4a6b7d] text-[#c23a3a] focus:ring-[#c23a3a] disabled:opacity-50"
+                className="h-5 w-5 rounded border border-white/15 text-[#c23a3a] focus:ring-[#c23a3a] disabled:opacity-50"
               />
             </label>
           ) : (
             <div className="flex items-center space-x-3">
-              <div className="p-2 bg-[#3d5a6c] rounded-lg">
+              <div className="p-2 bg-white/10 border border-white/10 rounded-lg">
                 <Smartphone className="h-5 w-5 text-white" />
               </div>
               <div>

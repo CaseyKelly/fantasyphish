@@ -121,7 +121,7 @@ function SyncButton() {
     <button
       onClick={handleSync}
       disabled={syncing}
-      className="inline-flex items-center gap-2 px-3 py-1.5 text-sm text-slate-300 hover:text-white rounded-lg border-2 border-[#4a6b7d]/60 hover:border-[#5a7b8d] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+      className="inline-flex items-center gap-2 px-3 py-1.5 text-sm text-slate-300 hover:text-white rounded-lg border border-white/10 hover:border-[#5a7b8d] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
     >
       {syncing ? (
         <LoadingDonut size="xs" color="currentColor" />
@@ -198,7 +198,7 @@ export default function ToursClient({
           const button = ACTION_BUTTON[tour.action]
           const busy = busyId === tour.id
           return (
-            <Card key={tour.id} className="border-2 border-[#4a6b7d]/60">
+            <Card key={tour.id} className="border border-white/10">
               <CardContent className="flex items-center justify-between gap-4 flex-wrap">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
@@ -262,7 +262,7 @@ export default function ToursClient({
       {closedTours.length > 0 && (
         <div>
           <h2 className="text-lg font-semibold text-white">Closed</h2>
-          <ul className="mt-2 divide-y divide-[#4a6b7d]/40 rounded-lg border-2 border-[#4a6b7d]/40">
+          <ul className="mt-2 divide-y divide-white/[0.07] rounded-lg border border-white/10">
             {closedTours.map((tour) => (
               <li
                 key={tour.id}
@@ -274,7 +274,7 @@ export default function ToursClient({
                 >
                   {tour.name}
                 </Link>
-                <span className="text-slate-500">
+                <span className="text-slate-400">
                   {formatDate(tour.startDate)}
                 </span>
               </li>

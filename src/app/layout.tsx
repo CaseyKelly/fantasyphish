@@ -1,18 +1,17 @@
 import type { Metadata, Viewport } from "next"
-import { Inter, Righteous } from "next/font/google"
+import { Bricolage_Grotesque, Instrument_Sans } from "next/font/google"
 import { SpeedInsights } from "@vercel/speed-insights/next"
 import "./globals.css"
 import { Providers } from "@/components/Providers"
 
-const inter = Inter({
+const bodyFont = Instrument_Sans({
   subsets: ["latin"],
-  variable: "--font-inter",
+  variable: "--font-body",
 })
 
-const righteous = Righteous({
+const displayFont = Bricolage_Grotesque({
   subsets: ["latin"],
-  weight: "400",
-  variable: "--font-righteous",
+  variable: "--font-display-face",
 })
 
 export const metadata: Metadata = {
@@ -148,7 +147,7 @@ export default function RootLayout({
         />
       </head>
       <body
-        className={`${inter.variable} ${righteous.variable} font-sans antialiased bg-slate-900 text-white min-h-screen`}
+        className={`${bodyFont.variable} ${displayFont.variable} font-sans antialiased text-white min-h-screen`}
         suppressHydrationWarning
       >
         <Providers>{children}</Providers>

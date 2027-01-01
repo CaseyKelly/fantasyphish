@@ -82,7 +82,7 @@ export default async function SubmissionsPage() {
           {show.state ? `, ${show.state}` : ""} •{" "}
           {parseUTCDate(show.showDate, "MMMM d, yyyy")}
         </p>
-        <p className="text-sm text-gray-500 mt-1">
+        <p className="text-sm text-slate-400 mt-1">
           {submissions.length} submission{submissions.length === 1 ? "" : "s"}
         </p>
       </div>
@@ -102,22 +102,22 @@ export default async function SubmissionsPage() {
                   </span>
                   <LocalDateTime
                     iso={submission.createdAt.toISOString()}
-                    className="text-xs text-gray-500"
+                    className="text-xs text-slate-400"
                   />
                 </CardHeader>
                 <CardContent className="space-y-2 text-sm">
                   {openers.map((opener) => (
                     <p key={opener.id} className="text-gray-300">
-                      <span className="text-gray-500">{opener.label}: </span>
+                      <span className="text-slate-400">{opener.label}: </span>
                       {opener.songName}
                     </p>
                   ))}
                   <p className="text-gray-300">
-                    <span className="text-gray-500">Encore: </span>
+                    <span className="text-slate-400">Encore: </span>
                     {encore?.songName || "—"}
                   </p>
                   <div className="text-gray-300">
-                    <span className="text-gray-500">
+                    <span className="text-slate-400">
                       Regular picks ({regulars.length}):
                     </span>
                     <ul className="mt-1 list-disc list-inside space-y-0.5">

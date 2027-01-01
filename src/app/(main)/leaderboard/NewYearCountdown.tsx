@@ -30,20 +30,22 @@ export function NewYearCountdown({ newYear }: { newYear: Date }) {
 
   return (
     <div className="relative flex min-h-[4.5rem] items-center justify-between gap-4 bg-[#233d4d] px-4 py-3 sm:px-6">
-      <h2 className="font-display text-xl text-white">New Year&apos;s Eve</h2>
+      <h2 className="font-display font-bold text-xl text-white">
+        New Year&apos;s Eve
+      </h2>
       {msLeft !== null &&
         (msLeft > 0 ? (
           <div className="text-right">
             <div
               role="timer"
-              className="font-display text-2xl leading-tight text-white tabular-nums"
+              className="font-display font-bold text-2xl leading-tight text-white tabular-nums"
             >
               {formatTimeLeft(msLeft)}
             </div>
             <div className="text-sm text-slate-300">to midnight</div>
           </div>
         ) : (
-          <p className="font-display text-xl text-yellow-300">
+          <p className="font-display font-bold text-xl text-yellow-300">
             Happy New Year!
           </p>
         ))}

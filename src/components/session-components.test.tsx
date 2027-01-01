@@ -121,7 +121,7 @@ describe("Navbar", () => {
     sessionMock.mockReturnValue(session())
     render(<Navbar initialSession={null} />)
     const active = screen.getAllByText("My Picks")[0].closest("a")!
-    expect(active.className).toContain("text-[#d64545]")
+    expect(active.className).toContain("ring-[#d64545]/35")
     expect(screen.queryByText("Admin")).not.toBeInTheDocument()
     expect(screen.getAllByText("alice")).toHaveLength(2)
   })

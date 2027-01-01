@@ -63,12 +63,12 @@ export default async function LeaderboardHistoryPage() {
             Leaderboard History
           </h1>
           <p className="text-slate-400 mt-2">
-            Past tour results and championship winners
+            Past tours and who took the podium
           </p>
         </div>
         <Link
           href="/leaderboard"
-          className="text-orange-400 hover:text-orange-300 flex items-center gap-2"
+          className="text-amber-400 hover:text-amber-300 flex items-center gap-2"
         >
           Current Leaderboard
           <ArrowRight className="h-4 w-4" />
@@ -79,9 +79,9 @@ export default async function LeaderboardHistoryPage() {
       {toursWithData.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center">
-            <Trophy className="h-12 w-12 text-slate-500 mx-auto mb-4" />
+            <Trophy className="h-12 w-12 text-slate-400 mx-auto mb-4" />
             <p className="text-slate-400">No past tours yet.</p>
-            <p className="text-sm text-slate-500 mt-2">
+            <p className="text-sm text-slate-400 mt-2">
               Completed tours will appear here.
             </p>
           </CardContent>
@@ -91,13 +91,13 @@ export default async function LeaderboardHistoryPage() {
           {toursWithData.map((tour) => (
             <Card
               key={tour.id}
-              className="bg-slate-800/50 border-slate-700 hover:border-orange-500/50 transition-colors"
+              className="bg-slate-800/50 border-slate-700 hover:border-amber-500/50 transition-colors"
             >
               <CardHeader className="border-b border-slate-700">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-3">
-                    <div className="p-2 bg-orange-500/20 rounded-lg">
-                      <Calendar className="h-5 w-5 text-orange-500" />
+                    <div className="p-2 bg-amber-500/20 rounded-lg">
+                      <Calendar className="h-5 w-5 text-amber-400" />
                     </div>
                     <div>
                       <h2 className="text-xl font-semibold text-white">
@@ -113,7 +113,7 @@ export default async function LeaderboardHistoryPage() {
                   </div>
                   <Link
                     href={`/leaderboard/${tour.id}`}
-                    className="text-orange-400 hover:text-orange-300 flex items-center gap-2 text-sm"
+                    className="text-amber-400 hover:text-amber-300 flex items-center gap-2 text-sm"
                   >
                     View Full Results
                     <ArrowRight className="h-4 w-4" />
@@ -137,7 +137,7 @@ export default async function LeaderboardHistoryPage() {
                       🏆 Podium
                     </p>
                     {tour.podium.length === 0 ? (
-                      <p className="text-sm text-slate-500">No participants</p>
+                      <p className="text-sm text-slate-400">No participants</p>
                     ) : (
                       <div className="space-y-2">
                         {tour.podium.map((standing) => {
@@ -155,7 +155,7 @@ export default async function LeaderboardHistoryPage() {
                               <span className="text-slate-300">
                                 {medal} #{standing.rank} {standing.username}
                               </span>
-                              <span className="font-semibold text-orange-400">
+                              <span className="font-semibold text-amber-400">
                                 {standing.totalPoints}{" "}
                                 {standing.totalPoints === 1 ? "pt" : "pts"}
                               </span>

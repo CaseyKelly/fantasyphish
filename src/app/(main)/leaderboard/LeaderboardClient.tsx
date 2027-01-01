@@ -49,7 +49,7 @@ function StreakFlame({ streak }: { streak: number | null }) {
   if (streak === null) return null
   return (
     <span
-      className="ml-1.5 text-xs font-semibold text-orange-400"
+      className="ml-1.5 text-xs font-semibold text-amber-400"
       title={`${streak}-show streak`}
       aria-label={`${streak}-show streak`}
     >
@@ -177,7 +177,7 @@ function Podium({ podium }: { podium: LeaderboardEntry[] }) {
     .filter((spot): spot is NonNullable<typeof spot> => spot !== null)
 
   return (
-    <Card className="bg-gradient-to-b from-[#233d4d]/80 to-[#1e3340]/80 border-2 border-[#4a6b7d]/60">
+    <Card>
       <CardContent className="py-8 px-4">
         <div
           className="flex items-end justify-center gap-4 sm:gap-8 max-w-3xl mx-auto"
@@ -225,7 +225,7 @@ function Podium({ podium }: { podium: LeaderboardEntry[] }) {
                       {spot.rankLabel}
                     </span>
                     {isTie && (
-                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-orange-500/15 border border-orange-400/40 text-orange-300 text-[10px] font-semibold uppercase tracking-wide">
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 text-[10px] font-semibold uppercase tracking-wide">
                         <Users className="h-2.5 w-2.5" />
                         Tie
                       </span>
@@ -256,8 +256,8 @@ function formatPoints(points: number): string {
 
 // A pick's chip: green once it has earned its full points
 const PICK_CHIP_CLASS: Record<PickOutcome, string> = {
-  pending: "bg-[#4a6b7d]/30 text-slate-400 border-2 border-[#4a6b7d]/40",
-  missed: "bg-[#4a6b7d]/30 text-slate-400 border-2 border-[#4a6b7d]/40",
+  pending: "bg-white/[0.06] text-slate-400 border border-white/10",
+  missed: "bg-white/[0.06] text-slate-400 border border-white/10",
   played: "bg-green-500/20 text-green-400 border-2 border-green-500/30",
   slotHit: "bg-green-500/20 text-green-400 border-2 border-green-500/30",
 }
@@ -314,11 +314,8 @@ function ShowPickDetail({
   return (
     <div className="space-y-4">
       {visibleShows.map(({ show, pickView }) => (
-        <div
-          key={show.id}
-          className="border-2 border-[#4a6b7d]/40 rounded-lg p-3 bg-[#233d4d]/30"
-        >
-          <div className="flex items-start justify-between gap-3 mb-3 pb-2 border-b-2 border-[#4a6b7d]/40">
+        <div key={show.id} className="well rounded-xl p-3">
+          <div className="flex items-start justify-between gap-3 mb-3 pb-2 border-b border-white/[0.07]">
             <Link
               href={`/results_detail/${show.id}`}
               className="group min-w-0 text-xs text-slate-400 hover:text-white transition-colors"
@@ -335,14 +332,14 @@ function ShowPickDetail({
                 <ChevronRight aria-hidden="true" className="h-3 w-3" />
               </span>
             </Link>
-            <div className="text-xs font-semibold text-orange-400 whitespace-nowrap">
+            <div className="text-xs font-semibold text-amber-400 whitespace-nowrap">
               {formatPoints(pickView.totalPoints ?? 0)}
             </div>
           </div>
 
           {pickView.openers.map((row) => (
             <div key={row.id} className="mb-2">
-              <div className="text-xs font-medium text-slate-500 mb-1">
+              <div className="text-xs font-medium text-slate-400 mb-1">
                 {row.label}
               </div>
               <PickChip row={row} hasSlot />
@@ -351,7 +348,7 @@ function ShowPickDetail({
 
           {pickView.regulars.length > 0 && (
             <div className="mb-2">
-              <div className="text-xs font-medium text-slate-500 mb-1">
+              <div className="text-xs font-medium text-slate-400 mb-1">
                 Regular Picks
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -364,7 +361,7 @@ function ShowPickDetail({
 
           {pickView.encore && (
             <div>
-              <div className="text-xs font-medium text-slate-500 mb-1">
+              <div className="text-xs font-medium text-slate-400 mb-1">
                 {pickView.encore.label}
               </div>
               <PickChip row={pickView.encore} hasSlot />
@@ -376,7 +373,7 @@ function ShowPickDetail({
         <button
           type="button"
           onClick={() => setShowAll((all) => !all)}
-          className="w-full py-2 rounded-lg border-2 border-[#4a6b7d]/40 text-sm font-medium text-slate-300 hover:text-white hover:bg-[#4a6b7d]/20 transition-colors"
+          className="w-full py-2 rounded-lg border border-white/10 text-sm font-medium text-slate-300 hover:text-white hover:bg-white/[0.05] transition-colors"
         >
           {showAll
             ? "Show fewer shows"
@@ -391,7 +388,7 @@ function SetlistSection({ setlist }: { setlist: SetlistView }) {
   const [isOpen, setIsOpen] = useState(false)
 
   return (
-    <Card className="border-2 border-[#4a6b7d]/60">
+    <Card>
       <button
         type="button"
         onClick={() => setIsOpen((open) => !open)}
@@ -429,9 +426,9 @@ function SetlistSection({ setlist }: { setlist: SetlistView }) {
                   {songs.map((song, idx) => (
                     <div
                       key={idx}
-                      className="flex items-center gap-3 py-1.5 border-b-2 border-[#4a6b7d]/40"
+                      className="flex items-center gap-3 py-1.5 border-b border-white/[0.07]"
                     >
-                      <span className="text-slate-500 w-6 text-right text-sm">
+                      <span className="text-slate-400 w-6 text-right text-sm">
                         {song.position}
                       </span>
                       <span className="text-slate-200">{song.song}</span>
@@ -462,7 +459,7 @@ function LeaderboardTable({
 }) {
   return (
     <Card>
-      <CardHeader className="border-b-2 border-[#4a6b7d]/60 px-3 sm:px-6">
+      <CardHeader className="border-b border-white/10 px-3 sm:px-6">
         <div className="grid grid-cols-12 text-sm font-medium text-slate-400 gap-2 items-center">
           <div className="col-span-1">
             <span className="sr-only">Rank</span>
@@ -489,7 +486,7 @@ function LeaderboardTable({
         </div>
       </CardHeader>
       <CardContent className="p-0 sm:p-0 overflow-hidden">
-        <div className="divide-y divide-[#4a6b7d]/40">
+        <div className="divide-y divide-white/[0.07]">
           {entries.map((user) => {
             const isCurrentUser = currentUserId === user.userId
             const isExpanded = expandedUserIds.has(user.userId)
@@ -498,14 +495,14 @@ function LeaderboardTable({
               <div
                 key={user.userId}
                 className={`px-3 sm:px-6 py-3 sm:py-4 ${
-                  isCurrentUser ? "bg-orange-500/5" : ""
+                  isCurrentUser ? "bg-amber-500/5" : ""
                 }`}
               >
                 <div
                   role="button"
                   tabIndex={0}
                   aria-expanded={isExpanded}
-                  className="grid grid-cols-12 items-center gap-2 cursor-pointer hover:bg-[#4a6b7d]/20 -mx-3 sm:-mx-6 px-3 sm:px-6 py-2 rounded-lg transition-colors"
+                  className="grid grid-cols-12 items-center gap-2 cursor-pointer hover:bg-white/[0.05] -mx-3 sm:-mx-6 px-3 sm:px-6 py-2 rounded-lg transition-colors"
                   onClick={() => onToggle(user.userId)}
                   onKeyDown={(e) => {
                     if (
@@ -526,19 +523,19 @@ function LeaderboardTable({
                         <Link
                           href={`/user/${user.username}`}
                           className={`font-medium text-sm sm:text-base hover:underline ${
-                            isCurrentUser ? "text-orange-400" : "text-white"
+                            isCurrentUser ? "text-amber-400" : "text-white"
                           }`}
                           onClick={(e) => e.stopPropagation()}
                         >
                           {user.username}
                           <StreakFlame streak={user.showStreak} />
                           {isCurrentUser && (
-                            <span className="ml-2 text-xs text-orange-400">
+                            <span className="ml-2 text-xs text-amber-400">
                               (You)
                             </span>
                           )}
                         </Link>
-                        <p className="text-xs text-slate-500 sm:hidden">
+                        <p className="text-xs text-slate-400 sm:hidden">
                           {user.avgPoints} avg
                         </p>
                       </div>
@@ -569,14 +566,14 @@ function LeaderboardTable({
                         <Link
                           href={`/user/${user.username}`}
                           className={`font-medium text-sm sm:text-base hover:underline ${
-                            isCurrentUser ? "text-orange-400" : "text-white"
+                            isCurrentUser ? "text-amber-400" : "text-white"
                           }`}
                           onClick={(e) => e.stopPropagation()}
                         >
                           {user.username}
                           <StreakFlame streak={user.showStreak} />
                           {isCurrentUser && (
-                            <span className="ml-2 text-xs text-orange-400">
+                            <span className="ml-2 text-xs text-amber-400">
                               (You)
                             </span>
                           )}
@@ -628,9 +625,9 @@ function LeaderboardTable({
 
 function WaitingForScores() {
   return (
-    <Card className="bg-[#233d4d]/60 border-2 border-[#4a6b7d]/40">
+    <Card>
       <CardContent className="py-10 text-center">
-        <Radio className="h-8 w-8 text-orange-400 mx-auto mb-3 animate-pulse" />
+        <Radio className="h-8 w-8 text-amber-400 mx-auto mb-3 animate-pulse" />
         <p className="text-white font-semibold mb-1">
           Waiting for the first song
         </p>
@@ -646,7 +643,7 @@ function EmptyState({ message }: { message: string }) {
   return (
     <Card>
       <CardContent className="py-12 text-center">
-        <Trophy className="h-12 w-12 text-slate-500 mx-auto mb-4" />
+        <Trophy className="h-12 w-12 text-slate-400 mx-auto mb-4" />
         <p className="text-slate-400">{message}</p>
       </CardContent>
     </Card>
@@ -661,12 +658,12 @@ function YourRankCard({
   subtitle: string
 }) {
   return (
-    <Card className="bg-orange-500/10 border-2 border-orange-500/30">
+    <Card className="bg-amber-500/10 border-2 border-amber-500/30">
       <CardContent className="py-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-4">
-            <div className="p-2 bg-orange-500/20 rounded-lg">
-              <User className="h-5 w-5 text-orange-500" />
+            <div className="p-2 bg-amber-500/20 rounded-lg">
+              <User className="h-5 w-5 text-amber-400" />
             </div>
             <div>
               <p className="font-semibold text-white">Your Rank</p>
@@ -674,7 +671,7 @@ function YourRankCard({
             </div>
           </div>
           <div className="text-right">
-            <p className="text-3xl font-bold text-orange-500">#{entry.rank}</p>
+            <p className="text-3xl font-bold text-amber-400">#{entry.rank}</p>
             <p className="text-sm text-slate-400">
               {formatPoints(entry.totalPoints)}
             </p>
@@ -782,13 +779,13 @@ export default function LeaderboardClient({
 
         {/* View toggle */}
         {hasShowView && (
-          <div className="inline-flex self-start rounded-lg border-2 border-[#4a6b7d]/60 bg-[#1e3340]/60 p-1">
+          <div className="inline-flex self-start rounded-xl well p-1">
             <button
               type="button"
               onClick={() => setChosenView("show")}
-              className={`px-4 py-1.5 rounded-md text-sm font-semibold transition-colors ${
+              className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-colors ${
                 view === "show"
-                  ? "bg-orange-500 text-white shadow"
+                  ? "bg-gradient-to-b from-[#d84848] to-[#b83434] text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.22),0_6px_16px_-6px_rgb(194_58_58/0.6)]"
                   : "text-slate-300 hover:text-white"
               }`}
             >
@@ -797,9 +794,9 @@ export default function LeaderboardClient({
             <button
               type="button"
               onClick={() => setChosenView("tour")}
-              className={`px-4 py-1.5 rounded-md text-sm font-semibold transition-colors ${
+              className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-colors ${
                 view === "tour"
-                  ? "bg-orange-500 text-white shadow"
+                  ? "bg-gradient-to-b from-[#d84848] to-[#b83434] text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.22),0_6px_16px_-6px_rgb(194_58_58/0.6)]"
                   : "text-slate-300 hover:text-white"
               }`}
             >
@@ -815,8 +812,8 @@ export default function LeaderboardClient({
           <Card
             className={
               currentShow.status !== "live"
-                ? "bg-[#233d4d]/90 border-2 border-[#4a6b7d]/60"
-                : "bg-gradient-to-r from-orange-500/20 to-red-500/20 border-2 border-orange-500/50"
+                ? ""
+                : "bg-gradient-to-r from-amber-500/20 to-red-500/20 border-2 border-amber-500/50"
             }
           >
             <CardContent className="py-4">
@@ -825,15 +822,15 @@ export default function LeaderboardClient({
                   <div
                     className={
                       currentShow.status !== "live"
-                        ? "p-2 bg-[#4a6b7d]/30 rounded-lg"
-                        : "p-2 bg-orange-500/20 rounded-lg"
+                        ? "p-2 bg-white/[0.06] rounded-lg"
+                        : "p-2 bg-amber-500/20 rounded-lg"
                     }
                   >
                     <MapPin
                       className={
                         currentShow.status !== "live"
                           ? "h-5 w-5 text-slate-400"
-                          : "h-5 w-5 text-orange-500"
+                          : "h-5 w-5 text-amber-400"
                       }
                     />
                   </div>
@@ -853,8 +850,8 @@ export default function LeaderboardClient({
                     </span>
                   ) : currentShow.status === "live" ? (
                     <>
-                      <Radio className="h-4 w-4 text-orange-400 animate-pulse" />
-                      <span className="font-semibold text-orange-400">
+                      <Radio className="h-4 w-4 text-amber-400 animate-pulse" />
+                      <span className="font-semibold text-amber-400">
                         Live Scoring
                       </span>
                     </>
@@ -905,7 +902,7 @@ export default function LeaderboardClient({
             />
           )}
 
-          <div className="flex items-center justify-center text-sm text-slate-500">
+          <div className="flex items-center justify-center text-sm text-slate-400">
             <TrendingUp className="h-4 w-4 mr-1" />
             Points shown are for this show only
           </div>
@@ -917,8 +914,8 @@ export default function LeaderboardClient({
             <Card
               className={
                 podiumAwarded
-                  ? "bg-gradient-to-r from-yellow-500/20 to-orange-500/20 border-2 border-yellow-500/50"
-                  : "bg-[#233d4d]/90 border-2 border-[#4a6b7d]/60"
+                  ? "bg-gradient-to-r from-yellow-500/20 to-amber-500/20 border-2 border-yellow-500/50"
+                  : ""
               }
             >
               <CardContent className="py-4">
@@ -928,13 +925,13 @@ export default function LeaderboardClient({
                       className={
                         podiumAwarded
                           ? "p-2 bg-yellow-500/20 rounded-lg"
-                          : "p-2 bg-orange-500/20 rounded-lg"
+                          : "p-2 bg-amber-500/20 rounded-lg"
                       }
                     >
                       {podiumAwarded ? (
                         <Trophy className="h-5 w-5 text-yellow-500" />
                       ) : (
-                        <Calendar className="h-5 w-5 text-orange-500" />
+                        <Calendar className="h-5 w-5 text-amber-400" />
                       )}
                     </div>
                     <div>
@@ -1017,7 +1014,7 @@ export default function LeaderboardClient({
           )}
 
           {/* Stats Legend and History Link */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-slate-500">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-slate-400">
             <span className="flex items-center">
               <TrendingUp className="h-4 w-4 mr-1" />
               Points are cumulative per tour
@@ -1025,7 +1022,7 @@ export default function LeaderboardClient({
             {hasPastTours && (
               <Link
                 href="/leaderboard/history"
-                className="flex items-center gap-2 text-orange-400 hover:text-orange-300 transition-colors"
+                className="flex items-center gap-2 text-amber-400 hover:text-amber-300 transition-colors"
               >
                 <Trophy className="h-4 w-4" />
                 View Past Tour Winners

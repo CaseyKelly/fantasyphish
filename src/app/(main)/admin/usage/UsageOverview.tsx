@@ -150,7 +150,7 @@ function StatTile({
     <button onClick={onClick} className="text-left">
       <Card className="transition-colors hover:border-[#c23a3a]/60">
         <CardContent className="space-y-1">
-          <p className="text-xs uppercase tracking-wide text-gray-500">
+          <p className="text-xs uppercase tracking-wide text-slate-400">
             {label}
           </p>
           <p className="text-2xl font-bold text-white">{value}</p>
@@ -237,7 +237,7 @@ export function UsageOverview({
             className="flex max-h-[80vh] w-full max-w-2xl flex-col rounded-lg bg-[#2d4654] shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-[#3d5a6c]/50 p-6">
+            <div className="flex items-center justify-between border-b border-white/10 p-6">
               <div>
                 <h2
                   id="usage-overview-modal-title"
@@ -245,7 +245,7 @@ export function UsageOverview({
                 >
                   {config.title}
                 </h2>
-                <p className="text-sm text-gray-500">
+                <p className="text-sm text-slate-400">
                   {rows.length} user{rows.length === 1 ? "" : "s"}
                 </p>
               </div>

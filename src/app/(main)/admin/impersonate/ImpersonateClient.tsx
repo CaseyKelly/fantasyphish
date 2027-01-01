@@ -92,7 +92,7 @@ export default function ImpersonateClient() {
                 key={user.id}
                 onClick={() => handleImpersonate(user.id)}
                 disabled={impersonating}
-                className="w-full flex items-center justify-between p-4 rounded-lg bg-[#3d5a6c]/30 hover:bg-[#3d5a6c]/50 transition-colors text-left disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full flex items-center justify-between p-4 rounded-lg bg-white/[0.05] hover:bg-white/[0.08] transition-colors text-left disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <div>
                   <p className="font-medium text-white">

@@ -146,7 +146,7 @@ function RiderFigure({ rank, rider }: { rank: 1 | 2 | 3; rider: Rider }) {
         textAnchor="middle"
         fontSize={rank === 1 ? 26 : 22}
         fill={ink}
-        className="font-display"
+        className="font-display font-bold"
       >
         {rank}
       </text>
@@ -269,11 +269,11 @@ function SeatLabel({ seat, seats }: { seat: Seat; seats: Seat[] }) {
       className="flex min-w-0 flex-col items-center px-0.5 text-center"
       style={{ marginBottom: `${(-drop / columnWidth) * 100}%` }}
     >
-      <div className={`font-display leading-none ${points}`}>
+      <div className={`font-display font-bold leading-none ${points}`}>
         {seat.entries[0].totalPoints}
       </div>
       {isTie && (
-        <div className="text-xs font-semibold text-orange-300">
+        <div className="text-xs font-semibold text-amber-300">
           Tied for {place}
         </div>
       )}

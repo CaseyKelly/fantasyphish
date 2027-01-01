@@ -80,7 +80,7 @@ export default function RescoreShows({ shows }: { shows: FinalShowRow[] }) {
   return (
     <div className="space-y-3">
       {shows.map((show) => (
-        <Card key={show.id} className="border-2 border-[#4a6b7d]/60">
+        <Card key={show.id} className="border border-white/10">
           <CardContent className="flex items-center justify-between gap-4 flex-wrap">
             <div>
               <div className="text-white font-semibold">

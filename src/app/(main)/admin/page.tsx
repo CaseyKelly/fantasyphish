@@ -114,7 +114,7 @@ export default async function AdminHubPage() {
                     </p>
                   </div>
                 </div>
-                <ChevronRight className="h-5 w-5 flex-shrink-0 text-gray-500" />
+                <ChevronRight className="h-5 w-5 flex-shrink-0 text-slate-400" />
               </CardContent>
             </Card>
           </Link>

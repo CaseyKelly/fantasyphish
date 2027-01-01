@@ -185,7 +185,7 @@ function PickTypeRow({
         <div className={`p-2 rounded-lg ${iconClassName}`}>{icon}</div>
         <div>
           <p className="text-sm text-gray-400">
-            {label} <span className="text-xs text-gray-500">({points})</span>
+            {label} <span className="text-xs text-slate-400">({points})</span>
           </p>
           <p className="text-2xl font-bold text-white">{stat.hits}</p>
         </div>
@@ -194,7 +194,7 @@ function PickTypeRow({
         <p className="text-sm text-gray-400">Hit rate</p>
         <p className="text-lg font-semibold text-white">
           {stat.rate}%{" "}
-          <span className="text-xs font-normal text-gray-500">
+          <span className="text-xs font-normal text-slate-400">
             ({stat.hits}/{stat.attempts})
           </span>
         </p>
@@ -218,7 +218,7 @@ function MiniStat({
       <p className="font-semibold text-white truncate" title={String(value)}>
         {value}
       </p>
-      {detail && <p className="text-xs text-gray-500">{detail}</p>}
+      {detail && <p className="text-xs text-slate-400">{detail}</p>}
     </div>
   )
 }
@@ -254,7 +254,7 @@ export default async function UserProfilePage({ params }: UserPageProps) {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex items-center space-x-3">
-              <div className="p-2 bg-[#3d5a6c] rounded-lg">
+              <div className="p-2 bg-white/10 border border-white/10 rounded-lg">
                 <User className="h-5 w-5 text-white" />
               </div>
               <div>
@@ -273,7 +273,7 @@ export default async function UserProfilePage({ params }: UserPageProps) {
                   <p className="font-medium text-white">
                     {profile.bestShow.points} points
                   </p>
-                  <p className="text-xs text-gray-500">
+                  <p className="text-xs text-slate-400">
                     {profile.bestShow.venue} •{" "}
                     {format(new Date(profile.bestShow.date), "MMM d, yyyy")}
                   </p>
@@ -282,7 +282,7 @@ export default async function UserProfilePage({ params }: UserPageProps) {
             )}
 
             <div className="flex items-center space-x-3">
-              <div className="p-2 bg-[#3d5a6c] rounded-lg">
+              <div className="p-2 bg-white/10 border border-white/10 rounded-lg">
                 <Calendar className="h-5 w-5 text-white" />
               </div>
               <div>
@@ -323,7 +323,7 @@ export default async function UserProfilePage({ params }: UserPageProps) {
 
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-3">
-                <div className="p-2 bg-[#3d5a6c] rounded-lg">
+                <div className="p-2 bg-white/10 border border-white/10 rounded-lg">
                   <Target className="h-5 w-5 text-white" />
                 </div>
                 <div>
@@ -357,8 +357,8 @@ export default async function UserProfilePage({ params }: UserPageProps) {
 
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-3">
-                <div className="p-2 bg-orange-500/20 rounded-lg">
-                  <Flame className="h-5 w-5 text-orange-500" />
+                <div className="p-2 bg-amber-500/20 rounded-lg">
+                  <Flame className="h-5 w-5 text-amber-400" />
                 </div>
                 <div>
                   <p className="text-sm text-gray-400">Show Streak</p>
@@ -378,7 +378,7 @@ export default async function UserProfilePage({ params }: UserPageProps) {
             {isOwnProfile && profile.streakAtRiskShow && (
               <Link
                 href={`/pick/${profile.streakAtRiskShow.id}`}
-                className="block text-sm text-orange-400 hover:text-orange-300"
+                className="block text-sm text-amber-400 hover:text-amber-300"
               >
                 🔥 Pick for {profile.streakAtRiskShow.venue} to keep your{" "}
                 {profile.stats.currentStreak}-show streak alive →
@@ -412,7 +412,7 @@ export default async function UserProfilePage({ params }: UserPageProps) {
               />
               <PickTypeRow
                 icon={<Music className="h-5 w-5 text-white" />}
-                iconClassName="bg-[#3d5a6c]"
+                iconClassName="bg-white/10 border border-white/10"
                 label="Regular"
                 points="1 pt"
                 stat={profile.pickBreakdown.regular}

@@ -192,7 +192,7 @@ function LoadingCard() {
 
 export default function ResetPasswordClient() {
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 py-12 bg-[#2d4654]">
+    <div className="min-h-screen flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-md">
         {/* Logo */}
         <div className="text-center mb-8">

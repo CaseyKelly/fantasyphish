@@ -6,7 +6,7 @@ export function ReminderNudge({ username }: { username: string }) {
     <p className="text-center text-sm text-gray-400 mt-6">
       Want a reminder on show day if you haven&apos;t submitted picks yet? Set
       your notification preferences on{" "}
-      <Link href={`/user/${username}`} className="text-red-400 underline">
+      <Link href={`/user/${username}`} className="text-[#f08a8a] underline">
         your profile
       </Link>
       .
