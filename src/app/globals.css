@@ -139,56 +139,6 @@ body::before {
   }
 }
 
-/* Easter egg trigger: shakes briefly on each tap that doesn't unlock the game */
-@keyframes fp-egg-shake {
-  0%,
-  100% {
-    transform: translate(0, 0) rotate(0deg) scale(var(--fp-egg-scale, 1));
-  }
-  25% {
-    transform: translate(-1.5px, 1px) rotate(-8deg)
-      scale(var(--fp-egg-scale, 1));
-  }
-  75% {
-    transform: translate(1.5px, -1px) rotate(8deg) scale(var(--fp-egg-scale, 1));
-  }
-}
-
-.fp-egg-shake {
-  animation: fp-egg-shake 250ms ease-in-out;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .fp-egg-shake {
-    animation: none;
-  }
-}
-
-/* Kuroda-style light bars behind the Donut Catch canvas */
-@keyframes fp-kuroda-pulse {
-  0%,
-  100% {
-    opacity: 0.15;
-  }
-  50% {
-    opacity: 0.55;
-  }
-}
-
-.fp-kuroda-bar {
-  animation-name: fp-kuroda-pulse;
-  animation-timing-function: ease-in-out;
-  animation-iteration-count: infinite;
-  mix-blend-mode: screen;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .fp-kuroda-bar {
-    animation: none;
-    opacity: 0.2;
-  }
-}
-
 /* The hot dog podium: it floats over the crowd */
 @keyframes fp-hot-dog-float {
   0%,
@@ -204,8 +154,33 @@ body::before {
   animation: fp-hot-dog-float 3.6s ease-in-out infinite;
 }
 
+/* Tapping the hot dog shakes it, harder with each tap (--fp-hot-dog-shake) */
+@keyframes fp-hot-dog-shake {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  20% {
+    transform: translate(calc(var(--fp-hot-dog-shake) * -1.5px), 1px)
+      rotate(calc(var(--fp-hot-dog-shake) * -1.2deg));
+  }
+  45% {
+    transform: translate(calc(var(--fp-hot-dog-shake) * 1.5px), -1px)
+      rotate(calc(var(--fp-hot-dog-shake) * 1.2deg));
+  }
+  70% {
+    transform: translate(calc(var(--fp-hot-dog-shake) * -1px), 0)
+      rotate(calc(var(--fp-hot-dog-shake) * -0.8deg));
+  }
+}
+
+.fp-hot-dog-shake {
+  animation: fp-hot-dog-shake 320ms ease-in-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .fp-hot-dog {
+  .fp-hot-dog,
+  .fp-hot-dog-shake {
     animation: none;
   }
 }

@@ -9,6 +9,7 @@ import {
   UserEngagementRow,
 } from "@/lib/admin-usage"
 import { useFocusTrap } from "@/hooks/useFocusTrap"
+import { formatJamTime } from "@/lib/jam-game"
 import { formatLastLogin } from "./UsageTables"
 
 type MetricKey =
@@ -16,7 +17,7 @@ type MetricKey =
   | "verified"
   | "recentLogins"
   | "totalSubmissions"
-  | "donutPlayers"
+  | "jamPlayers"
   | "emailOptIn"
   | "pushEnabled"
 
@@ -97,19 +98,21 @@ const metricConfig: Record<MetricKey, MetricConfig> = {
     ],
     initialSortKey: "submissionCount",
   },
-  donutPlayers: {
-    title: "Donut Catch Players",
-    filter: (row) => row.donutScore !== null,
+  jamPlayers: {
+    title: "Stretch the Jam Players",
+    filter: (row) => row.jamScore !== null,
     columns: [
       { key: "username", header: "User", sortable: true },
       {
-        key: "donutScore",
-        header: "Best Score",
+        key: "jamScore",
+        header: "Best Set",
         sortable: true,
         align: "right",
+        // The filter above leaves only players with a score
+        render: (row) => formatJamTime(Number(row.jamScore)),
       },
     ],
-    initialSortKey: "donutScore",
+    initialSortKey: "jamScore",
   },
   emailOptIn: {
     title: "Email Reminders On",
@@ -203,9 +206,9 @@ export function UsageOverview({
           onClick={() => setSelectedMetric("totalSubmissions")}
         />
         <StatTile
-          label="Donut Players"
-          value={`${overview.donutPlayers} (${overview.donutPlayersPct}%)`}
-          onClick={() => setSelectedMetric("donutPlayers")}
+          label="Jam Players"
+          value={`${overview.jamPlayers} (${overview.jamPlayersPct}%)`}
+          onClick={() => setSelectedMetric("jamPlayers")}
         />
         <StatTile
           label="Email Reminders On"

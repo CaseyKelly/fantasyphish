@@ -1,24 +1,28 @@
 import { describe, it, expect } from "vitest"
 import { submitScoreSchema } from "./schema"
 
+const valid = (set: unknown) => submitScoreSchema.safeParse(set).success
+
 describe("submitScoreSchema", () => {
-  it("accepts the lower boundary (0)", () => {
-    expect(submitScoreSchema.safeParse({ score: 0 }).success).toBe(true)
+  it("accepts a set with nothing landed", () => {
+    expect(valid({ score: 0, longestJam: 0 })).toBe(true)
   })
 
-  it("accepts the upper boundary (100000)", () => {
-    expect(submitScoreSchema.safeParse({ score: 100_000 }).success).toBe(true)
+  it("accepts five two-hour jams and nothing longer", () => {
+    expect(valid({ score: 36_000, longestJam: 7_200 })).toBe(true)
+    expect(valid({ score: 36_001, longestJam: 7_200 })).toBe(false)
+    expect(valid({ score: 36_000, longestJam: 7_201 })).toBe(false)
   })
 
-  it("rejects below the lower boundary (-1)", () => {
-    expect(submitScoreSchema.safeParse({ score: -1 }).success).toBe(false)
+  it("rejects negative and fractional times", () => {
+    expect(valid({ score: -1, longestJam: 0 })).toBe(false)
+    expect(valid({ score: 10, longestJam: -1 })).toBe(false)
+    expect(valid({ score: 50.5, longestJam: 10 })).toBe(false)
+    expect(valid({ score: 50, longestJam: 10.5 })).toBe(false)
   })
 
-  it("rejects above the upper boundary (100001)", () => {
-    expect(submitScoreSchema.safeParse({ score: 100_001 }).success).toBe(false)
-  })
-
-  it("rejects a non-integer score", () => {
-    expect(submitScoreSchema.safeParse({ score: 50.5 }).success).toBe(false)
+  it("rejects a longest jam longer than the set, or a missing one", () => {
+    expect(valid({ score: 100, longestJam: 101 })).toBe(false)
+    expect(valid({ score: 100 })).toBe(false)
   })
 })

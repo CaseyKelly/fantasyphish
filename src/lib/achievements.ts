@@ -1,4 +1,5 @@
 import { AchievementCategory } from "@prisma/client"
+import { TYPE_II_JAM_SECONDS } from "@/lib/jam-game"
 
 export interface AchievementDefinition {
   slug: string
@@ -44,8 +45,17 @@ export const ACHIEVEMENT_DEFINITIONS = {
   DONUT_DEVOTEE: {
     slug: "donut-devotee",
     name: "Donut Devotee",
+    // Donut Catch was the hidden game before Stretch the Jam. Nobody can
+    // earn this any more; players who did keep it.
     description: "Caught 20 donuts in a single game of Donut Catch",
     icon: "🍩",
+    category: "SPECIAL" as AchievementCategory,
+  },
+  TYPE_II: {
+    slug: "type-ii",
+    name: "Type II",
+    description: `Landed a ${TYPE_II_JAM_SECONDS / 60}-minute jam in Stretch the Jam`,
+    icon: "🌀",
     category: "SPECIAL" as AchievementCategory,
   },
   NYE_RUN_2025_PARTICIPANT: {
@@ -138,9 +148,6 @@ export const ACHIEVEMENT_DEFINITIONS = {
 } as const
 
 export type AchievementSlug = keyof typeof ACHIEVEMENT_DEFINITIONS
-
-/** Donuts caught in one game of Donut Catch to earn Donut Devotee. */
-export const DONUT_DEVOTEE_THRESHOLD = 20
 
 // Show-streak milestones, smallest first. Awarded from a user's best streak,
 // so a broken streak never takes a milestone away.

@@ -78,7 +78,7 @@ Admins mark each show as 1, 2 (the default) or 3 sets, which sets how many opene
     <td align="center">🌞<br /><b>Never Miss a Sunday Show</b><br /><sub>Pick 50 shows in a row</sub></td>
   </tr>
   <tr>
-    <td align="center">🍩<br /><b>Donut Devotee</b><br /><sub>Catch 20 donuts in the hidden Donut Catch game</sub></td>
+    <td align="center">🌀<br /><b>Type II</b><br /><sub>Land a 20-minute jam in the hidden game</sub></td>
     <td align="center">🫙<br /><b>Sample in a Jar</b><br /><sub>Vote in a site poll</sub></td>
     <td align="center">🦦<br /><b>Fee-dback</b><br /><sub>Send feedback by email</sub></td>
     <td align="center">👶<br /><b>Founding Member</b><br /><sub>Played at the site's launch</sub></td>

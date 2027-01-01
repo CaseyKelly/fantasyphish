@@ -15,7 +15,7 @@ import {
   getUserEngagementRows,
   getShowParticipation,
   getAchievementDistribution,
-  getDonutLeaderboard,
+  getJamLeaderboard,
   getStreakLeaderboard,
 } from "./admin-usage"
 
@@ -50,7 +50,7 @@ describe("getUsageOverview", () => {
       { userId: "a" },
       { userId: "b" },
     ])
-    db.easterEggScore.count.mockResolvedValue(3)
+    db.jamScore.count.mockResolvedValue(3)
     db.submission.count.mockResolvedValue(42)
 
     expect(await getUsageOverview()).toEqual({
@@ -60,8 +60,8 @@ describe("getUsageOverview", () => {
       emailOptInPct: 50,
       pushEnabledUsers: 2,
       pushEnabledPct: 20,
-      donutPlayers: 3,
-      donutPlayersPct: 30,
+      jamPlayers: 3,
+      jamPlayersPct: 30,
       totalSubmissions: 42,
       recentLoginDays: 30,
       recentLoginUsers: 4,
@@ -74,7 +74,7 @@ describe("getUsageOverview", () => {
     vi.useFakeTimers({ now: new Date("2026-12-31T12:00:00Z") })
     db.user.count.mockResolvedValue(0)
     db.pushSubscription.groupBy.mockResolvedValue([])
-    db.easterEggScore.count.mockResolvedValue(0)
+    db.jamScore.count.mockResolvedValue(0)
     db.submission.count.mockResolvedValue(0)
 
     const overview = await getUsageOverview()
@@ -88,7 +88,7 @@ describe("getUsageOverview", () => {
 })
 
 describe("getUserEngagementRows", () => {
-  it("joins last-submission dates and donut scores onto each user", async () => {
+  it("joins last-submission dates and jam scores onto each user", async () => {
     const created = new Date("2025-01-01T00:00:00Z")
     const last = new Date("2025-07-04T00:00:00Z")
     db.user.findMany.mockResolvedValue([
@@ -118,7 +118,7 @@ describe("getUserEngagementRows", () => {
     db.submission.groupBy.mockResolvedValue([
       { userId: "u1", _max: { createdAt: last } },
     ])
-    db.easterEggScore.findMany.mockResolvedValue([{ userId: "u1", score: 77 }])
+    db.jamScore.findMany.mockResolvedValue([{ userId: "u1", score: 77 }])
 
     const rows = await getUserEngagementRows()
     expect(rows[0]).toEqual({
@@ -133,14 +133,14 @@ describe("getUserEngagementRows", () => {
       pushCount: 1,
       submissionCount: 4,
       lastSubmissionDate: last.toISOString(),
-      donutScore: 77,
+      jamScore: 77,
       achievementCount: 2,
     })
     expect(rows[1]).toMatchObject({
       lastLoginAt: null,
       emailVerified: false,
       lastSubmissionDate: null,
-      donutScore: null,
+      jamScore: null,
     })
   })
 })
@@ -212,13 +212,13 @@ describe("getAchievementDistribution", () => {
   })
 })
 
-describe("getDonutLeaderboard", () => {
+describe("getJamLeaderboard", () => {
   it("flattens username and serializes the date", async () => {
     const at = new Date("2025-07-04T00:00:00Z")
-    db.easterEggScore.findMany.mockResolvedValue([
+    db.jamScore.findMany.mockResolvedValue([
       { userId: "u1", score: 10, updatedAt: at, user: { username: "alice" } },
     ])
-    expect(await getDonutLeaderboard()).toEqual([
+    expect(await getJamLeaderboard()).toEqual([
       {
         userId: "u1",
         username: "alice",

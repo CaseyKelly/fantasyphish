@@ -8,8 +8,8 @@ vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() },
 }))
 vi.mock("@/lib/auth-client", () => ({ signInWithRetry: vi.fn() }))
-vi.mock("./DonutCatchGame", () => ({
-  DonutCatchGame: () => <div>donut game</div>,
+vi.mock("./StretchTheJamGame", () => ({
+  StretchTheJamGame: () => <div>jam game</div>,
 }))
 
 import { useRouter } from "next/navigation"
@@ -18,6 +18,7 @@ import { signInWithRetry } from "@/lib/auth-client"
 import { identifyPlayer, track } from "@/lib/analytics"
 import { GuestRegistrationModal } from "./GuestRegistrationModal"
 import { EasterEgg } from "./EasterEgg"
+import { openHiddenGame } from "@/lib/hidden-game"
 import { SortableTable, type Column } from "./admin/SortableTable"
 
 const push = vi.fn()
@@ -317,24 +318,24 @@ describe("EasterEgg", () => {
   it("opens on the Konami code and closes with Escape or the button", () => {
     render(<EasterEgg />)
     press(...konami)
-    expect(screen.getByText("donut game")).toBeInTheDocument()
+    expect(screen.getByText("jam game")).toBeInTheDocument()
     // Keys are ignored while open
     press(...konami)
     press("Escape")
-    expect(screen.queryByText("donut game")).toBeNull()
+    expect(screen.queryByText("jam game")).toBeNull()
 
     press(...konami)
     fireEvent.click(screen.getByRole("button", { name: "Close game" }))
-    expect(screen.queryByText("donut game")).toBeNull()
+    expect(screen.queryByText("jam game")).toBeNull()
   })
 
   it("restarts on a wrong key, counting a fresh Up as progress", () => {
     render(<EasterEgg />)
     press("ArrowUp", "ArrowDown", "Shift")
-    expect(screen.queryByText("donut game")).toBeNull()
+    expect(screen.queryByText("jam game")).toBeNull()
     // "Up" after a mismatch counts as the first step
     press("ArrowUp", ...konami.slice(1))
-    expect(screen.getByText("donut game")).toBeInTheDocument()
+    expect(screen.getByText("jam game")).toBeInTheDocument()
   })
 
   it("ignores keys typed into inputs", () => {
@@ -346,35 +347,16 @@ describe("EasterEgg", () => {
     )
     const input = screen.getByLabelText("field")
     konami.forEach((key) => fireEvent.keyDown(input, { key }))
-    expect(screen.queryByText("donut game")).toBeNull()
+    expect(screen.queryByText("jam game")).toBeNull()
   })
 
-  it("opens after 5 quick taps on the hidden dot, resetting slow taps", () => {
-    vi.useFakeTimers({ toFake: ["Date"] })
-    const vibrate = vi.fn()
-    Object.defineProperty(navigator, "vibrate", {
-      configurable: true,
-      value: vibrate,
-    })
-    const { container } = render(<EasterEgg />)
-    const dot = () => container.querySelector("button")!
+  it("opens when something on the page asks for the game, until it unmounts", () => {
+    const { unmount } = render(<EasterEgg />)
+    act(() => openHiddenGame())
+    expect(screen.getByText("jam game")).toBeInTheDocument()
 
-    fireEvent.click(dot())
-    fireEvent.click(dot())
-    vi.advanceTimersByTime(2000)
-    for (let i = 0; i < 4; i++) fireEvent.click(dot())
-    expect(screen.queryByText("donut game")).toBeNull()
-    fireEvent.click(dot())
-    expect(screen.getByText("donut game")).toBeInTheDocument()
-    expect(vibrate).toHaveBeenCalled()
-
-    // vibrate throwing is swallowed
-    fireEvent.click(screen.getByRole("button", { name: "Close game" }))
-    vibrate.mockImplementation(() => {
-      throw new Error("unsupported")
-    })
-    expect(() => fireEvent.click(dot())).not.toThrow()
-    delete (navigator as unknown as Record<string, unknown>).vibrate
+    unmount()
+    expect(() => openHiddenGame()).not.toThrow()
   })
 })
 
