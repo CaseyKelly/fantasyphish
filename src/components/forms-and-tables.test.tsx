@@ -18,6 +18,7 @@ import { signInWithRetry } from "@/lib/auth-client"
 import { identifyPlayer, track } from "@/lib/analytics"
 import { GuestRegistrationModal } from "./GuestRegistrationModal"
 import { EasterEgg } from "./EasterEgg"
+import { openHiddenGame } from "@/lib/hidden-game"
 import { SortableTable, type Column } from "./admin/SortableTable"
 
 const push = vi.fn()
@@ -349,32 +350,13 @@ describe("EasterEgg", () => {
     expect(screen.queryByText("jam game")).toBeNull()
   })
 
-  it("opens after 5 quick taps on the hidden dot, resetting slow taps", () => {
-    vi.useFakeTimers({ toFake: ["Date"] })
-    const vibrate = vi.fn()
-    Object.defineProperty(navigator, "vibrate", {
-      configurable: true,
-      value: vibrate,
-    })
-    const { container } = render(<EasterEgg />)
-    const dot = () => container.querySelector("button")!
-
-    fireEvent.click(dot())
-    fireEvent.click(dot())
-    vi.advanceTimersByTime(2000)
-    for (let i = 0; i < 4; i++) fireEvent.click(dot())
-    expect(screen.queryByText("jam game")).toBeNull()
-    fireEvent.click(dot())
+  it("opens when something on the page asks for the game, until it unmounts", () => {
+    const { unmount } = render(<EasterEgg />)
+    act(() => openHiddenGame())
     expect(screen.getByText("jam game")).toBeInTheDocument()
-    expect(vibrate).toHaveBeenCalled()
 
-    // vibrate throwing is swallowed
-    fireEvent.click(screen.getByRole("button", { name: "Close game" }))
-    vibrate.mockImplementation(() => {
-      throw new Error("unsupported")
-    })
-    expect(() => fireEvent.click(dot())).not.toThrow()
-    delete (navigator as unknown as Record<string, unknown>).vibrate
+    unmount()
+    expect(() => openHiddenGame()).not.toThrow()
   })
 })
 

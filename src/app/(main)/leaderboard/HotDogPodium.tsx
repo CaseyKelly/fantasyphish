@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { Card } from "@/components/ui/card"
 import type { LeaderboardEntry } from "@/lib/leaderboard"
+import { HotDogSecret } from "./HotDogSecret"
 import { NewYearCountdown } from "./NewYearCountdown"
 import { podiumGroups, type PodiumGroup } from "./podium-groups"
 
@@ -331,7 +332,9 @@ export function HotDogPodium({
               <SeatLabel key={seat.rank} seat={seat} seats={seats} />
             ))}
           </div>
-          <HotDog seats={seats} />
+          <HotDogSecret>
+            <HotDog seats={seats} />
+          </HotDogSecret>
         </div>
       </div>
     </Card>
