@@ -19,7 +19,6 @@
 @utility font-display {
   font-family: var(--font-display);
   letter-spacing: -0.02em;
-  font-variation-settings: "wdth" 96;
 }
 
 /* These three sit in the components layer, so a utility on the same element
