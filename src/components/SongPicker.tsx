@@ -65,13 +65,27 @@ import {
   POINTS,
   TOTAL_PICKS,
 } from "@/lib/pick-rules"
+import {
+  rotationOf,
+  showsAgo,
+  songsInRotation,
+  type Rotation,
+} from "@/lib/song-rotation"
+
+// The filter above the song list, in order
+const ROTATION_FILTERS: { value: Rotation | null; label: string }[] = [
+  { value: null, label: "All" },
+  { value: "inRotation", label: "In rotation" },
+  { value: "rare", label: "Rare" },
+  { value: "bustOut", label: "Bust-outs" },
+]
 
 /** When a song was last played, for its row; null when we don't know. */
 function lastPlayedLabel(song: PickerSong): string | null {
   if (song.playedThisRun) return "played this run"
-  if (song.gap === null) return null
-  const showsAgo = song.gap + 1
-  return `${showsAgo} ${showsAgo === 1 ? "show" : "shows"} ago`
+  const ago = showsAgo(song)
+  if (ago === null) return null
+  return `${ago} ${ago === 1 ? "show" : "shows"} ago`
 }
 
 // A pick being made or edited. How a saved pick is doing is the pick view
@@ -149,6 +163,8 @@ export function SongPicker({
   const regularCount = getRegularPickCount(setCount)
   const [searchQuery, setSearchQuery] = useState("")
   const [hidePlayedThisRun, setHidePlayedThisRun] = useState(false)
+  // Which songs to list, for the slot being picked. Null lists them all
+  const [rotation, setRotation] = useState<Rotation | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [expandedSection, setExpandedSection] = useState<Slot | null>(
     openerSlot(1)
@@ -375,11 +391,19 @@ export function SongPicker({
     }
   }, [activeModalSlot])
 
-  // Close the mobile modal and clear its search field together, so the
-  // search box always starts empty next time the modal opens.
+  // Each slot starts from every song, so a filter left on for the last one
+  // never makes songs seem to be missing
+  const openSection = (slot: Slot | null) => {
+    setExpandedSection(slot)
+    setRotation(null)
+  }
+
+  // Close the mobile modal and clear its search field and filter together, so
+  // both always start fresh next time the modal opens.
   const closeMobileModal = () => {
     setMobileModalOpen(null)
     setSearchQuery("")
+    setRotation(null)
   }
 
   useFocusTrap(mobileModalRef, activeModalSlot !== null, closeMobileModal)
@@ -388,14 +412,19 @@ export function SongPicker({
     () => songs.filter((song) => song.playedThisRun).length,
     [songs]
   )
+  const hasRotations = useMemo(
+    () => songs.some((song) => !song.playedThisRun && rotationOf(song)),
+    [songs]
+  )
 
-  // A search looks through every song, hidden ones too, so no song ever seems
-  // to be missing
+  // A search looks through every song, whatever is hidden or filtered out, so
+  // no song ever seems to be missing
   const filteredSongs = useMemo(() => {
     if (!searchQuery) {
+      const listed = rotation ? songsInRotation(songs, rotation) : songs
       return hidePlayedThisRun
-        ? songs.filter((song) => !song.playedThisRun)
-        : songs
+        ? listed.filter((song) => !song.playedThisRun)
+        : listed
     }
     const query = searchQuery.toLowerCase()
     return songs.filter(
@@ -403,13 +432,14 @@ export function SongPicker({
         song.name.toLowerCase().includes(query) ||
         song.artist.toLowerCase().includes(query)
     )
-  }, [songs, searchQuery, hidePlayedThisRun])
+  }, [songs, searchQuery, hidePlayedThisRun, rotation])
 
-  // A new search starts from its first match, however far down the list was
+  // A new search or filter starts from its first song, however far down the
+  // list was
   const songListRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (songListRef.current) songListRef.current.scrollTop = 0
-  }, [searchQuery])
+  }, [searchQuery, rotation])
 
   // The phone picker keeps regular picks on one line, scrolled to the newest
   const regularPicksRef = useRef<HTMLDivElement>(null)
@@ -473,9 +503,7 @@ export function SongPicker({
       if (isMobile) {
         closeMobileModal()
       } else {
-        setExpandedSection(
-          openerSet < setCount ? openerSlot(openerSet + 1) : "encore"
-        )
+        openSection(openerSet < setCount ? openerSlot(openerSet + 1) : "encore")
       }
       return
     }
@@ -492,7 +520,7 @@ export function SongPicker({
       if (isMobile) {
         closeMobileModal()
       } else {
-        setExpandedSection("regular")
+        openSection("regular")
       }
     } else {
       if (regularPicks.length < regularCount) {
@@ -501,7 +529,7 @@ export function SongPicker({
           if (isMobile) {
             closeMobileModal()
           } else {
-            setExpandedSection(null)
+            openSection(null)
           }
         }
       }
@@ -640,6 +668,11 @@ export function SongPicker({
 
   const getOpenerTitle = (set: number) => getOpenerLabel(set, setCount)
 
+  // Songs played this run are all in rotation, so the other filters have none
+  // to hide
+  const showsHideLine =
+    playedThisRunCount > 0 && (rotation === null || rotation === "inRotation")
+
   const labelColor = (song: PickerSong, isSelected: boolean) => {
     if (isSelected) return "text-gray-400"
     // Dimmed along with the rest of its row
@@ -649,7 +682,30 @@ export function SongPicker({
 
   const renderSongList = (slot: Slot, heightClass: string) => (
     <>
-      {playedThisRunCount > 0 && !searchQuery && (
+      {hasRotations && !searchQuery && (
+        <div
+          role="group"
+          aria-label="Filter songs"
+          className="mb-1 flex flex-shrink-0 gap-1 overflow-x-auto p-1"
+        >
+          {ROTATION_FILTERS.map(({ value, label }) => (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={rotation === value}
+              onClick={() => setRotation(value)}
+              className={`flex-shrink-0 whitespace-nowrap rounded-full px-2.5 py-2 text-sm font-medium transition-colors ${
+                rotation === value
+                  ? "bg-white text-[#233d4d]"
+                  : "bg-[#4a6b7d]/50 text-white hover:bg-[#4a6b7d]"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      {showsHideLine && !searchQuery && (
         <div className="mb-1 flex flex-shrink-0 items-center justify-between gap-2 pl-4 pr-1 text-sm text-gray-300">
           <span>
             {playedThisRunCount} {playedThisRunCount === 1 ? "song" : "songs"}{" "}
@@ -1038,7 +1094,7 @@ export function SongPicker({
               if (isMobile && !isLocked) {
                 setMobileModalOpen(slot)
               } else {
-                setExpandedSection(isExpanded ? null : slot)
+                openSection(isExpanded ? null : slot)
               }
             }}
           >

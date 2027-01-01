@@ -102,6 +102,18 @@ _Avoid_: Entry, lineup
 A song in the saved setlist of an earlier show in the same run. Phish almost never repeats one, so the picker dims it, but it can still be picked.
 _Avoid_: Repeat, used, unavailable
 
+**In rotation**:
+A song last played at most 25 shows ago. A song played this run always is.
+_Avoid_: Common, current
+
+**Rare**:
+A song last played 26 to 100 shows ago.
+_Avoid_: Uncommon
+
+**Bust-out**:
+A song last played more than 100 shows ago.
+_Avoid_: Shelved, retired
+
 ### Scoring
 
 **Played**:
