@@ -196,13 +196,6 @@ export function HomeClient({ show }: { show: ClientShow | null }) {
 
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-20 pb-8 sm:pb-12">
           <div className="text-center">
-            <p className="inline-flex items-center gap-2 mb-6 px-3.5 py-1.5 rounded-full bg-white/[0.06] border border-white/15 backdrop-blur-md text-[11px] sm:text-sm font-semibold uppercase tracking-[0.14em] whitespace-nowrap text-gray-200">
-              <span
-                aria-hidden="true"
-                className="h-1.5 w-1.5 rounded-full bg-phish-gold"
-              />
-              Fantasy setlists for Phish fans
-            </p>
             <h1 className="text-4xl sm:text-6xl lg:text-7xl font-extrabold font-display leading-[1.02] text-white mb-6 text-balance">
               You Knew{" "}
               <span className="bg-gradient-to-b from-[#f06a6a] to-[#cf3f3f] bg-clip-text text-transparent">
