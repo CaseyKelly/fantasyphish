@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { rotationOf, showsAgo, songsInRotation } from "./song-rotation"
+import { rotationOf, showsAgo, songsByRotation } from "./song-rotation"
 
 const song = (gap: number | null, playedThisRun = false) => ({
   gap,
@@ -15,8 +15,8 @@ describe("showsAgo", () => {
 
 describe("rotationOf", () => {
   it.each([
-    [0, "inRotation"],
-    [24, "inRotation"],
+    [0, null],
+    [24, null],
     [25, "rare"],
     [99, "rare"],
     [100, "bustOut"],
@@ -25,19 +25,17 @@ describe("rotationOf", () => {
     expect(rotationOf(song(gap))).toBe(rotation)
   })
 
-  it("counts a song played this run as in rotation, whatever its gap says", () => {
-    expect(rotationOf(song(300, true))).toBe("inRotation")
-    expect(rotationOf(song(null, true))).toBe("inRotation")
+  it("never counts a song played this run, whatever its gap says", () => {
+    expect(rotationOf(song(300, true))).toBeNull()
   })
 })
 
-describe("songsInRotation", () => {
+describe("songsByRotation", () => {
   const songs = [300, 60, 3, 150, null, 30, 1].map((gap) => song(gap))
-  const gaps = (rotation: Parameters<typeof songsInRotation>[1]) =>
-    songsInRotation(songs, rotation).map((s) => s.gap)
+  const gaps = (rotation: Parameters<typeof songsByRotation>[1]) =>
+    songsByRotation(songs, rotation).map((s) => s.gap)
 
   it("keeps the order given", () => {
-    expect(gaps("inRotation")).toEqual([3, 1])
     expect(gaps("rare")).toEqual([60, 30])
   })
 

@@ -68,14 +68,14 @@ import {
 import {
   rotationOf,
   showsAgo,
-  songsInRotation,
+  songsByRotation,
   type Rotation,
 } from "@/lib/song-rotation"
 
-// The filter above the song list, in order
+// The filter above the song list, in order. There's none for songs in rotation:
+// the list starts with them, so it would look the same as All
 const ROTATION_FILTERS: { value: Rotation | null; label: string }[] = [
   { value: null, label: "All" },
-  { value: "inRotation", label: "In rotation" },
   { value: "rare", label: "Rare" },
   { value: "bustOut", label: "Bust-outs" },
 ]
@@ -413,7 +413,7 @@ export function SongPicker({
     [songs]
   )
   const hasRotations = useMemo(
-    () => songs.some((song) => !song.playedThisRun && rotationOf(song)),
+    () => songs.some((song) => rotationOf(song)),
     [songs]
   )
 
@@ -421,7 +421,7 @@ export function SongPicker({
   // no song ever seems to be missing
   const filteredSongs = useMemo(() => {
     if (!searchQuery) {
-      const listed = rotation ? songsInRotation(songs, rotation) : songs
+      const listed = rotation ? songsByRotation(songs, rotation) : songs
       return hidePlayedThisRun
         ? listed.filter((song) => !song.playedThisRun)
         : listed
@@ -668,10 +668,9 @@ export function SongPicker({
 
   const getOpenerTitle = (set: number) => getOpenerLabel(set, setCount)
 
-  // Songs played this run are all in rotation, so the other filters have none
-  // to hide
-  const showsHideLine =
-    playedThisRunCount > 0 && (rotation === null || rotation === "inRotation")
+  // A song played this run is never rare or a bust-out, so those filters have
+  // none to hide
+  const showsHideLine = playedThisRunCount > 0 && rotation === null
 
   const labelColor = (song: PickerSong, isSelected: boolean) => {
     if (isSelected) return "text-gray-400"

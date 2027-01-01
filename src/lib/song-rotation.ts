@@ -1,12 +1,12 @@
 /**
- * How often a song comes around, from how many shows ago it was last played
+ * Songs that are out of rotation, from how many shows ago they were last played
  * (terms are defined in CONTEXT.md). No server imports: the picker uses it.
  */
 
-export type Rotation = "inRotation" | "rare" | "bustOut"
+export type Rotation = "rare" | "bustOut"
 
-/** The most shows ago a song can have been played and still be in rotation */
-export const IN_ROTATION_MAX_SHOWS_AGO = 25
+/** The fewest shows ago a rare song can have been played */
+export const RARE_MIN_SHOWS_AGO = 26
 /** The most shows ago a rare song can have been played; past this, a bust-out */
 export const RARE_MAX_SHOWS_AGO = 100
 
@@ -20,22 +20,24 @@ export function showsAgo(song: { gap: number | null }): number | null {
   return song.gap === null ? null : song.gap + 1
 }
 
-/** A song's rotation, or null when we don't know when it was last played. */
+/**
+ * Whether a song is rare or a bust-out. Null when it's neither, or when we
+ * don't know when it was last played.
+ */
 export function rotationOf(song: RotationSong): Rotation | null {
   // Its gap can be a day behind, so a bust-out played last night isn't one now
-  if (song.playedThisRun) return "inRotation"
+  if (song.playedThisRun) return null
   const ago = showsAgo(song)
-  if (ago === null) return null
-  if (ago <= IN_ROTATION_MAX_SHOWS_AGO) return "inRotation"
+  if (ago === null || ago < RARE_MIN_SHOWS_AGO) return null
   return ago <= RARE_MAX_SHOWS_AGO ? "rare" : "bustOut"
 }
 
 /**
- * The songs in one rotation, in the order given. Bust-outs go by how recently
+ * The rare songs or the bust-outs, in the order given. Bust-outs go by how recently
  * they were played instead: almost none has been played in recent years, so
  * the picker's usual order would just be alphabetical.
  */
-export function songsInRotation<T extends RotationSong>(
+export function songsByRotation<T extends RotationSong>(
   songs: T[],
   rotation: Rotation
 ): T[] {

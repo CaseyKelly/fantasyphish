@@ -258,10 +258,10 @@ Which songs were played earlier in a show's run (terms are defined in `CONTEXT.m
 
 ### Song Rotation (`src/lib/song-rotation.ts`)
 
-The picker's filter above the song list: All, In rotation, Rare or Bust-outs (terms are defined in `CONTEXT.md`). It's separate from "Hide" and works alongside it. Every slot starts on All, a search ignores the filter, and it isn't shown while no song's last play is known.
+The picker's filter above the song list: All, Rare or Bust-outs (terms are defined in `CONTEXT.md`). There's none for songs in rotation on purpose: the list starts with them, so it would look the same as All. Every slot starts on All, a search ignores the filter, and it isn't shown when no song is rare or a bust-out.
 
-- `rotationOf()` - A song's rotation from the "X shows ago" number its row shows. A song played this run is always in rotation, since its `gap` can be a day behind. Null when we don't know when it was last played, so such a song is only under All
-- `songsInRotation()` - The songs in one rotation, in the picker's order, except bust-outs: those go by how recently they were played
+- `rotationOf()` - Whether a song is rare or a bust-out, from the "X shows ago" number its row shows. Null for neither, for a song played this run (its `gap` can be a day behind) and when we don't know when it was last played
+- `songsByRotation()` - The rare songs or the bust-outs, in the picker's order, except bust-outs: those go by how recently they were played
 - `showsAgo()` - The number itself (`gap` + 1). No server imports, so the picker uses it
 
 ### Invite Line (`src/lib/invitePrompt.ts`)
