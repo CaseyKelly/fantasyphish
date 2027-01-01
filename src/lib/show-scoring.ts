@@ -166,6 +166,8 @@ export async function scoreShow(
 
   return scoreAndSaveShow(show, showDate, setlist, {
     finalize: options.finalize ?? false,
+    // Final already, so it only got past the check above to be rescored
+    rescoring: show.isComplete,
     logPrefix,
   })
 }
@@ -179,7 +181,11 @@ async function scoreAndSaveShow(
   show: ShowWithSubmissions,
   showDate: string,
   setlist: PhishNetSetlist,
-  { finalize, logPrefix }: { finalize: boolean; logPrefix: string }
+  {
+    finalize,
+    rescoring,
+    logPrefix,
+  }: { finalize: boolean; rescoring: boolean; logPrefix: string }
 ): Promise<ScoredShow> {
   const parsedSetlist = parseSetlist(setlist)
   const now = new Date()
@@ -200,10 +206,10 @@ async function scoreAndSaveShow(
     lastSongAt: nextLastSongAt(show, setlist, now),
     hasEncore: hasEncore(setlist),
   }
-  // A final show only gets here to be rescored, and stays final
-  const isFinal = show.isComplete || finalize || isReadyToFinalize(timing, now)
+  // A show being rescored stays final
+  const isFinal = rescoring || finalize || isReadyToFinalize(timing, now)
 
-  if (show.isComplete) {
+  if (rescoring) {
     console.log(`${logPrefix}   ✓ Rescoring final show (admin)`)
   } else if (finalize) {
     console.log(`${logPrefix}   ✓ Finalizing show (admin)`)
@@ -264,7 +270,7 @@ async function scoreAndSaveShow(
     // Only update if the setlist changed or the show is becoming final. A
     // rescore updates everyone, so repeating one that died partway finishes it
     if (
-      show.isComplete ||
+      rescoring ||
       hasNewSongs ||
       setlistChanged ||
       (isFinal && !submission.isScored)
@@ -330,7 +336,7 @@ async function scoreAndSaveShow(
     }
   }
 
-  if (isFinal && !show.isComplete) {
+  if (isFinal && !rescoring) {
     await withRetry(
       async () =>
         prisma.show.update({

@@ -229,6 +229,7 @@ A show is **Live** once it has started and isn't final, and **Final** once its r
 - `isReadyToFinalize()` - Final 60 minutes after the last song once there's an encore (`ENCORE_FINAL_DELAY_MS`), or 3 hours after it without one (`NO_ENCORE_FINAL_DELAY_MS`); any setlist change restarts the wait
 - `nextLastSongAt()` - The `lastSongAt` to store after a fetch: now if the songs differ from the saved setlist
 - `scoreShow()` (`src/lib/show-scoring.ts`) is the only way a show becomes final, from the scoring cron or the admin "Finalize" action (`finalize: true`), so a final show always has every pick settled and every submission scored. Never set `isComplete` anywhere else
+- A rescore that finds different songs moves `lastSongAt` to now. The show stays final, and it gives `syncStatsAfterShow()` another 24 hours to catch song stats up with the corrected setlist
 - `resetShow()` (`/api/admin/reset-show`) is the only way out of final: it returns the show to locked and not started, all or nothing. A show more than 24 hours past its lock time is then scored and made final again straight away
 - The module has no server imports, so client components (the admin countdown) use it too
 
