@@ -56,6 +56,7 @@ import { resetPrismaMock, type PrismaMock } from "@/test-utils/prisma-mock"
 import AdminHubPage from "./page"
 import AdminCompleteShowsPage from "./complete-shows/page"
 import CompleteShowsClient from "./complete-shows/CompleteShowsClient"
+import RescoreShows, { rescoreMessage } from "./complete-shows/RescoreShows"
 import AdminImpersonatePage from "./impersonate/page"
 import ImpersonateClient from "./impersonate/ImpersonateClient"
 import AdminShowsPage from "./shows/page"
@@ -189,7 +190,7 @@ describe("complete shows", () => {
 
   it("server page maps shows into rows", async () => {
     authMock.mockResolvedValue(admin)
-    db.show.findMany.mockResolvedValue([
+    db.show.findMany.mockResolvedValueOnce([
       {
         id: "s1",
         venue: "MSG",
@@ -213,6 +214,16 @@ describe("complete shows", () => {
         _count: { submissions: 0 },
       },
     ])
+    db.show.findMany.mockResolvedValueOnce([
+      {
+        id: "s3",
+        venue: "Sphere",
+        city: "Las Vegas",
+        state: "NV",
+        showDate: new Date("2025-07-01T00:00:00Z"),
+        _count: { submissions: 3 },
+      },
+    ])
     render(await AdminCompleteShowsPage())
     expect(screen.getByText("MSG • New York, NY")).toBeInTheDocument()
     expect(screen.getByText("July 4, 2025 • 2 submissions")).toBeInTheDocument()
@@ -221,6 +232,8 @@ describe("complete shows", () => {
     expect(
       screen.getByText("August 30, 2025 • 0 submissions")
     ).toBeInTheDocument()
+    expect(screen.getByText("Sphere • Las Vegas, NV")).toBeInTheDocument()
+    expect(screen.getAllByRole("button", { name: "Rescore" })).toHaveLength(1)
   })
 
   it("shows the venue's date to an admin a day ahead of it", () => {
@@ -323,6 +336,74 @@ describe("complete shows", () => {
     expect(toast.error).toHaveBeenLastCalledWith("Failed to finalize show")
     await click()
     expect(toast.error).toHaveBeenLastCalledWith("Failed to finalize show")
+  })
+})
+
+describe("rescore final shows", () => {
+  const show = {
+    id: "s1",
+    venue: "MSG",
+    city: "New York",
+    state: "NY",
+    showDate: "2025-07-04T00:00:00.000Z",
+    submissionCount: 1,
+  }
+  const click = () =>
+    act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Rescore/ }))
+    })
+
+  it("rescores a show and says what changed", async () => {
+    fetchMock.mockResolvedValueOnce(
+      json({ setlistChanged: true, totalsChanged: 2 })
+    )
+    render(<RescoreShows shows={[show]} />)
+    expect(screen.getByText("MSG • New York, NY")).toBeInTheDocument()
+    expect(screen.getByText("July 4, 2025 • 1 submission")).toBeInTheDocument()
+    await click()
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/admin/rescore-show")
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      showId: "s1",
+    })
+    expect(toast.success).toHaveBeenCalledWith(
+      "MSG rescored: 2 players' points changed"
+    )
+    expect(refresh).toHaveBeenCalled()
+  })
+
+  it("words each outcome", () => {
+    expect(
+      rescoreMessage("MSG", { setlistChanged: true, totalsChanged: 1 })
+    ).toBe("MSG rescored: 1 player's points changed")
+    expect(
+      rescoreMessage("MSG", { setlistChanged: true, totalsChanged: 0 })
+    ).toBe("MSG has a corrected setlist, but nobody's points changed")
+    expect(
+      rescoreMessage("MSG", { setlistChanged: false, totalsChanged: 0 })
+    ).toBe("No changes: phish.net's setlist for MSG is the same")
+  })
+
+  it("skips when not confirmed and reports failures", async () => {
+    render(<RescoreShows shows={[{ ...show, city: null, state: null }]} />)
+    vi.mocked(confirm).mockReturnValueOnce(false)
+    await click()
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    fetchMock
+      .mockResolvedValueOnce(json({ error: "No setlist" }, false))
+      .mockResolvedValueOnce(json({}, false))
+      .mockRejectedValueOnce("weird")
+    await click()
+    expect(toast.error).toHaveBeenLastCalledWith("No setlist")
+    await click()
+    expect(toast.error).toHaveBeenLastCalledWith("Failed to rescore show")
+    await click()
+    expect(toast.error).toHaveBeenLastCalledWith("Failed to rescore show")
+  })
+
+  it("says so when no show is final yet", () => {
+    render(<RescoreShows shows={[]} />)
+    expect(screen.getByText("No final shows yet.")).toBeInTheDocument()
   })
 })
 

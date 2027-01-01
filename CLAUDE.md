@@ -77,7 +77,8 @@ Unit tests mock Prisma with `createPrismaMock()` from `src/test-utils/prisma-moc
 `scoring.ts` is the points rule and nothing else; `show-scoring.ts` does everything around it:
 
 - `scoreSubmission(picks, parseSetlist(setlist), { isFinal })` - Pure: what each pick earns against the setlist so far (opener, encore, regular). Which setlist song a pick matches comes from `matchPick()` (see Setlist Matching)
-- `scoreShow(showOrId, { finalize })` (`src/lib/show-scoring.ts`) - Fetches the setlist fresh from phish.net (`noCache`, UTC date), scores every submission (each submission's picks and total in one transaction) and makes the show final when it's time. Returns `not_found`/`already_final`/`no_setlist` without writing anything. The cron and the admin "Finalize" action are thin callers
+- `scoreShow(showOrId, { finalize })` (`src/lib/show-scoring.ts`) - Fetches the setlist fresh from phish.net (`noCache`, UTC date), scores every submission (each submission's picks and total in one transaction) and makes the show final when it's time. Returns `not_found`/`already_final`/`no_setlist` without writing anything. The cron and the admin "Finalize" and "Rescore" actions are thin callers
+- `scoreShow(showId, { rescore: true })` - The admin "Rescore" on `/admin/complete-shows` (`/api/admin/rescore-show`), for a setlist phish.net corrected after the show became final, which the cron never rechecks. Scores every submission again in place: the show stays final, and points never drop to zero along the way as they do with a reset
 - `scoreLockedShows()` - The scoring cron's job: `scoreShow()` on every show the cron checks (`showsToScoreWhere()`), one at a time
 - `resetShow(showId)` - The admin "Reset": clears every pick, total and the saved setlist in one transaction (see Show State). A show more than 24 hours past its lock time would then count as stalled, which the cron skips, so it's scored again and made final right after the reset
 - `Submission.lastSongCount` is each submission's progress marker, so a run that dies partway still rescores the submissions it didn't reach
@@ -424,7 +425,7 @@ src/app/
 │   ├── results/[showId] # Show results for anyone (see Show Results)
 │   ├── songs            # All songs with stats
 │   ├── leaderboard      # Tour leaderboard
-│   └── admin/           # Admin endpoints (reset-show, impersonate, set-show-set-count, tour-status, sync-tours)
+│   └── admin/           # Admin endpoints (reset-show, rescore-show, impersonate, set-show-set-count, tour-status, sync-tours)
 └── page.tsx             # Public landing page
 ```
 
