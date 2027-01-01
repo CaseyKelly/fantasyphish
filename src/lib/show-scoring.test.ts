@@ -389,6 +389,13 @@ describe("rescoring a final show", () => {
     expect(db.submission.update.mock.calls[0][0].data.totalPoints).toBe(3)
   })
 
+  it("counts no changed totals when the setlist is the same", async () => {
+    const result = await score(finalShow(), withEncore, { rescore: true })
+
+    expect(result).toMatchObject({ setlistChanged: false, totalsChanged: 0 })
+    expect(db.submission.update.mock.calls[0][0].data.totalPoints).toBe(6)
+  })
+
   it("changes nothing when phish.net has no setlist", async () => {
     getSetlistMock.mockResolvedValue(null)
     expect(await scoreShow(finalShow(), { rescore: true })).toMatchObject({
