@@ -91,7 +91,7 @@ export function InviteFriendsModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="invite-friends-modal-title"
-        className="w-full max-w-md bg-[#1e3340] border-[#3d5a6c]"
+        className="w-full max-w-md surface-solid"
       >
         <CardHeader>
           <div className="flex items-center justify-between">
@@ -119,7 +119,7 @@ export function InviteFriendsModal({
           <div className="space-y-2">
             <button
               onClick={handleTextInvite}
-              className="flex w-full items-center gap-3 rounded-lg border-2 border-[#4a6b7d]/60 px-4 py-3 text-left text-gray-200 transition-colors hover:border-[#5a7b8d] hover:bg-[#3d5a6c]/50"
+              className="flex w-full items-center gap-3 rounded-lg border border-white/10 px-4 py-3 text-left text-gray-200 transition-colors hover:border-[#5a7b8d] hover:bg-white/[0.08]"
             >
               <MessageCircle
                 aria-hidden="true"
@@ -129,7 +129,7 @@ export function InviteFriendsModal({
             </button>
             <button
               onClick={handleEmailInvite}
-              className="flex w-full items-center gap-3 rounded-lg border-2 border-[#4a6b7d]/60 px-4 py-3 text-left text-gray-200 transition-colors hover:border-[#5a7b8d] hover:bg-[#3d5a6c]/50"
+              className="flex w-full items-center gap-3 rounded-lg border border-white/10 px-4 py-3 text-left text-gray-200 transition-colors hover:border-[#5a7b8d] hover:bg-white/[0.08]"
             >
               <Mail
                 aria-hidden="true"
@@ -139,7 +139,7 @@ export function InviteFriendsModal({
             </button>
             <button
               onClick={handleCopyLink}
-              className="flex w-full items-center gap-3 rounded-lg border-2 border-[#4a6b7d]/60 px-4 py-3 text-left text-gray-200 transition-colors hover:border-[#5a7b8d] hover:bg-[#3d5a6c]/50"
+              className="flex w-full items-center gap-3 rounded-lg border border-white/10 px-4 py-3 text-left text-gray-200 transition-colors hover:border-[#5a7b8d] hover:bg-white/[0.08]"
             >
               {copied ? (
                 <Check
@@ -159,7 +159,7 @@ export function InviteFriendsModal({
             {canShare && (
               <button
                 onClick={handleNativeShare}
-                className="flex w-full items-center gap-3 rounded-lg border-2 border-[#4a6b7d]/60 px-4 py-3 text-left text-gray-200 transition-colors hover:border-[#5a7b8d] hover:bg-[#3d5a6c]/50"
+                className="flex w-full items-center gap-3 rounded-lg border border-white/10 px-4 py-3 text-left text-gray-200 transition-colors hover:border-[#5a7b8d] hover:bg-white/[0.08]"
               >
                 <Share2
                   aria-hidden="true"

@@ -22,27 +22,27 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     ref
   ) => {
     const baseStyles =
-      "inline-flex items-center justify-center font-semibold rounded-lg transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-[#2d4654] disabled:cursor-not-allowed"
+      "inline-flex items-center justify-center font-semibold rounded-[10px] transition-all duration-200 active:translate-y-px focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-[#1e3340] disabled:cursor-not-allowed disabled:active:translate-y-0"
+
+    // Filled buttons catch the light along their top edge
+    const lit = "shadow-[inset_0_1px_0_rgb(255_255_255/0.22)]"
 
     const variants = {
-      primary:
-        "bg-[#c23a3a] hover:bg-[#d64545] text-white focus:ring-[#c23a3a]",
-      secondary:
-        "bg-[#3d5a6c] hover:bg-[#4a6b7d] text-white focus:ring-[#3d5a6c]",
+      primary: `bg-gradient-to-b from-[#d84848] to-[#b83434] hover:from-[#e25555] hover:to-[#c23a3a] text-white focus:ring-[#c23a3a] shadow-[inset_0_1px_0_rgb(255_255_255/0.22),0_8px_20px_-8px_rgb(194_58_58/0.7)]`,
+      secondary: `bg-gradient-to-b from-[#48697c] to-[#3a5667] hover:from-[#527589] hover:to-[#436173] text-white focus:ring-[#3d5a6c] ${lit}`,
       outline:
-        "border-2 border-[#4a6b7d] hover:border-[#5a7b8d] text-gray-200 hover:bg-[#3d5a6c]/50 focus:ring-[#4a6b7d]",
+        "border border-white/20 hover:border-white/35 text-gray-100 bg-white/[0.03] hover:bg-white/[0.08] focus:ring-[#4a6b7d]",
       ghost:
-        "text-gray-300 hover:text-white hover:bg-[#3d5a6c]/50 focus:ring-[#3d5a6c]",
-      danger: "bg-[#a32e2e] hover:bg-[#c23a3a] text-white focus:ring-[#a32e2e]",
-      success:
-        "bg-green-600 hover:bg-green-700 text-white focus:ring-green-600",
+        "text-gray-300 hover:text-white hover:bg-white/[0.08] focus:ring-[#3d5a6c]",
+      danger: `bg-gradient-to-b from-[#b53636] to-[#962a2a] hover:from-[#c23a3a] hover:to-[#a32e2e] text-white focus:ring-[#a32e2e] ${lit}`,
+      success: `bg-gradient-to-b from-green-500 to-green-600 hover:from-green-400 hover:to-green-600 text-white focus:ring-green-600 shadow-[inset_0_1px_0_rgb(255_255_255/0.22),0_8px_20px_-8px_rgb(22_163_74/0.7)]`,
     }
 
     // A washed-out colored button (the old opacity-50) still reads as
     // clickable, especially the green success variant; use one neutral
     // style for every variant so "not yet" is unambiguous
     const disabledStyles =
-      "disabled:bg-[#3d5a6c]/60 disabled:border-transparent disabled:text-slate-400 disabled:shadow-none"
+      "disabled:bg-none disabled:bg-[#3d5a6c]/60 disabled:border-transparent disabled:text-slate-400 disabled:shadow-none"
 
     const sizes = {
       sm: "px-3 py-1.5 text-sm",

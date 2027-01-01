@@ -13,7 +13,7 @@ export function FeedbackPanel({ className = "" }: FeedbackPanelProps) {
       Got an idea to make the site better?{" "}
       <a
         href={FEEDBACK_MAILTO}
-        className="font-medium text-red-400 underline transition-colors hover:text-[#d64545]"
+        className="font-medium text-[#f08a8a] underline decoration-[#f08a8a]/40 underline-offset-2 transition-colors hover:text-white"
       >
         Email Chalupa
       </a>

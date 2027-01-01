@@ -20,8 +20,8 @@ vi.mock("next/link", () => ({
   ),
 }))
 vi.mock("next/font/google", () => ({
-  Inter: () => ({ variable: "font-inter" }),
-  Righteous: () => ({ variable: "font-righteous" }),
+  Instrument_Sans: () => ({ variable: "font-body" }),
+  Bricolage_Grotesque: () => ({ variable: "font-display-face" }),
 }))
 vi.mock("@vercel/speed-insights/next", () => ({ SpeedInsights: () => null }))
 vi.mock("@/components/Providers", () => ({
@@ -389,7 +389,7 @@ describe("root layout", () => {
         <p>hello</p>
       </RootLayout>
     )
-    expect(html).toContain("font-inter font-righteous")
+    expect(html).toContain("font-body font-display-face")
     expect(html).toContain('"@type":"WebApplication"')
     expect(html).toContain("http://localhost:3000")
     expect(html).toContain("<p>hello</p>")

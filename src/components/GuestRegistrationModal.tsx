@@ -217,7 +217,7 @@ export function GuestRegistrationModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="guest-registration-modal-title"
-        className="w-full max-w-md bg-[#1e3340] border-[#3d5a6c]"
+        className="w-full max-w-md surface-solid"
       >
         <CardHeader>
           <div className="flex items-center justify-between">

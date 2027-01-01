@@ -72,7 +72,7 @@ export default function RegisterClient() {
 
   if (success) {
     return (
-      <div className="min-h-screen flex items-center justify-center px-4 py-12 bg-[#2d4654]">
+      <div className="min-h-screen flex items-center justify-center px-4 py-12">
         <div className="w-full max-w-md">
           <div className="text-center mb-8">
             <Link href="/" className="inline-flex items-center space-x-2">
@@ -117,7 +117,7 @@ export default function RegisterClient() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 py-12 bg-[#2d4654]">
+    <div className="min-h-screen flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-md">
         {/* Logo */}
         <div className="text-center mb-8">

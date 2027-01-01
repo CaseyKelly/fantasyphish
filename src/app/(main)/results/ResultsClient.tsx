@@ -49,7 +49,7 @@ interface Submission {
 
 // How an opener or encore pick's card and a regular pick's chip look
 const SLOT_PICK_CLASS: Record<PickOutcome, string> = {
-  pending: "bg-[#4a6b7d]/30 border-2 border-[#4a6b7d]/40",
+  pending: "bg-white/[0.06] border border-white/10",
   missed: "bg-red-500/10 border-2 border-red-500/30",
   played: "bg-yellow-500/10 border-2 border-yellow-500/30",
   slotHit: "bg-green-500/10 border-2 border-green-500/30",
@@ -139,7 +139,7 @@ export default function ResultsClient({
       <div>
         <h1 className="text-3xl font-bold font-display text-white">Results</h1>
         <p className="text-slate-400 mt-1">
-          View your past submissions and scores
+          Every show you&apos;ve played and how your picks landed
         </p>
       </div>
 
@@ -148,11 +148,8 @@ export default function ResultsClient({
         <Card>
           <CardContent className="pt-6">
             <div className="flex items-center space-x-3">
-              <div className="p-2 bg-orange-500/20 rounded-lg">
-                <Trophy
-                  aria-hidden="true"
-                  className="h-5 w-5 text-orange-500"
-                />
+              <div className="p-2 bg-amber-500/20 rounded-lg">
+                <Trophy aria-hidden="true" className="h-5 w-5 text-amber-400" />
               </div>
               <div>
                 <p className="text-2xl font-bold text-white">
@@ -261,7 +258,7 @@ export default function ResultsClient({
                   <div className="text-left sm:text-right">
                     {submission.pickView.totalPoints !== null ? (
                       <div>
-                        <p className="text-3xl font-bold text-orange-500">
+                        <p className="text-3xl font-bold text-amber-400">
                           {submission.pickView.totalPoints}
                         </p>
                         <div className="flex items-center gap-2 justify-start sm:justify-end">

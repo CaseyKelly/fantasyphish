@@ -99,14 +99,14 @@ interface Pick {
 // How an opener or encore pick's row and a regular pick's chip look in
 // the locked panel
 const SLOT_PICK_CLASS: Record<PickOutcome, string> = {
-  pending: "bg-[#3d5a6c]/30 border border-[#3d5a6c]/50",
+  pending: "bg-white/[0.05] border border-white/10",
   missed: "bg-red-500/10 border border-red-500/30",
   played: "bg-yellow-500/10 border border-yellow-500/30",
   slotHit: "bg-green-500/10 border border-green-500/30",
 }
 
 const REGULAR_PICK_CLASS: Record<PickOutcome, string> = {
-  pending: "bg-[#4a6b7d]/40 text-gray-200",
+  pending: "bg-white/[0.08] text-gray-200",
   missed: "bg-slate-700 text-slate-400",
   played: "bg-green-500/20 text-green-400",
   slotHit: "bg-green-500/20 text-green-400",
@@ -696,7 +696,7 @@ export function SongPicker({
               className={`flex-shrink-0 whitespace-nowrap rounded-full px-2.5 py-2 text-sm font-medium transition-colors ${
                 rotation === value
                   ? "bg-white text-[#233d4d]"
-                  : "bg-[#4a6b7d]/50 text-white hover:bg-[#4a6b7d]"
+                  : "bg-white/10 text-white hover:bg-white/20"
               }`}
             >
               {label}
@@ -741,7 +741,7 @@ export function SongPicker({
                 className={`w-full text-left px-3 py-2 rounded-lg transition-all ${
                   isSelected
                     ? "bg-[#1e3340]/60 text-gray-400 cursor-not-allowed"
-                    : `hover:bg-[#4a6b7d]/50 focus:bg-[#4a6b7d]/50 focus:outline-none focus:ring-2 focus:ring-[#c23a3a]/50 ${
+                    : `hover:bg-white/[0.08] focus:bg-white/[0.08] focus:outline-none focus:ring-2 focus:ring-[#c23a3a]/50 ${
                         song.playedThisRun
                           ? "text-white/55 hover:text-white focus:text-white"
                           : "text-white"
@@ -812,10 +812,10 @@ export function SongPicker({
           // search narrows them
           className={`bg-[#233d4d] w-full max-w-2xl rounded-lg ${
             showsSongList ? "h-[90dvh]" : "max-h-[90dvh]"
-          } flex flex-col border-2 border-[#4a6b7d]/60`}
+          } flex flex-col border border-white/10`}
         >
           {/* Modal Header */}
-          <div className="flex items-center justify-between p-4 border-b-2 border-[#4a6b7d]/60">
+          <div className="flex items-center justify-between p-4 border-b border-white/10">
             <h2
               id="mobile-picker-modal-title"
               className="text-xl font-semibold text-white"
@@ -825,7 +825,7 @@ export function SongPicker({
             <button
               onClick={closeMobileModal}
               aria-label="Close"
-              className="p-2 hover:bg-[#4a6b7d]/50 rounded-lg transition-colors"
+              className="p-2 hover:bg-white/[0.08] rounded-lg transition-colors"
             >
               <X aria-hidden="true" className="h-5 w-5 text-gray-400" />
             </button>
@@ -833,10 +833,10 @@ export function SongPicker({
 
           {/* Current Selection */}
           {!isRegular && currentPick && (
-            <div className="p-4 border-b-2 border-[#4a6b7d]/60">
+            <div className="p-4 border-b border-white/10">
               <button
                 onClick={() => handleRemovePick(slot)}
-                className="w-full flex items-center justify-between px-4 py-3 bg-[#4a6b7d] rounded-lg text-white hover:bg-[#5a7b8d] transition-colors"
+                className="w-full flex items-center justify-between px-4 py-3 bg-white/10 border border-white/10 rounded-lg text-white hover:bg-white/20 transition-colors"
               >
                 <span>Current: {currentPick.songName}</span>
                 <X aria-hidden="true" className="h-4 w-4" />
@@ -845,7 +845,7 @@ export function SongPicker({
           )}
 
           {isRegular && picks.length > 0 && (
-            <div className="px-4 py-3 border-b-2 border-[#4a6b7d]/60">
+            <div className="px-4 py-3 border-b border-white/10">
               <p className="text-sm text-gray-400 mb-2">
                 Selected ({picks.length}/{regularCount}):
               </p>
@@ -858,7 +858,7 @@ export function SongPicker({
                     key={pick.songId}
                     onClick={() => handleRemovePick("regular", pick.songId)}
                     aria-label={`Remove ${pick.songName}`}
-                    className="flex flex-shrink-0 items-center space-x-1 whitespace-nowrap px-3 py-1.5 bg-[#4a6b7d] rounded-full text-sm text-white hover:bg-[#5a7b8d] transition-colors"
+                    className="flex flex-shrink-0 items-center space-x-1 whitespace-nowrap px-3 py-1.5 bg-white/10 border border-white/10 rounded-full text-sm text-white hover:bg-white/20 transition-colors"
                   >
                     <span>{pick.songName}</span>
                     <X aria-hidden="true" className="h-3 w-3" />
@@ -869,7 +869,7 @@ export function SongPicker({
           )}
 
           {/* Search */}
-          <div className="p-4 border-b-2 border-[#4a6b7d]/60">
+          <div className="p-4 border-b border-white/10">
             <div className="relative">
               <Search
                 aria-hidden="true"
@@ -954,7 +954,7 @@ export function SongPicker({
                 href="/leaderboard"
                 className={
                   guestMode
-                    ? "inline-flex items-center gap-2 px-4 py-2 bg-[#3d5a6c]/50 hover:bg-[#3d5a6c]/70 text-white font-semibold rounded-lg border border-[#3d5a6c]/70 transition-colors"
+                    ? "inline-flex items-center gap-2 px-4 py-2 bg-white/[0.07] hover:bg-white/[0.12] text-white font-semibold rounded-lg border border-white/15 transition-colors"
                     : "inline-flex items-center gap-2 px-4 py-2 bg-[#c23a3a] hover:bg-[#d64545] text-white font-semibold rounded-lg shadow-lg shadow-[#c23a3a]/20 transition-colors"
                 }
               >
@@ -1030,7 +1030,7 @@ export function SongPicker({
           </div>
 
           {status === "live" || isFinal ? (
-            <div className="inline-flex items-center space-x-2 px-6 py-3 bg-[#3d5a6c]/50 rounded-xl border border-[#3d5a6c]/70 mb-6">
+            <div className="inline-flex items-center space-x-2 px-6 py-3 bg-white/[0.07] rounded-xl border border-white/15 mb-6">
               <span className="text-gray-300 font-medium">
                 {isFinal ? "Final score:" : "Score so far:"}
               </span>
@@ -1039,7 +1039,7 @@ export function SongPicker({
               </span>
             </div>
           ) : (
-            <div className="inline-flex items-center space-x-3 px-6 py-3 bg-[#3d5a6c]/50 rounded-xl border border-[#3d5a6c]/70 mb-6">
+            <div className="inline-flex items-center space-x-3 px-6 py-3 bg-white/[0.07] rounded-xl border border-white/15 mb-6">
               <CheckCircle
                 aria-hidden="true"
                 className="h-5 w-5 text-green-400"
@@ -1102,7 +1102,7 @@ export function SongPicker({
                 <div
                   className={`p-2 rounded-lg flex-shrink-0 ${
                     isRegular
-                      ? "bg-[#4a6b7d]"
+                      ? "bg-white/10 border border-white/10"
                       : "bg-[#c23a3a]/30 border border-[#c23a3a]/30"
                   }`}
                 >
@@ -1162,7 +1162,7 @@ export function SongPicker({
             {!isRegular && currentPick && !isLocked && (
               <button
                 onClick={() => handleRemovePick(slot)}
-                className="mb-4 flex items-center space-x-2 px-3 py-2 bg-[#4a6b7d] rounded-lg text-sm text-white hover:bg-[#5a7b8d] transition-colors"
+                className="mb-4 flex items-center space-x-2 px-3 py-2 bg-white/10 border border-white/10 rounded-lg text-sm text-white hover:bg-white/20 transition-colors"
               >
                 <X aria-hidden="true" className="h-4 w-4" />
                 <span>Remove: {currentPick.songName}</span>
@@ -1175,7 +1175,7 @@ export function SongPicker({
                     key={pick.songId}
                     onClick={() => handleRemovePick("regular", pick.songId)}
                     aria-label={`Remove ${pick.songName}`}
-                    className="flex items-center space-x-1 px-3 py-1.5 bg-[#4a6b7d] rounded-full text-sm text-white hover:bg-[#5a7b8d] transition-colors"
+                    className="flex items-center space-x-1 px-3 py-1.5 bg-white/10 border border-white/10 rounded-full text-sm text-white hover:bg-white/20 transition-colors"
                   >
                     <span>{pick.songName}</span>
                     <X aria-hidden="true" className="h-3 w-3" />
@@ -1348,12 +1348,12 @@ export function SongPicker({
       {/* Submit Button / Save Status */}
       {!isLocked && (
         <div
-          className={`sticky bottom-2 sm:bottom-4 z-30 bg-[#233d4d]/95 backdrop-blur-sm p-3 sm:p-4 rounded-xl border-2 shadow-lg transition-colors ${
+          className={`sticky bottom-2 sm:bottom-4 z-30 bg-[#223b4a]/90 backdrop-blur-xl p-3 sm:p-4 rounded-2xl border shadow-[inset_0_1px_0_rgb(255_255_255/0.08),0_20px_40px_-12px_rgb(4_12_18/0.9)] transition-colors ${
             justSaved
-              ? "border-green-500/50 bg-green-500/5"
+              ? "border-green-500/50"
               : hasUnsavedChanges
-                ? "border-yellow-500/50 bg-yellow-500/10"
-                : "border-[#4a6b7d]/60"
+                ? "border-yellow-500/60"
+                : "border-white/10"
           }`}
         >
           <div className="flex items-center justify-between gap-3">
@@ -1416,7 +1416,7 @@ export function SongPicker({
             </Button>
           </div>
           {showInvitePrompt && (
-            <div className="mt-3 flex items-center justify-between gap-3 border-t border-[#4a6b7d]/60 pt-2 text-xs sm:text-sm text-gray-300">
+            <div className="mt-3 flex items-center justify-between gap-3 border-t border-white/10 pt-2 text-xs sm:text-sm text-gray-300">
               <p>
                 Know someone who&apos;d call it better?{" "}
                 <button

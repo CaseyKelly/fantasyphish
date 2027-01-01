@@ -406,7 +406,7 @@ export function DonutCatchGame() {
           height={CANVAS_HEIGHT}
           onPointerMove={handlePointerMove}
           onPointerDown={handlePointerDown}
-          className="relative rounded-lg bg-transparent border border-[#3d5a6c]/50 touch-none max-w-full"
+          className="relative rounded-lg bg-transparent border border-white/10 touch-none max-w-full"
         />
 
         {gameState === "playing" && toast && (
@@ -453,7 +453,7 @@ export function DonutCatchGame() {
         )}
       </div>
 
-      <div className="w-full max-w-[360px] bg-[#1e3340] border border-[#3d5a6c]/50 rounded-lg p-3">
+      <div className="w-full max-w-[360px] bg-[#1e3340] border border-white/10 rounded-lg p-3">
         <div className="flex items-center justify-between mb-2">
           <h3 className="text-sm font-semibold text-white">🏆 High Scores</h3>
           {status === "unauthenticated" && (

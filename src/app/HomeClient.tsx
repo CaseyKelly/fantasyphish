@@ -102,9 +102,9 @@ export function HomeClient({ show }: { show: ClientShow | null }) {
   }
 
   return (
-    <div className="min-h-screen bg-[#2d4654] relative">
+    <div className="min-h-screen relative">
       {/* Repeating donut pattern background */}
-      <div className="fixed inset-0 opacity-10 pointer-events-none">
+      <div className="fixed inset-0 opacity-[0.09] pointer-events-none [mask-image:radial-gradient(120%_90%_at_50%_0%,black_35%,transparent_85%)]">
         <svg width="100%" height="100%">
           <defs>
             <pattern
@@ -156,30 +156,38 @@ export function HomeClient({ show }: { show: ClientShow | null }) {
       {/* Hero Section */}
       <header className="relative overflow-hidden">
         <nav className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center space-x-2">
-              <DonutLogo size="lg" />
-              <span className="text-xl font-bold font-display text-white">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center space-x-2 min-w-0">
+              <DonutLogo size="md" className="sm:w-10 sm:h-10 flex-shrink-0" />
+              <span className="text-lg sm:text-xl font-extrabold font-display text-white">
                 FantasyPhish
               </span>
             </div>
-            <div className="flex flex-col items-end gap-2 sm:flex-row sm:items-center sm:gap-4 lg:gap-6">
+            <div className="flex items-center gap-2 sm:gap-4 lg:gap-6">
               <Link
                 href="/leaderboard"
-                className="flex items-center space-x-2 px-4 py-2 bg-[#c23a3a]/10 border border-[#c23a3a]/30 rounded-lg text-[#c23a3a] hover:bg-[#c23a3a]/20 hover:border-[#c23a3a]/50 transition-all order-2 sm:order-1"
+                aria-label="Leaderboard"
+                className="flex items-center space-x-2 p-2.5 sm:px-4 sm:py-2 bg-white/[0.06] border border-white/15 rounded-[10px] text-gray-100 hover:bg-white/[0.12] hover:border-white/25 backdrop-blur-md transition-all"
               >
-                <Trophy className="h-4 w-4 flex-shrink-0" />
-                <span className="font-semibold">Leaderboard</span>
+                <Trophy
+                  aria-hidden="true"
+                  className="h-4 w-4 flex-shrink-0 text-phish-gold"
+                />
+                <span className="hidden sm:inline font-semibold">
+                  Leaderboard
+                </span>
               </Link>
-              <div className="flex items-center gap-3 order-1 sm:order-2">
+              <div className="flex items-center gap-2 sm:gap-3">
                 <Link
                   href="/login"
-                  className="text-gray-300 hover:text-white transition-colors whitespace-nowrap"
+                  className="px-1 text-sm sm:text-base font-medium text-gray-200 hover:text-white transition-colors whitespace-nowrap"
                 >
                   Log In
                 </Link>
                 <Link href="/register">
-                  <Button className="whitespace-nowrap">Sign Up</Button>
+                  <Button className="whitespace-nowrap px-3 sm:px-4">
+                    Sign Up
+                  </Button>
                 </Link>
               </div>
             </div>
@@ -188,13 +196,20 @@ export function HomeClient({ show }: { show: ClientShow | null }) {
 
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-20 pb-8 sm:pb-12">
           <div className="text-center">
-            <h1 className="text-4xl sm:text-6xl lg:text-7xl font-bold font-display text-white mb-6">
+            <p className="inline-flex items-center gap-2 mb-6 px-3.5 py-1.5 rounded-full bg-white/[0.06] border border-white/15 backdrop-blur-md text-[11px] sm:text-sm font-semibold uppercase tracking-[0.14em] whitespace-nowrap text-gray-200">
+              <span
+                aria-hidden="true"
+                className="h-1.5 w-1.5 rounded-full bg-phish-gold"
+              />
+              Fantasy setlists for Phish fans
+            </p>
+            <h1 className="text-4xl sm:text-6xl lg:text-7xl font-extrabold font-display leading-[1.02] text-white mb-6 text-balance">
               You Knew{" "}
-              <span className="text-[#c23a3a]">
+              <span className="bg-gradient-to-b from-[#f06a6a] to-[#cf3f3f] bg-clip-text text-transparent">
                 They&apos;d Bust Out Fluffhead
               </span>
             </h1>
-            <p className="text-lg sm:text-xl text-gray-300 max-w-2xl mx-auto">
+            <p className="text-lg sm:text-xl text-slate-200/90 max-w-2xl mx-auto text-pretty">
               Now prove it. Pick 13 songs before showtime, rack up points when
               Trey plays your calls, and show the lot who really knows
               what&apos;s coming.
@@ -207,38 +222,35 @@ export function HomeClient({ show }: { show: ClientShow | null }) {
       <section className="py-6 relative z-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           {/* Solid background container */}
-          <div className="bg-[#1e3340] rounded-2xl shadow-2xl border border-[#3d5a6c]/50 p-6 sm:p-8 relative">
+          <div className="surface backdrop-blur-xl rounded-3xl p-4 sm:p-8 relative">
             {loading ? (
               // Loading Skeleton
               <>
                 {/* Header Skeleton */}
                 <div className="text-center mb-6">
-                  <div className="h-10 w-64 bg-[#2d4654] rounded-lg mx-auto mb-2 animate-pulse" />
-                  <div className="h-6 w-48 bg-[#2d4654] rounded-lg mx-auto mb-2 animate-pulse" />
-                  <div className="h-5 w-96 bg-[#2d4654] rounded-lg mx-auto mb-2 animate-pulse" />
-                  <div className="h-4 w-72 bg-[#2d4654] rounded-lg mx-auto animate-pulse" />
+                  <div className="h-10 w-64 bg-white/[0.07] rounded-lg mx-auto mb-2 animate-pulse" />
+                  <div className="h-6 w-48 bg-white/[0.07] rounded-lg mx-auto mb-2 animate-pulse" />
+                  <div className="h-5 w-96 bg-white/[0.07] rounded-lg mx-auto mb-2 animate-pulse" />
+                  <div className="h-4 w-72 bg-white/[0.07] rounded-lg mx-auto animate-pulse" />
                 </div>
 
                 {/* Search Bar Skeleton */}
                 <div className="mb-6">
-                  <div className="h-12 w-full bg-[#2d4654] rounded-lg animate-pulse" />
+                  <div className="h-12 w-full bg-white/[0.07] rounded-lg animate-pulse" />
                 </div>
 
                 {/* Pick Sections Skeleton */}
                 <div className="space-y-4">
                   {[1, 2, 3].map((i) => (
-                    <div
-                      key={i}
-                      className="bg-[#2d4654] rounded-lg border border-[#3d5a6c]/50 overflow-hidden"
-                    >
+                    <div key={i} className="well rounded-xl overflow-hidden">
                       {/* Section Header */}
-                      <div className="p-4 border-b border-[#3d5a6c]/50">
+                      <div className="p-4 border-b border-white/10">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center space-x-3">
-                            <div className="w-8 h-8 bg-[#3d5a6c] rounded animate-pulse" />
-                            <div className="h-6 w-32 bg-[#3d5a6c] rounded animate-pulse" />
+                            <div className="w-8 h-8 bg-white/10 rounded animate-pulse" />
+                            <div className="h-6 w-32 bg-white/10 rounded animate-pulse" />
                           </div>
-                          <div className="w-6 h-6 bg-[#3d5a6c] rounded animate-pulse" />
+                          <div className="w-6 h-6 bg-white/10 rounded animate-pulse" />
                         </div>
                       </div>
                     </div>
@@ -247,7 +259,7 @@ export function HomeClient({ show }: { show: ClientShow | null }) {
 
                 {/* Submit Button Skeleton */}
                 <div className="mt-6">
-                  <div className="h-12 w-full bg-[#2d4654] rounded-lg animate-pulse" />
+                  <div className="h-12 w-full bg-white/[0.07] rounded-lg animate-pulse" />
                 </div>
               </>
             ) : (
@@ -307,18 +319,21 @@ export function HomeClient({ show }: { show: ClientShow | null }) {
       )}
 
       {/* Scoring Section */}
-      <section className="py-20 bg-[#1e3340] relative z-10">
+      <section className="py-20 bg-[#14232c]/55 border-y border-white/[0.06] relative z-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="max-w-3xl mx-auto">
-            <h2 className="text-3xl sm:text-4xl font-bold font-display text-center text-white mb-12">
+            <p className="text-center text-xs font-semibold uppercase tracking-[0.18em] text-phish-gold mb-3">
+              How it works
+            </p>
+            <h2 className="text-3xl sm:text-4xl font-bold font-display text-center text-white mb-10">
               Scoring
             </h2>
 
-            <div className="bg-[#2d4654] border border-[#3d5a6c]/50 rounded-2xl overflow-hidden relative z-10">
-              <div className="divide-y divide-[#3d5a6c]/50">
-                <div className="flex items-center justify-between gap-4 p-6">
+            <div className="surface backdrop-blur-xl rounded-2xl overflow-hidden relative z-10">
+              <div className="divide-y divide-white/[0.07]">
+                <div className="flex items-center justify-between gap-4 p-4 sm:p-6">
                   <div className="flex items-center space-x-4 min-w-0">
-                    <Target className="h-6 w-6 text-[#c23a3a] flex-shrink-0" />
+                    <Target className="h-6 w-6 text-[#e86a6a] flex-shrink-0" />
                     <div className="min-w-0">
                       <p className="font-semibold text-white">
                         Set Opener Picks
@@ -329,14 +344,14 @@ export function HomeClient({ show }: { show: ClientShow | null }) {
                       </p>
                     </div>
                   </div>
-                  <span className="text-2xl font-bold text-[#c23a3a] whitespace-nowrap flex-shrink-0">
+                  <span className="text-2xl font-bold font-display text-phish-gold whitespace-nowrap flex-shrink-0">
                     3 pts each
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between gap-4 p-6">
+                <div className="flex items-center justify-between gap-4 p-4 sm:p-6">
                   <div className="flex items-center space-x-4 min-w-0">
-                    <Target className="h-6 w-6 text-[#c23a3a] flex-shrink-0" />
+                    <Target className="h-6 w-6 text-[#e86a6a] flex-shrink-0" />
                     <div className="min-w-0">
                       <p className="font-semibold text-white">Encore Pick</p>
                       <p className="text-sm text-gray-400">
@@ -345,12 +360,12 @@ export function HomeClient({ show }: { show: ClientShow | null }) {
                       </p>
                     </div>
                   </div>
-                  <span className="text-2xl font-bold text-[#c23a3a] whitespace-nowrap flex-shrink-0">
+                  <span className="text-2xl font-bold font-display text-phish-gold whitespace-nowrap flex-shrink-0">
                     3 pts
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between gap-4 p-6">
+                <div className="flex items-center justify-between gap-4 p-4 sm:p-6">
                   <div className="flex items-center space-x-4 min-w-0">
                     <Target className="h-6 w-6 text-gray-400 flex-shrink-0" />
                     <div className="min-w-0">
@@ -361,12 +376,12 @@ export function HomeClient({ show }: { show: ClientShow | null }) {
                       </p>
                     </div>
                   </div>
-                  <span className="text-2xl font-bold text-gray-300 whitespace-nowrap flex-shrink-0">
+                  <span className="text-2xl font-bold font-display text-gray-200 whitespace-nowrap flex-shrink-0">
                     1 pt each
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between gap-4 p-6 bg-[#3d5a6c]/30">
+                <div className="flex items-center justify-between gap-4 p-6 bg-white/[0.05]">
                   <div className="min-w-0">
                     <p className="font-semibold text-white">Maximum Points</p>
                     <p className="text-sm text-gray-400">
@@ -374,7 +389,7 @@ export function HomeClient({ show }: { show: ClientShow | null }) {
                       {getMaxPoints(3)} for three)
                     </p>
                   </div>
-                  <span className="text-2xl font-bold text-white whitespace-nowrap flex-shrink-0">
+                  <span className="text-2xl font-bold font-display text-white whitespace-nowrap flex-shrink-0">
                     {getMaxPoints(2)} pts
                   </span>
                 </div>
@@ -391,7 +406,7 @@ export function HomeClient({ show }: { show: ClientShow | null }) {
       </section>
 
       {/* CTA Section */}
-      <section className="py-20 bg-gradient-to-b from-transparent to-[#c23a3a]/10">
+      <section className="relative py-20 bg-[radial-gradient(60%_80%_at_50%_100%,rgb(194_58_58/0.22),transparent_70%)]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           <h2 className="text-3xl sm:text-4xl font-bold font-display text-white mb-6">
             Your Couch Tour Just Got Competitive
@@ -410,12 +425,14 @@ export function HomeClient({ show }: { show: ClientShow | null }) {
       </section>
 
       {/* Footer */}
-      <footer className="border-t border-[#3d5a6c]/50 py-8 bg-[#1e3340] relative z-10 shadow-[0_100vh_0_100vh_#1e3340]">
+      <footer className="border-t border-white/10 py-8 bg-[#14232c] relative z-10 shadow-[0_100vh_0_100vh_#14232c]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-3">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="flex items-center space-x-2">
               <DonutLogo size="sm" />
-              <span className="font-semibold text-white">FantasyPhish</span>
+              <span className="font-bold font-display text-white">
+                FantasyPhish
+              </span>
             </div>
             <p className="text-sm text-gray-400">
               Setlist data provided by{" "}
@@ -423,7 +440,7 @@ export function HomeClient({ show }: { show: ClientShow | null }) {
                 href="https://phish.net"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-red-400 underline hover:text-[#d64545]"
+                className="text-[#f08a8a] underline decoration-[#f08a8a]/40 underline-offset-2 hover:text-white"
               >
                 phish.net
               </a>

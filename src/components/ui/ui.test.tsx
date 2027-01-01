@@ -15,7 +15,7 @@ describe("Button", () => {
     )
     const button = screen.getByRole("button", { name: "Save" })
     expect(button).toBeEnabled()
-    expect(button.className).toContain("bg-green-600")
+    expect(button.className).toContain("to-green-600")
     expect(button.className).toContain("p-0")
     expect(button.className).not.toContain("px-6")
   })
@@ -57,7 +57,7 @@ describe("Card", () => {
 
   it("blurs by default", () => {
     render(<Card data-testid="card">x</Card>)
-    expect(screen.getByTestId("card").className).toContain("backdrop-blur-sm")
+    expect(screen.getByTestId("card").className).toContain("backdrop-blur-xl")
   })
 })
 

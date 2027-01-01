@@ -40,7 +40,7 @@ export function ShowStatusHeading({
         <p className="mb-2">
           <Link
             href={resultsHref}
-            className="text-sm text-orange-400 hover:text-orange-300 underline"
+            className="text-sm text-amber-400 hover:text-amber-300 underline"
           >
             See your results
           </Link>

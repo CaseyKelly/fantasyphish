@@ -87,7 +87,7 @@ function VerifyContent() {
         <div className="text-center">
           {status === "loading" && (
             <>
-              <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-[#3d5a6c] mb-6">
+              <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-white/10 border border-white/15 mb-6">
                 <LoadingDonut size="sm" />
               </div>
               <h1 className="text-2xl font-bold font-display text-white mb-4">
@@ -136,7 +136,7 @@ function VerifyContent() {
 
 export default function VerifyPage() {
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 py-12 bg-[#2d4654]">
+    <div className="min-h-screen flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
           <Link href="/" className="inline-flex items-center space-x-2">
@@ -151,7 +151,7 @@ export default function VerifyPage() {
             <Card>
               <CardContent className="pt-6">
                 <div className="text-center">
-                  <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-[#3d5a6c] mb-6">
+                  <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-white/10 border border-white/15 mb-6">
                     <LoadingDonut size="sm" />
                   </div>
                   <h1 className="text-2xl font-bold font-display text-white mb-4">

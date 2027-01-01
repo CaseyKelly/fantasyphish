@@ -75,7 +75,7 @@ export function FormatPoll({ poll }: FormatPollProps) {
   }
 
   return (
-    <Card className="max-w-2xl mx-auto w-full bg-gradient-to-br from-[#1e3340] to-[#2d4654] border-[#3d5a6c]/50">
+    <Card className="max-w-2xl mx-auto w-full bg-gradient-to-br from-[#1e3340] to-[#2d4654] border-white/10">
       <CardContent className="py-10 px-6 sm:px-10">
         <div className="flex justify-center mb-6">
           <div className="bg-gradient-to-br from-[#c23a3a] to-[#d64545] p-4 rounded-full">
@@ -122,7 +122,7 @@ export function FormatPoll({ poll }: FormatPollProps) {
                     aria-valuemax={100}
                   >
                     <div
-                      className={`h-full rounded-full ${isUserVote ? "bg-[#c23a3a]" : "bg-[#4a6b7d]"}`}
+                      className={`h-full rounded-full ${isUserVote ? "bg-[#c23a3a]" : "bg-white/10 border border-white/10"}`}
                       style={{ width: `${option.percent}%` }}
                     />
                   </div>
@@ -144,7 +144,7 @@ export function FormatPoll({ poll }: FormatPollProps) {
                 className={`flex items-center gap-3 px-4 py-3 rounded-lg border cursor-pointer transition-colors ${
                   selected === option.id
                     ? "bg-[#c23a3a]/15 border-[#c23a3a]"
-                    : "bg-[#3d5a6c]/30 border-[#3d5a6c]/50 hover:bg-[#3d5a6c]/50"
+                    : "bg-white/[0.05] border-white/10 hover:bg-white/[0.08]"
                 }`}
               >
                 <input

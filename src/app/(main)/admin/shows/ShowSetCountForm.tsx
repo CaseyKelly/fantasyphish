@@ -123,7 +123,7 @@ export function ShowSetCountForm({
               value={selected}
               onChange={(e) => setSelected(Number(e.target.value))}
               disabled={isSaving}
-              className="w-32 px-4 py-2.5 bg-[#233d4d] border-2 border-[#4a6b7d] rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-[#c23a3a] focus:border-transparent disabled:opacity-50"
+              className="w-32 px-4 py-2.5 bg-[#233d4d] border border-white/15 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-[#c23a3a] focus:border-transparent disabled:opacity-50"
             >
               {SET_COUNT_OPTIONS.map((n) => (
                 <option key={n} value={n} disabled={hasPicks && n < setCount}>
