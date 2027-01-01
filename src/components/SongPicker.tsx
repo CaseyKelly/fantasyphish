@@ -640,6 +640,13 @@ export function SongPicker({
 
   const getOpenerTitle = (set: number) => getOpenerLabel(set, setCount)
 
+  const labelColor = (song: PickerSong, isSelected: boolean) => {
+    if (isSelected) return "text-gray-400"
+    // Dimmed along with the rest of its row
+    if (song.playedThisRun) return ""
+    return "text-gray-300"
+  }
+
   const renderSongList = (slot: Slot, heightClass: string) => (
     <>
       {playedThisRunCount > 0 && !searchQuery && (
@@ -693,13 +700,7 @@ export function SongPicker({
                   <div className="flex items-center gap-2 flex-shrink-0">
                     {label && (
                       <span
-                        className={`text-xs whitespace-nowrap ${
-                          isSelected
-                            ? "text-gray-400"
-                            : song.playedThisRun
-                              ? ""
-                              : "text-gray-300"
-                        }`}
+                        className={`text-xs whitespace-nowrap ${labelColor(song, isSelected)}`}
                       >
                         {label}
                       </span>
