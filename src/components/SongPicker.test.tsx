@@ -179,10 +179,10 @@ describe("SongPicker (desktop)", () => {
       screen.getByText(/Picks lock at 7 PM ET on Jul 4/)
     ).toBeInTheDocument()
     expect(
-      within(songButton(name(0))).getByText(/played 1 show ago/)
+      within(songButton(name(0))).getByText("1 show ago")
     ).toBeInTheDocument()
     expect(
-      within(songButton(name(2))).getByText(/played 3 shows ago/)
+      within(songButton(name(2))).getByText("3 shows ago")
     ).toBeInTheDocument()
     expect(within(songButton(name(1))).queryByText(/played/)).toBeNull()
     expect(screen.getByText("Complete your picks")).toBeInTheDocument()
@@ -214,18 +214,18 @@ describe("SongPicker (desktop)", () => {
     const row = (i: number) =>
       screen.queryByRole("button", { name: new RegExp(`^${name(i)}`) })
 
-    expect(screen.getByText("2 played this run")).toBeInTheDocument()
+    expect(screen.getByText("2 songs played this run")).toBeInTheDocument()
     fireEvent.click(
       screen.getByRole("button", { name: "Hide songs played this run" })
     )
-    expect(screen.getByText("2 played this run hidden")).toBeInTheDocument()
+    expect(screen.getByText("2 songs from this run hidden")).toBeInTheDocument()
     expect(row(0)).toBeNull()
     expect(row(1)).toBeNull()
 
     const search = screen.getByLabelText("Search songs")
     fireEvent.change(search, { target: { value: name(0) } })
     expect(row(0)).toBeEnabled()
-    expect(screen.queryByText(/played this run hidden/)).toBeNull()
+    expect(screen.queryByText(/from this run hidden/)).toBeNull()
     fireEvent.change(search, { target: { value: "" } })
 
     // Still hidden for the next pick

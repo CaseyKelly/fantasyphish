@@ -155,7 +155,7 @@ async function clearUnlistedGaps(songs: PhishNetSong[]): Promise<void> {
 
 /**
  * Update every song's `timesPlayed`, `gap` and `lastPlayed` from phish.net,
- * which power the picker's "played X shows ago", then its `recentTimesPlayed`
+ * which power the picker's "X shows ago", then its `recentTimesPlayed`
  * (see `syncRecentPlays()`). A new song is created; an
  * existing one keeps its name and artist so existing picks don't break. One
  * phish.net no longer lists loses its `gap` (see `clearUnlistedGaps()`). A

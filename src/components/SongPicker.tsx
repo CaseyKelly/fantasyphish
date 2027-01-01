@@ -71,7 +71,7 @@ function lastPlayedLabel(song: PickerSong): string | null {
   if (song.playedThisRun) return "played this run"
   if (song.gap === null) return null
   const showsAgo = song.gap + 1
-  return `played ${showsAgo} ${showsAgo === 1 ? "show" : "shows"} ago`
+  return `${showsAgo} ${showsAgo === 1 ? "show" : "shows"} ago`
 }
 
 // A pick being made or edited. How a saved pick is doing is the pick view
@@ -632,8 +632,8 @@ export function SongPicker({
       {playedThisRunCount > 0 && !searchQuery && (
         <div className="mb-1 flex items-center justify-between gap-2 pl-4 pr-1 text-sm text-gray-300">
           <span>
-            {playedThisRunCount} played this run
-            {hidePlayedThisRun && " hidden"}
+            {playedThisRunCount} {playedThisRunCount === 1 ? "song" : "songs"}{" "}
+            {hidePlayedThisRun ? "from this run hidden" : "played this run"}
           </span>
           <button
             type="button"
