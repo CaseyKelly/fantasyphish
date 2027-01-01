@@ -1,5 +1,22 @@
 import { Resend } from "resend"
 
+// Emails follow the site's look: its two fonts where the mail app loads web
+// fonts (Apple Mail does; Gmail and Outlook fall back to the system font), the
+// dark header with the donut, and the red button
+const EMAIL_FONTS_URL =
+  "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&amp;family=Instrument+Sans:wght@400;600&amp;display=swap"
+const BODY_FONT =
+  "'Instrument Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+const DISPLAY_FONT = `'Bricolage Grotesque', ${BODY_FONT}`
+const BUTTON_STYLE =
+  "background-color: #c23a3a; background-image: linear-gradient(180deg, #d84848, #b83434); color: white; padding: 14px 28px; text-decoration: none; border-radius: 10px; font-weight: 600; display: inline-block;"
+const EMAIL_HEADER = `
+          <div style="background-color: #1d3442; background-image: linear-gradient(180deg, #1d3442, #162731); padding: 30px; border-radius: 16px; text-align: center; margin-bottom: 30px;">
+            <div style="width: 20px; height: 20px; border: 10px solid #c23a3a; border-radius: 50%; margin: 0 auto 14px auto;"></div>
+            <h1 style="font-family: ${DISPLAY_FONT}; color: #ffffff; margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -0.02em;">FantasyPhish</h1>
+            <p style="color: #a8b5c7; margin: 10px 0 0 0;">Predict the setlist. Score the points.</p>
+          </div>`
+
 const FROM_EMAIL =
   process.env.FROM_EMAIL || "FantasyPhish <noreply@fantasyphish.com>"
 
@@ -51,20 +68,18 @@ export async function sendVerificationEmail(
         <head>
           <meta charset="utf-8">
           <meta name="viewport" content="width=device-width, initial-scale=1.0">
+          <link href="${EMAIL_FONTS_URL}" rel="stylesheet">
         </head>
-        <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f5f5f5;">
-          <div style="background: #2d4654; padding: 30px; border-radius: 12px; text-align: center; margin-bottom: 30px;">
-            <h1 style="color: #c23a3a; margin: 0; font-size: 28px;">FantasyPhish</h1>
-            <p style="color: #94a3b8; margin: 10px 0 0 0;">Predict the setlist. Score the points.</p>
-          </div>
+        <body style="font-family: ${BODY_FONT}; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f5f5f5;">
+          ${EMAIL_HEADER}
           
           <div style="background: white; padding: 30px; border-radius: 12px;">
-            <h2 style="color: #2d4654; margin-top: 0;">Verify your email address</h2>
+            <h2 style="font-family: ${DISPLAY_FONT}; color: #1d3442; margin-top: 0; letter-spacing: -0.02em;">Verify your email address</h2>
             
             <p style="color: #333;">Welcome to FantasyPhish! Click the button below to verify your email address and start making your picks.</p>
             
             <div style="text-align: center; margin: 30px 0;">
-              <a href="${verificationUrl}" style="background: #c23a3a; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: 600; display: inline-block;">Verify Email</a>
+              <a href="${verificationUrl}" style="${BUTTON_STYLE}">Verify Email</a>
             </div>
             
             <p style="color: #666; font-size: 14px;">Or copy and paste this link into your browser:</p>
@@ -123,20 +138,18 @@ export async function sendPasswordResetEmail(
         <head>
           <meta charset="utf-8">
           <meta name="viewport" content="width=device-width, initial-scale=1.0">
+          <link href="${EMAIL_FONTS_URL}" rel="stylesheet">
         </head>
-        <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f5f5f5;">
-          <div style="background: #2d4654; padding: 30px; border-radius: 12px; text-align: center; margin-bottom: 30px;">
-            <h1 style="color: #c23a3a; margin: 0; font-size: 28px;">FantasyPhish</h1>
-            <p style="color: #94a3b8; margin: 10px 0 0 0;">Predict the setlist. Score the points.</p>
-          </div>
+        <body style="font-family: ${BODY_FONT}; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f5f5f5;">
+          ${EMAIL_HEADER}
           
           <div style="background: white; padding: 30px; border-radius: 12px;">
-            <h2 style="color: #2d4654; margin-top: 0;">Reset your password</h2>
+            <h2 style="font-family: ${DISPLAY_FONT}; color: #1d3442; margin-top: 0; letter-spacing: -0.02em;">Reset your password</h2>
             
             <p style="color: #333;">Click the button below to reset your password. This link will expire in 1 hour.</p>
             
             <div style="text-align: center; margin: 30px 0;">
-              <a href="${resetUrl}" style="background: #c23a3a; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: 600; display: inline-block;">Reset Password</a>
+              <a href="${resetUrl}" style="${BUTTON_STYLE}">Reset Password</a>
             </div>
             
             <p style="color: #666; font-size: 14px;">Or copy and paste this link into your browser:</p>
@@ -214,15 +227,13 @@ export async function sendShowReminderEmail(
         <head>
           <meta charset="utf-8">
           <meta name="viewport" content="width=device-width, initial-scale=1.0">
+          <link href="${EMAIL_FONTS_URL}" rel="stylesheet">
         </head>
-        <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f5f5f5;">
-          <div style="background: #2d4654; padding: 30px; border-radius: 12px; text-align: center; margin-bottom: 30px;">
-            <h1 style="color: #c23a3a; margin: 0; font-size: 28px;">FantasyPhish</h1>
-            <p style="color: #94a3b8; margin: 10px 0 0 0;">Predict the setlist. Score the points.</p>
-          </div>
+        <body style="font-family: ${BODY_FONT}; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f5f5f5;">
+          ${EMAIL_HEADER}
 
           <div style="background: white; padding: 30px; border-radius: 12px;">
-            <h2 style="color: #2d4654; margin-top: 0;">Don't forget to make your picks!</h2>
+            <h2 style="font-family: ${DISPLAY_FONT}; color: #1d3442; margin-top: 0; letter-spacing: -0.02em;">Don't forget to make your picks!</h2>
 
             <p style="color: #333;">Phish plays tonight at <strong>${show.venue}</strong>${location ? ` in ${location}` : ""}, and you haven't submitted your picks yet.</p>
 
@@ -235,7 +246,7 @@ ${
     : ""
 }
             <div style="text-align: center; margin: 30px 0;">
-              <a href="${picksUrl}?utm_source=reminder&amp;utm_medium=email" style="background: #c23a3a; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: 600; display: inline-block;">Make Your Picks</a>
+              <a href="${picksUrl}?utm_source=reminder&amp;utm_medium=email" style="${BUTTON_STYLE}">Make Your Picks</a>
             </div>
 
             <p style="color: #666; font-size: 14px;">Or copy and paste this link into your browser:</p>

@@ -167,7 +167,7 @@ export function HomeClient({ show }: { show: ClientShow | null }) {
               <Link
                 href="/leaderboard"
                 aria-label="Leaderboard"
-                className="flex items-center space-x-2 p-2.5 sm:px-4 sm:py-2 bg-white/[0.06] border border-white/15 rounded-[10px] text-gray-100 hover:bg-white/[0.12] hover:border-white/25 backdrop-blur-md transition-all"
+                className="flex items-center justify-center gap-2 p-2.5 sm:px-4 sm:py-2 bg-white/[0.06] border border-white/15 rounded-[10px] text-gray-100 hover:bg-white/[0.12] hover:border-white/25 backdrop-blur-md transition-all"
               >
                 <Trophy
                   aria-hidden="true"

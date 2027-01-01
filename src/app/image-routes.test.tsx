@@ -22,8 +22,19 @@ import Icon, { size as iconSize, contentType as iconType } from "./icon"
 
 describe("generated images", () => {
   it("builds the Open Graph card", async () => {
-    const res = (await OpenGraphImage()) as unknown as { options: unknown }
-    expect(res.options).toEqual({ width: 1200, height: 630 })
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => new Response(new ArrayBuffer(8)))
+    const res = (await OpenGraphImage()) as unknown as {
+      options: { fonts: { name: string }[] }
+    }
+    expect(res.options).toMatchObject({ width: 1200, height: 630 })
+    expect(res.options.fonts.map((font) => font.name)).toEqual([
+      "Bricolage Grotesque",
+      "Instrument Sans",
+    ])
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    fetchMock.mockRestore()
     expect(ogSize).toEqual({ width: 1200, height: 630 })
     expect(ogType).toBe("image/png")
     expect(alt).toContain("FantasyPhish")
