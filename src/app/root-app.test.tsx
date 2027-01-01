@@ -200,8 +200,8 @@ describe("HomeClient", () => {
     } as Intl.ResolvedDateTimeFormatOptions)
     respond(
       show({
-        showDate: "2026-12-31T00:00:00.000Z",
-        lockTime: "2027-01-01T00:00:00.000Z",
+        showDate: "2030-12-31T00:00:00.000Z",
+        lockTime: "2031-01-01T00:00:00.000Z",
       })
     )
     await renderHome()
