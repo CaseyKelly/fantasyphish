@@ -315,9 +315,6 @@ export function HomeClient({ show }: { show: ClientShow | null }) {
       <section className="py-20 bg-[#14232c]/55 border-y border-white/[0.06] relative z-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="max-w-3xl mx-auto">
-            <p className="text-center text-xs font-semibold uppercase tracking-[0.18em] text-phish-gold mb-3">
-              How it works
-            </p>
             <h2 className="text-3xl sm:text-4xl font-bold font-display text-center text-white mb-10">
               Scoring
             </h2>
