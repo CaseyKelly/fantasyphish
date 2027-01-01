@@ -31,12 +31,16 @@ Where a show is for players, worked out on the server and handed to every page: 
 _Avoid_: State (that's the code module)
 
 **Final**:
-A show whose results won't change: every pick is settled and every submission is scored. A show becomes final a while after its last song, or when an admin finalizes it.
+A show whose results won't change: every pick is settled and every submission is scored. A show becomes final a while after its last song, or when an admin finalizes it. Only an admin's rescore or reset changes its results after that.
 _Avoid_: Complete, done, finished
 
 **Reset**:
 An admin returning a show to locked and not started. Every pick and total is cleared and scoring starts over from the next setlist fetch. For a show more than 24 hours past its lock time that happens straight away, and the show is final again. Achievements already earned stay. The only way out of Final.
-_Avoid_: Unfinalize, reopen, rescore
+_Avoid_: Unfinalize, reopen, rescore (that keeps the show final)
+
+**Rescore**:
+An admin scoring a final show again from a fresh setlist, for when phish.net corrects one after the show became final. The show stays final throughout, and nothing changes if phish.net has no setlist. Achievements already earned stay, and any newly earned are awarded.
+_Avoid_: Reset, refresh
 
 ### Tours
 

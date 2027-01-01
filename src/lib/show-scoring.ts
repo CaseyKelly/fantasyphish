@@ -40,6 +40,10 @@ export interface ScoredShow {
   songCount: number
   submissionsProcessed: number
   submissionsUpdated: number
+  /** Whether the songs differ from the setlist saved before */
+  setlistChanged: boolean
+  /** Submissions whose total is different than before */
+  totalsChanged: number
   setlist: Omit<ParsedSetlist, "songs">
 }
 
@@ -119,10 +123,14 @@ export async function scoreLockedShows({
  * show becomes final, so a final show always has every pick settled and
  * every submission scored. Takes a show id, or a show `scoreLockedShows()`
  * already loaded.
+ *
+ * A final show is left alone unless `rescore: true` (the admin "Rescore"
+ * action, for a setlist phish.net corrected later). It stays final throughout,
+ * and nothing changes if phish.net has no setlist.
  */
 export async function scoreShow(
   showOrId: string | ShowWithSubmissions,
-  options: { finalize?: boolean; logPrefix?: string } = {}
+  options: { finalize?: boolean; rescore?: boolean; logPrefix?: string } = {}
 ): Promise<ScoreShowResult> {
   const logPrefix = options.logPrefix ?? "[ScoreShow]"
 
@@ -141,7 +149,9 @@ export async function scoreShow(
 
   // The UTC date, so the server's timezone never shifts it a day
   const showDate = show.showDate.toISOString().split("T")[0]
-  if (show.isComplete) return { status: "already_final", showDate }
+  if (show.isComplete && !options.rescore) {
+    return { status: "already_final", showDate }
+  }
 
   console.log(
     `${logPrefix} Processing show ${showDate} (${show.venue}, ${show.city})`
@@ -156,6 +166,8 @@ export async function scoreShow(
 
   return scoreAndSaveShow(show, showDate, setlist, {
     finalize: options.finalize ?? false,
+    // Final already, so it only got past the check above to be rescored
+    rescoring: show.isComplete,
     logPrefix,
   })
 }
@@ -169,7 +181,11 @@ async function scoreAndSaveShow(
   show: ShowWithSubmissions,
   showDate: string,
   setlist: PhishNetSetlist,
-  { finalize, logPrefix }: { finalize: boolean; logPrefix: string }
+  {
+    finalize,
+    rescoring,
+    logPrefix,
+  }: { finalize: boolean; rescoring: boolean; logPrefix: string }
 ): Promise<ScoredShow> {
   const parsedSetlist = parseSetlist(setlist)
   const now = new Date()
@@ -190,9 +206,12 @@ async function scoreAndSaveShow(
     lastSongAt: nextLastSongAt(show, setlist, now),
     hasEncore: hasEncore(setlist),
   }
-  const isFinal = finalize || isReadyToFinalize(timing, now)
+  // A show being rescored stays final
+  const isFinal = rescoring || finalize || isReadyToFinalize(timing, now)
 
-  if (finalize) {
+  if (rescoring) {
+    console.log(`${logPrefix}   ✓ Rescoring final show (admin)`)
+  } else if (finalize) {
     console.log(`${logPrefix}   ✓ Finalizing show (admin)`)
   } else if (isFinal) {
     console.log(
@@ -230,6 +249,7 @@ async function scoreAndSaveShow(
 
   let submissionsProcessed = 0
   let submissionsWithChanges = 0
+  let totalsChanged = 0
 
   const currentSongCount = parsedSetlist.allSongs.length
 
@@ -247,8 +267,14 @@ async function scoreAndSaveShow(
       { isFinal }
     )
 
-    // Only update if the setlist changed or the show is becoming final
-    if (hasNewSongs || setlistChanged || (isFinal && !submission.isScored)) {
+    // Only update if the setlist changed or the show is becoming final. A
+    // rescore updates everyone, so repeating one that died partway finishes it
+    if (
+      rescoring ||
+      hasNewSongs ||
+      setlistChanged ||
+      (isFinal && !submission.isScored)
+    ) {
       // Picks and total together, so a reader never sees them disagree
       await withRetry(
         () =>
@@ -275,6 +301,7 @@ async function scoreAndSaveShow(
       )
 
       submissionsWithChanges++
+      if (totalPoints !== submission.totalPoints) totalsChanged++
       console.log(
         `${logPrefix}   ✓ Updated submission ${submission.id}: ${previousSongCount} → ${currentSongCount} songs, ${totalPoints} points`
       )
@@ -309,7 +336,7 @@ async function scoreAndSaveShow(
     }
   }
 
-  if (isFinal) {
+  if (isFinal && !rescoring) {
     await withRetry(
       async () =>
         prisma.show.update({
@@ -330,6 +357,8 @@ async function scoreAndSaveShow(
     songCount: currentSongCount,
     submissionsProcessed,
     submissionsUpdated: submissionsWithChanges,
+    setlistChanged,
+    totalsChanged,
     setlist: setlistSummary,
   }
 }

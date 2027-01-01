@@ -77,7 +77,8 @@ Unit tests mock Prisma with `createPrismaMock()` from `src/test-utils/prisma-moc
 `scoring.ts` is the points rule and nothing else; `show-scoring.ts` does everything around it:
 
 - `scoreSubmission(picks, parseSetlist(setlist), { isFinal })` - Pure: what each pick earns against the setlist so far (opener, encore, regular). Which setlist song a pick matches comes from `matchPick()` (see Setlist Matching)
-- `scoreShow(showOrId, { finalize })` (`src/lib/show-scoring.ts`) - Fetches the setlist fresh from phish.net (`noCache`, UTC date), scores every submission (each submission's picks and total in one transaction) and makes the show final when it's time. Returns `not_found`/`already_final`/`no_setlist` without writing anything. The cron and the admin "Finalize" action are thin callers
+- `scoreShow(showOrId, { finalize })` (`src/lib/show-scoring.ts`) - Fetches the setlist fresh from phish.net (`noCache`, UTC date), scores every submission (each submission's picks and total in one transaction) and makes the show final when it's time. Returns `not_found`/`already_final`/`no_setlist` without writing anything. The cron and the admin "Finalize" and "Rescore" actions are thin callers
+- `scoreShow(showId, { rescore: true })` - The admin "Rescore" on `/admin/complete-shows` (`/api/admin/rescore-show`), for a setlist phish.net corrected after the show became final, which the cron never rechecks. Scores every submission again in place: the show stays final, and points never drop to zero along the way as they do with a reset
 - `scoreLockedShows()` - The scoring cron's job: `scoreShow()` on every show the cron checks (`showsToScoreWhere()`), one at a time
 - `resetShow(showId)` - The admin "Reset": clears every pick, total and the saved setlist in one transaction (see Show State). A show more than 24 hours past its lock time would then count as stalled, which the cron skips, so it's scored again and made final right after the reset
 - `Submission.lastSongCount` is each submission's progress marker, so a run that dies partway still rescores the submissions it didn't reach
@@ -228,6 +229,7 @@ A show is **Live** once it has started and isn't final, and **Final** once its r
 - `isReadyToFinalize()` - Final 60 minutes after the last song once there's an encore (`ENCORE_FINAL_DELAY_MS`), or 3 hours after it without one (`NO_ENCORE_FINAL_DELAY_MS`); any setlist change restarts the wait
 - `nextLastSongAt()` - The `lastSongAt` to store after a fetch: now if the songs differ from the saved setlist
 - `scoreShow()` (`src/lib/show-scoring.ts`) is the only way a show becomes final, from the scoring cron or the admin "Finalize" action (`finalize: true`), so a final show always has every pick settled and every submission scored. Never set `isComplete` anywhere else
+- A rescore that finds different songs moves `lastSongAt` to now. The show stays final, and it gives `syncStatsAfterShow()` another 24 hours to catch song stats up with the corrected setlist
 - `resetShow()` (`/api/admin/reset-show`) is the only way out of final: it returns the show to locked and not started, all or nothing. A show more than 24 hours past its lock time is then scored and made final again straight away
 - The module has no server imports, so client components (the admin countdown) use it too
 
@@ -424,7 +426,7 @@ src/app/
 │   ├── results/[showId] # Show results for anyone (see Show Results)
 │   ├── songs            # All songs with stats
 │   ├── leaderboard      # Tour leaderboard
-│   └── admin/           # Admin endpoints (reset-show, impersonate, set-show-set-count, tour-status, sync-tours)
+│   └── admin/           # Admin endpoints (reset-show, rescore-show, impersonate, set-show-set-count, tour-status, sync-tours)
 └── page.tsx             # Public landing page
 ```
 

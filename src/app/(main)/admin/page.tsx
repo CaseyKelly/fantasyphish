@@ -67,7 +67,7 @@ export default async function AdminHubPage() {
             href: "/admin/complete-shows",
             title: "Finalize Shows",
             description:
-              "See which locked shows aren't final yet, and finalize one early once you've confirmed it ended.",
+              "See which locked shows aren't final yet, and finalize one early once you've confirmed it ended. Rescore a final show if phish.net corrects its setlist.",
             icon: CheckCircle2,
           },
           {

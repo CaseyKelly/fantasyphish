@@ -31,6 +31,7 @@ import { POST as completeShow } from "./complete-show/route"
 import { GET as debugEnv } from "./debug-env/route"
 import { DELETE as deleteSubmission } from "./delete-submission/[id]/route"
 import { POST as impersonate } from "./impersonate/route"
+import { POST as rescoreShow } from "./rescore-show/route"
 import { POST as resetShow } from "./reset-show/route"
 import { POST as setLockOverride } from "./set-show-lock-override/route"
 import { POST as setSetCount } from "./set-show-set-count/route"
@@ -80,6 +81,7 @@ describe("admin auth gate", () => {
       "delete-submission",
       () => deleteSubmission(makeRequest("/x"), routeParams({ id: "sub" })),
     ],
+    ["rescore-show", () => rescoreShow(post("/x", { showId: "s" }))],
     ["reset-show", () => resetShow(post("/x", { showId: "s" }))],
     [
       "set-show-lock-override",
@@ -335,6 +337,56 @@ describe("POST /api/admin/stop-impersonate", () => {
       success: true,
       originalUser: { id: "admin-1", username: "root", isAdmin: true },
     })
+  })
+})
+
+describe("POST /api/admin/rescore-show", () => {
+  const rescore = () => rescoreShow(post("/x", { showId: "s" }))
+
+  it("rejects invalid JSON and bad show ids", async () => {
+    expect((await rescoreShow(post("/x", "{bad"))).status).toBe(400)
+    expect((await rescoreShow(post("/x", { showId: "s\nx" }))).status).toBe(400)
+    expect(scoreShow).not.toHaveBeenCalled()
+  })
+
+  it("404s for unknown shows and changes nothing without a setlist", async () => {
+    vi.mocked(scoreShow).mockResolvedValueOnce({ status: "not_found" })
+    expect((await rescore()).status).toBe(404)
+    vi.mocked(scoreShow).mockResolvedValueOnce({
+      status: "no_setlist",
+      showDate: "2025-07-04",
+    })
+    const res = await rescore()
+    expect(res.status).toBe(502)
+    expect((await res.json()).error).toContain("Nothing was changed")
+  })
+
+  it("rescores the show", async () => {
+    vi.mocked(scoreShow).mockResolvedValueOnce({
+      status: "final",
+      setlistChanged: true,
+      totalsChanged: 3,
+    } as never)
+    expect(await (await rescore()).json()).toMatchObject({
+      success: true,
+      setlistChanged: true,
+      totalsChanged: 3,
+    })
+    expect(scoreShow).toHaveBeenCalledWith(
+      "s",
+      expect.objectContaining({ rescore: true })
+    )
+  })
+
+  it("returns a 500 on failure", async () => {
+    vi.mocked(scoreShow).mockRejectedValueOnce(new Error("bad"))
+    const res = await rescore()
+    expect(res.status).toBe(500)
+    expect((await res.json()).error).toBe("bad")
+    vi.mocked(scoreShow).mockRejectedValueOnce("weird")
+    expect((await (await rescore()).json()).error).toBe(
+      "Failed to rescore show"
+    )
   })
 })
 

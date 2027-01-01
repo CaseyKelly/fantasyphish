@@ -333,6 +333,79 @@ describe("scoreShow", () => {
   })
 })
 
+describe("rescoring a final show", () => {
+  const possum = setlist([
+    song("Possum", "1", 1),
+    song("Fee", "1", 2),
+    song("Harpua", "e", 1),
+  ])
+  function finalShow(): ShowWithSubmissions {
+    const show = makeShow({
+      isComplete: true,
+      setlistJson: withEncore as never,
+      lastSongAt: new Date(NOW.getTime() - 24 * 60 * 60 * 1000),
+    })
+    // Tweezer opened and Harpua was the encore
+    Object.assign(show.submissions[0], {
+      isScored: true,
+      lastSongCount: 3,
+      totalPoints: 6,
+    })
+    return show
+  }
+
+  it("scores everyone against the corrected setlist and stays final", async () => {
+    const result = await score(finalShow(), possum, { rescore: true })
+
+    expect(result).toMatchObject({
+      status: "final",
+      setlistChanged: true,
+      totalsChanged: 1,
+      submissionsUpdated: 1,
+    })
+    expect(db.pick.update.mock.calls[0][0].data).toEqual({
+      wasPlayed: false,
+      pointsEarned: 0,
+    })
+    expect(db.submission.update.mock.calls[0][0].data).toEqual({
+      isScored: true,
+      totalPoints: 3,
+      lastSongCount: 3,
+    })
+    expect(
+      db.show.update.mock.calls.some((c) => "isComplete" in c[0].data)
+    ).toBe(false)
+    expect(awardMock).toHaveBeenCalledWith("show-1")
+  })
+
+  it("scores everyone even when the setlist was already saved", async () => {
+    // An earlier rescore saved the setlist, then died before this submission
+    const show = finalShow()
+    show.setlistJson = possum as never
+
+    const result = await score(show, possum, { rescore: true })
+
+    expect(result).toMatchObject({ setlistChanged: false, totalsChanged: 1 })
+    expect(db.submission.update.mock.calls[0][0].data.totalPoints).toBe(3)
+  })
+
+  it("counts no changed totals when the setlist is the same", async () => {
+    const result = await score(finalShow(), withEncore, { rescore: true })
+
+    expect(result).toMatchObject({ setlistChanged: false, totalsChanged: 0 })
+    expect(db.submission.update.mock.calls[0][0].data.totalPoints).toBe(6)
+  })
+
+  it("changes nothing when phish.net has no setlist", async () => {
+    getSetlistMock.mockResolvedValue(null)
+    expect(await scoreShow(finalShow(), { rescore: true })).toMatchObject({
+      status: "no_setlist",
+    })
+    expect(db.show.update).not.toHaveBeenCalled()
+    expect(db.submission.update).not.toHaveBeenCalled()
+  })
+})
+
 describe("scoreShow loading and fetching", () => {
   it("loads a show by id and fetches its setlist fresh by UTC date", async () => {
     db.show.findUnique.mockResolvedValue(makeShow())

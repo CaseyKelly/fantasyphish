@@ -95,7 +95,7 @@ Rules live in `src/lib/show-state.ts`:
 - **Without an encore:** final 3 hours after the last song (a show that ends without an encore still finishes)
 - **Timer reset:** any change to the setlist (another encore song, a late correction) restarts the wait
 - **Progressive scoring:** scores keep updating until the show is final
-- **Admin:** "Finalize" on `/admin/complete-shows` makes a show final right away
+- **Admin:** "Finalize" on `/admin/complete-shows` makes a show final right away, and "Rescore" there scores a final show again after phish.net corrects its setlist
 
 Becoming final settles every pick and marks every submission scored. This ensures that multi-song encores and late additions are captured before scores are final.
 

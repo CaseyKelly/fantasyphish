@@ -9,6 +9,10 @@ import { withRetry } from "@/lib/db-retry"
 import { lockTimePassedWhere } from "@/lib/show-lock"
 import { hasEncore } from "@/lib/setlist-matching"
 import CompleteShowsClient from "./CompleteShowsClient"
+import RescoreShows from "./RescoreShows"
+
+/** How many of the latest final shows can be rescored from this page. */
+const RESCORE_LIST_SIZE = 10
 
 export const metadata: Metadata = {
   title: "Finalize Shows",
@@ -51,6 +55,24 @@ export default async function AdminCompleteShowsPage() {
     { operationName: "find in-progress shows for admin" }
   )
 
+  const finalShows = await withRetry(
+    () =>
+      prisma.show.findMany({
+        where: { isComplete: true },
+        select: {
+          id: true,
+          venue: true,
+          city: true,
+          state: true,
+          showDate: true,
+          _count: { select: { submissions: true } },
+        },
+        orderBy: { showDate: "desc" },
+        take: RESCORE_LIST_SIZE,
+      }),
+    { operationName: "find final shows for admin" }
+  )
+
   const rows = shows.map((show) => ({
     id: show.id,
     venue: show.venue,
@@ -61,6 +83,15 @@ export default async function AdminCompleteShowsPage() {
     hasSetlist: show.setlistJson !== null,
     hasEncore: hasEncore(show.setlistJson),
     lastSongAt: show.lastSongAt?.toISOString() ?? null,
+    submissionCount: show._count.submissions,
+  }))
+
+  const finalRows = finalShows.map((show) => ({
+    id: show.id,
+    venue: show.venue,
+    city: show.city,
+    state: show.state,
+    showDate: show.showDate.toISOString(),
     submissionCount: show._count.submissions,
   }))
 
@@ -86,6 +117,20 @@ export default async function AdminCompleteShowsPage() {
       </div>
 
       <CompleteShowsClient initialShows={rows} />
+
+      <section className="space-y-4">
+        <div>
+          <h2 className="text-xl font-bold font-display text-white">
+            Rescore Final Shows
+          </h2>
+          <p className="mt-1 text-gray-400">
+            If phish.net corrects a setlist after a show is final, rescore it to
+            pick up the change. The show stays final, and achievements already
+            earned are kept.
+          </p>
+        </div>
+        <RescoreShows shows={finalRows} />
+      </section>
     </div>
   )
 }
