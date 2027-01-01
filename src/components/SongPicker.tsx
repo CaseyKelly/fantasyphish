@@ -405,6 +405,19 @@ export function SongPicker({
     )
   }, [songs, searchQuery, hidePlayedThisRun])
 
+  // A new search starts from its first match, however far down the list was
+  const songListRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (songListRef.current) songListRef.current.scrollTop = 0
+  }, [searchQuery])
+
+  // The phone picker keeps regular picks on one line, scrolled to the newest
+  const regularPicksRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const line = regularPicksRef.current
+    if (line) line.scrollLeft = line.scrollWidth
+  }, [regularPicks.length, mobileModalOpen])
+
   // Get all selected song IDs
   const selectedSongIds = useMemo(() => {
     const ids = new Set<string>()
@@ -627,10 +640,17 @@ export function SongPicker({
 
   const getOpenerTitle = (set: number) => getOpenerLabel(set, setCount)
 
-  const renderSongList = (slot: Slot) => (
+  const labelColor = (song: PickerSong, isSelected: boolean) => {
+    if (isSelected) return "text-gray-400"
+    // Dimmed along with the rest of its row
+    if (song.playedThisRun) return ""
+    return "text-gray-300"
+  }
+
+  const renderSongList = (slot: Slot, heightClass: string) => (
     <>
       {playedThisRunCount > 0 && !searchQuery && (
-        <div className="mb-1 flex items-center justify-between gap-2 pl-4 pr-1 text-sm text-gray-300">
+        <div className="mb-1 flex flex-shrink-0 items-center justify-between gap-2 pl-4 pr-1 text-sm text-gray-300">
           <span>
             {playedThisRunCount} {playedThisRunCount === 1 ? "song" : "songs"}{" "}
             {hidePlayedThisRun ? "from this run hidden" : "played this run"}
@@ -645,7 +665,10 @@ export function SongPicker({
           </button>
         </div>
       )}
-      <div className="max-h-64 overflow-y-auto space-y-1 p-1">
+      <div
+        ref={songListRef}
+        className={`${heightClass} overflow-y-auto space-y-1 p-1`}
+      >
         {filteredSongs.length === 0 ? (
           <p className="text-center text-gray-400 py-4">No songs found</p>
         ) : (
@@ -662,7 +685,7 @@ export function SongPicker({
                 aria-pressed={isSelected}
                 className={`w-full text-left px-3 py-2 rounded-lg transition-all ${
                   isSelected
-                    ? "bg-[#1e3340]/60 text-gray-500 cursor-not-allowed"
+                    ? "bg-[#1e3340]/60 text-gray-400 cursor-not-allowed"
                     : `hover:bg-[#4a6b7d]/50 focus:bg-[#4a6b7d]/50 focus:outline-none focus:ring-2 focus:ring-[#c23a3a]/50 ${
                         song.playedThisRun
                           ? "text-white/55 hover:text-white focus:text-white"
@@ -677,13 +700,7 @@ export function SongPicker({
                   <div className="flex items-center gap-2 flex-shrink-0">
                     {label && (
                       <span
-                        className={`text-xs whitespace-nowrap ${
-                          isSelected
-                            ? "text-gray-400"
-                            : song.playedThisRun
-                              ? ""
-                              : "text-gray-300"
-                        }`}
+                        className={`text-xs whitespace-nowrap ${labelColor(song, isSelected)}`}
                       >
                         {label}
                       </span>
@@ -724,6 +741,7 @@ export function SongPicker({
       title = "Select Regular Picks"
       picks = regularPicks
     }
+    const showsSongList = !isRegular || picks.length < regularCount
 
     return (
       <div
@@ -735,7 +753,11 @@ export function SongPicker({
           role="dialog"
           aria-modal="true"
           aria-labelledby="mobile-picker-modal-title"
-          className="bg-[#233d4d] w-full max-w-2xl rounded-lg max-h-[90dvh] flex flex-col border-2 border-[#4a6b7d]/60"
+          // A set height while the songs show, so the search box stays put as a
+          // search narrows them
+          className={`bg-[#233d4d] w-full max-w-2xl rounded-lg ${
+            showsSongList ? "h-[90dvh]" : "max-h-[90dvh]"
+          } flex flex-col border-2 border-[#4a6b7d]/60`}
         >
           {/* Modal Header */}
           <div className="flex items-center justify-between p-4 border-b-2 border-[#4a6b7d]/60">
@@ -768,17 +790,20 @@ export function SongPicker({
           )}
 
           {isRegular && picks.length > 0 && (
-            <div className="p-4 border-b-2 border-[#4a6b7d]/60">
+            <div className="px-4 py-3 border-b-2 border-[#4a6b7d]/60">
               <p className="text-sm text-gray-400 mb-2">
                 Selected ({picks.length}/{regularCount}):
               </p>
-              <div className="flex flex-wrap gap-2">
+              <div
+                ref={regularPicksRef}
+                className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1"
+              >
                 {picks.map((pick) => (
                   <button
                     key={pick.songId}
                     onClick={() => handleRemovePick("regular", pick.songId)}
                     aria-label={`Remove ${pick.songName}`}
-                    className="flex items-center space-x-1 px-3 py-1.5 bg-[#4a6b7d] rounded-full text-sm text-white hover:bg-[#5a7b8d] transition-colors"
+                    className="flex flex-shrink-0 items-center space-x-1 whitespace-nowrap px-3 py-1.5 bg-[#4a6b7d] rounded-full text-sm text-white hover:bg-[#5a7b8d] transition-colors"
                   >
                     <span>{pick.songName}</span>
                     <X aria-hidden="true" className="h-3 w-3" />
@@ -801,7 +826,7 @@ export function SongPicker({
                 placeholder="Search songs..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10"
+                className="pl-10 placeholder:text-white/60"
               />
               {searchQuery && (
                 <button
@@ -816,7 +841,7 @@ export function SongPicker({
           </div>
 
           {/* Song List */}
-          <div className="flex-1 overflow-y-auto px-4 pt-4 pb-4">
+          <div className="flex min-h-0 flex-1 flex-col px-4 py-4">
             {isRegular && picks.length > regularCount ? (
               <p className="text-center text-yellow-400 py-4">
                 Remove {picks.length - regularCount} regular{" "}
@@ -828,7 +853,7 @@ export function SongPicker({
                 All {regularCount} regular picks selected!
               </p>
             ) : (
-              renderSongList(slot)
+              renderSongList(slot, "min-h-0 flex-1")
             )}
           </div>
         </div>
@@ -1114,7 +1139,7 @@ export function SongPicker({
                 All {regularCount} regular picks selected!
               </p>
             ) : (
-              renderSongList(slot)
+              renderSongList(slot, "max-h-64")
             )}
           </CardContent>
         )}
@@ -1185,7 +1210,7 @@ export function SongPicker({
                   placeholder="Search songs..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-10"
+                  className="pl-10 placeholder:text-white/60"
                 />
                 {searchQuery && (
                   <button

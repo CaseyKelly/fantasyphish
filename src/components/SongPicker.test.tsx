@@ -736,6 +736,41 @@ describe("SongPicker (mobile)", () => {
     ).toBeInTheDocument()
   })
 
+  it("starts a new search from the top of the list", () => {
+    render(<SongPicker show={show} songs={songs} />)
+    fireEvent.click(screen.getByText("Opener Pick").closest("button")!)
+    const list = songButton(name(0)).parentElement!
+    list.scrollTop = 200
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Search songs" }), {
+      target: { value: "song" },
+    })
+    expect(list.scrollTop).toBe(0)
+
+    // Picking from a search closes the list and clears the search with it
+    fireEvent.click(songButton(name(0)))
+    expect(screen.queryByRole("dialog")).toBeNull()
+    fireEvent.click(screen.getByText("Encore Pick").closest("button")!)
+    expect(screen.getByRole("textbox", { name: "Search songs" })).toHaveValue(
+      ""
+    )
+  })
+
+  it("scrolls the line of regular picks to the newest one", () => {
+    const width = vi
+      .spyOn(Element.prototype, "scrollWidth", "get")
+      .mockReturnValue(500)
+    render(<SongPicker show={show} songs={songs} />)
+    fireEvent.click(screen.getByText("Regular Picks").closest("button")!)
+    fireEvent.click(songButton(name(2)))
+
+    const line = screen.getByRole("button", {
+      name: `Remove ${name(2)}`,
+    }).parentElement!
+    expect(line.scrollLeft).toBe(500)
+    width.mockRestore()
+  })
+
   it("gives each set its own opener slot with the short points hint", () => {
     render(<SongPicker show={{ ...show, setCount: 2 }} songs={songs} />)
     expect(screen.getByText("Set 1 Opener Pick")).toBeInTheDocument()
