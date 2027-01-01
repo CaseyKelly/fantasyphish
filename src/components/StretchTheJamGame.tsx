@@ -14,7 +14,7 @@ import {
   grooveColor,
   jamLabel,
   jamMultiplier,
-  landedSeconds,
+  bankedSeconds,
   pickSetlist,
   startSong,
   stepSong,
@@ -31,7 +31,7 @@ type Phase = "intro" | "ready" | "jamming" | "gameover"
 
 interface SongResult {
   name: string
-  /** Jam seconds banked; 0 for a trainwreck. */
+  /** Jam seconds banked: all of a landed jam, part of a wrecked one. */
   seconds: number
   wrecked: boolean
 }
@@ -135,7 +135,11 @@ export function StretchTheJamGame() {
   const finishSet = (finished: SongResult[]) => {
     changePhase("gameover")
     const total = finished.reduce((sum, song) => sum + song.seconds, 0)
-    const longestJam = Math.max(...finished.map((song) => song.seconds))
+    // Only a landed jam can be the longest; a wrecked one just adds to the set
+    const longestJam = Math.max(
+      0,
+      ...finished.filter((song) => !song.wrecked).map((song) => song.seconds)
+    )
 
     setBest((prevBest) => {
       if (total > prevBest) {
@@ -169,7 +173,7 @@ export function StretchTheJamGame() {
       ...resultsRef.current,
       {
         name: setlistRef.current[resultsRef.current.length],
-        seconds: landedSeconds(song),
+        seconds: bankedSeconds(song),
         wrecked: song.wrecked,
       },
     ]
@@ -470,7 +474,7 @@ export function StretchTheJamGame() {
                         }`}
                       >
                         {song.wrecked
-                          ? "Trainwreck"
+                          ? `Trainwreck · ${formatJamTime(song.seconds)}`
                           : formatJamTime(song.seconds)}
                       </span>
                     </li>
@@ -497,7 +501,7 @@ export function StretchTheJamGame() {
                 <p className="max-w-[260px] text-sm text-gray-300">
                   Hold to rise, let go to fall. Stay in the groove and the jam
                   gets longer. Land it to keep the time and play the next song.
-                  A trainwreck ends your set with what you&apos;ve landed.
+                  A trainwreck ends your set and keeps only half that jam.
                 </p>
                 <p className="text-xs text-gray-400">
                   Up to five songs. Longest set wins.

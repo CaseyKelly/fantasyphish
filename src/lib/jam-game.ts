@@ -205,9 +205,12 @@ export function stepSong(
   return song
 }
 
-/** What a landed jam scores: whole jam seconds. */
-export function landedSeconds(song: Song): number {
-  return song.wrecked ? 0 : Math.floor(song.jamSeconds)
+/** How much of its time a jam that ends in a trainwreck still banks. */
+export const WRECK_SHARE = 0.5
+
+/** What a jam banks, in whole jam seconds: all of it landed, part of it wrecked. */
+export function bankedSeconds(song: Song): number {
+  return Math.floor(song.jamSeconds * (song.wrecked ? WRECK_SHARE : 1))
 }
 
 /** Jam seconds as a track time: 1122 is "18:42". */

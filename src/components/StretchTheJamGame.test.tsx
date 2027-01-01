@@ -51,10 +51,11 @@ function landAJam() {
   fireEvent.pointerDown(landButton())
 }
 
-/** Start the next jam and let the marker drop until it wrecks. */
-function wreckAJam() {
+/** Start the next jam, hold for `holdFrames`, then let the marker drop until it wrecks. */
+function wreckAJam(holdFrames = 0) {
   frames(11)
   fireEvent.pointerDown(field())
+  frames(holdFrames)
   fireEvent.pointerUp(field())
   // 1.5s count-in, then 0.9s out of the groove
   frames(55)
@@ -263,7 +264,7 @@ describe("StretchTheJamGame", () => {
     expect(screen.getByText(/^Landed Ghost at/)).toBeInTheDocument()
   })
 
-  it("ends the set on a trainwreck and keeps what was landed", async () => {
+  it("ends the set on a trainwreck, which banks half its jam", async () => {
     const vibrate = vi.fn()
     Object.defineProperty(navigator, "vibrate", {
       configurable: true,
@@ -272,16 +273,24 @@ describe("StretchTheJamGame", () => {
     render(<StretchTheJamGame />)
     fireEvent.click(screen.getByRole("button", { name: "Start" }))
     landAJam()
-    wreckAJam()
+    const landed = Number(
+      screen.getByText(/^Landed Tweezer at/).textContent!.slice(-2)
+    )
+    wreckAJam(6)
+    const [, minutes, seconds] = screen
+      .getByText(/^Trainwreck · /)
+      .textContent!.match(/(\d+):(\d\d)$/)!
+    const banked = Number(minutes) * 60 + Number(seconds)
 
     expect(vibrate).toHaveBeenLastCalledWith(120)
     expect(screen.getByText("Trainwreck! Ghost fell apart")).toBeInTheDocument()
-    expect(screen.getByText("Trainwreck")).toBeInTheDocument()
     expect(screen.queryByText("Set break!")).toBeNull()
-    // Only the landed jam counts, and the other three songs are never played
+    // The wrecked jam adds half its time to the set but can't be the longest
+    // jam, and the other three songs are never played
     const { score, longestJam } = JSON.parse(posts()[0][1].body)
-    expect(score).toBeGreaterThan(0)
-    expect(longestJam).toBe(score)
+    expect(banked).toBeGreaterThan(0)
+    expect(longestJam).toBe(landed)
+    expect(score).toBe(landed + banked)
     expect(screen.getByRole("button", { name: "Play Again" })).toBeVisible()
   })
 
@@ -292,11 +301,13 @@ describe("StretchTheJamGame", () => {
     } as never)
     const { rerender } = render(<StretchTheJamGame />)
     fireEvent.click(screen.getByRole("button", { name: "Start" }))
-    wreckAJam()
-    expect(
-      screen.getByText("Trainwreck! Tweezer fell apart")
-    ).toBeInTheDocument()
-    expect(screen.getAllByText("Trainwreck")).toHaveLength(1)
+    // Landing a jam the moment it starts banks nothing
+    for (let i = 0; i < 5; i++) {
+      frames(11)
+      fireEvent.pointerDown(field())
+      fireEvent.pointerDown(landButton())
+    }
+    expect(screen.getByText("Set break!")).toBeInTheDocument()
     expect(posts()).toHaveLength(0)
     expect(window.localStorage.getItem("fantasyphish_jam_best")).toBeNull()
 

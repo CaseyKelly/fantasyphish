@@ -14,7 +14,7 @@ import {
   jamLabel,
   jamMultiplier,
   jamRate,
-  landedSeconds,
+  bankedSeconds,
   pickSetlist,
   scrollSpeed,
   startSong,
@@ -182,7 +182,9 @@ describe("stepSong", () => {
     expect(song.wrecked).toBe(false)
     play(song, FLAT, false, 0.3)
     expect(song.wrecked).toBe(true)
-    expect(landedSeconds(song)).toBe(0)
+    // A wrecked jam banks half of what it had
+    expect(bankedSeconds(song)).toBe(Math.floor(song.jamSeconds / 2))
+    expect(bankedSeconds({ ...song, jamSeconds: 755 })).toBe(377)
 
     // A wrecked jam is over
     const elapsed = song.elapsed
@@ -204,7 +206,7 @@ describe("stepSong", () => {
   it("banks whole jam seconds when landed", () => {
     const song = startSong()
     song.jamSeconds = 754.9
-    expect(landedSeconds(song)).toBe(754)
+    expect(bankedSeconds(song)).toBe(754)
   })
 })
 
