@@ -238,6 +238,12 @@ describe("SongPicker (desktop)", () => {
     expect(row(0)).toBeInTheDocument()
   })
 
+  it("counts a single song played this run as one song", () => {
+    const marked = songs.map((s, i) => ({ ...s, playedThisRun: i === 0 }))
+    render(<SongPicker show={show} songs={marked} />)
+    expect(screen.getByText("1 song played this run")).toBeInTheDocument()
+  })
+
   it("offers no hiding when nothing was played this run", () => {
     render(<SongPicker show={show} songs={songs} />)
     expect(
