@@ -51,6 +51,15 @@ export function Navbar({ initialSession }: NavbarProps) {
 
   return (
     <>
+      {/* Carries the navbar on up past the top of the page, for when the page
+          is pulled down. Solid, in the color the navbar shows at the top of
+          the page, so nothing behind it shows through. It starts at the
+          page's top edge, not the navbar's, so it never covers the
+          impersonation banner above the navbar. */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 z-50 h-screen -translate-y-full bg-[#203847]"
+      />
       <nav className="sticky top-0 z-50 bg-[#213a49]/75 backdrop-blur-xl backdrop-saturate-150 border-b border-white/10 shadow-[0_8px_24px_-16px_rgb(4_12_18/0.9)]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
